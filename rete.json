@@ -470,7 +470,11 @@
           "role": "Direct WAN (Modem)",
           "speed": "1Gbs",
           "mac": "34:5a:60:d9:9d:13",
-          "note": "Onboard Realtek RTL8111H Gigabit RJ45 con driver vendor os-realtek-re (if_re.ko). Connessione fisica diretta al Modem."
+          "ip": "128.116.132.183/28",
+          "gateway": "128.116.132.184",
+          "vlan_tag": "100",
+          "interface": "vlan0.100",
+          "note": "IP Statico WAN 128.116.132.183/28 con gateway 128.116.132.184 su vlan0.100 (parent re0). Ingress HTTPS 443 DNAT verso Active_Traefik_VIP."
         },
         {
           "id": "oce0",

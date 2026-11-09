@@ -1,5 +1,13 @@
 # 🚨 ACTIVE INCIDENTS (High Priority)
 
+## 🚀 [x] ✅ COMPLETATO: Migrazione a IP Statico 128.116.132.183, Ingress Ibrido Cloudflare e Dismissione Argo Tunnel [[cloudflare-static-ip-hybrid-ingress-migration]]
+- [x] Fase 1: Disattivazione DDNS (`os-ddclient`) su OPNsense ✅
+- [x] Fase 2: Hardening Traefik K8s (Trusted IPs & Anti-Bypass HeaderRegexp CF-Ray) ✅
+- [x] Fase 3: Configurazione OPNsense (GeoIP, Alias e Port Forwarding DNAT WAN 443, Outbound SNAT NAT Reflection) ✅
+- [x] Fase 4: Sincronizzazione Record DNS Cloudflare & SSL/TLS Strict (Cutover globale CNAME a Orange Cloud, Grey Cloud per Jellyfin/SSH, eliminato `0.0.0.0`) ✅
+- [x] Fase 5: Estensione Failover ECO Mode (OAuth2-Proxy Docker su TrueNAS, Traefik dynamic.yaml & switch_failover_dns.py atomico) ✅
+- [x] Fase 6: Validazione Finale e Dismissione Controllata Argo Tunnel (`cloudflared` rimosso da K8s) ✅
+
 ## 📌 [x] Pipeline DevOps CI/CD e Container Immutabile Homelab Executor per `scripts/go.py` [[homelab-executor-container-and-ci-pipeline]]
 - [x] Fase 1: Creazione Componenti del Container (`docker/homelab-executor/`: `VERSION`, `requirements.txt`, `sshd_config`, `ssh_config`, `server/main.py`, `entrypoint.sh`, `Dockerfile`)
 - [x] Fase 2: Configurazione della Pipeline CI/CD GitHub Actions (`.github/workflows/docker-homelab-executor.yml` con path filter e SemVer)

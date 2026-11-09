@@ -30,12 +30,16 @@ OPNSENSE_ENDPOINTS = [
     "https://10.10.20.1",
 ]
 DOMAIN = "pindaroli.org"
+ACTIVE_TRAEFIK_VIP_ALIAS_UUID = "017b37fd-9e4d-4337-b725-dc4e8bcc781a"
 
 TARGETS = {
     "full": {
         "label": "FULL LAB (Kubernetes Compute + TrueNAS Storage)",
+        "active_traefik_vip": "10.10.20.56",
         "hosts": {
             "home-internal": "10.10.20.56",
+            "jellyfin": "10.10.20.56",
+            "jellyfin-internal": "10.10.20.56",
             "mcp": "10.10.20.50",
             "hermes": "10.10.20.50",
             "litellm": "10.10.20.50",
@@ -44,8 +48,11 @@ TARGETS = {
     },
     "eco": {
         "label": "ECO LAB (TrueNAS SCALE Storage Only - K8s Dark)",
+        "active_traefik_vip": "10.10.20.50",
         "hosts": {
             "home-internal": "10.10.20.50",
+            "jellyfin": "10.10.20.50",
+            "jellyfin-internal": "10.10.20.50",
             "mcp": "10.10.20.50",
             "hermes": "10.10.20.50",
             "litellm": "10.10.20.50",
@@ -54,8 +61,11 @@ TARGETS = {
     },
     "off": {
         "label": "OFF / RACK DARK (Mac Studio OrbStack Failover)",
+        "active_traefik_vip": "10.10.20.100",
         "hosts": {
             "home-internal": "10.10.20.100",
+            "jellyfin": "10.10.20.100",
+            "jellyfin-internal": "10.10.20.100",
             "mcp": "10.10.20.100",
             "hermes": "10.10.20.100",
             "litellm": "10.10.20.100",
@@ -71,6 +81,8 @@ TARGET_ALIASES = {
 
 HOST_DESCRIPTIONS = {
     "home-internal": "Homepage Dashboard (Universal HTTPS Ingress)",
+    "jellyfin": "Jellyfin Media Server (Direct WAN & LAN Ingress)",
+    "jellyfin-internal": "Jellyfin Media Server (Internal Ingress)",
     "mcp": "MCP Fleet Traefik Umbrella Gateway (:8100)",
     "hermes": "Hermes Agent AI Gateway & Dashboard (:9119)",
     "litellm": "LiteLLM Inference Proxy & UI (:4000)",
@@ -165,7 +177,7 @@ class OPNsenseUnboundClient:
         if payload is not None:
             headers["Content-Type"] = "application/json"
         req = urllib.request.Request(url, data=data, headers=headers, method="POST")
-        with urllib.request.urlopen(req, context=self.ctx, timeout=10) as resp:
+        with urllib.request.urlopen(req, context=self.ctx, timeout=30) as resp:
             body = resp.read().decode("utf-8")
             return json.loads(body) if body else {}
 
@@ -319,6 +331,41 @@ def main() -> int:
         print("✅ Unbound riconfigurato con successo e cache DNS macOS invalidata.")
     elif not changed:
         print("ℹ️  Nessuna modifica DNS necessaria: Unbound è già allineato.")
+
+    # Gestione Alias OPNsense Active_Traefik_VIP (DNAT Ingress Switch)
+    target_vip = target_cfg.get("active_traefik_vip")
+    if target_vip:
+        try:
+            alias_data = client.request(f"/api/firewall/alias/getItem/{ACTIVE_TRAEFIK_VIP_ALIAS_UUID}")
+            current_vip = ""
+            for item, item_data in alias_data.get("alias", {}).get("content", {}).items():
+                if item_data.get("selected") == 1:
+                    current_vip = item
+                    break
+
+            if current_vip == target_vip:
+                print(f"✅ [IDEMPOTENT] Alias Active_Traefik_VIP punta già a {target_vip}")
+            else:
+                print(f"🔄 Aggiornamento Alias Active_Traefik_VIP: {current_vip} -> {target_vip}")
+                if not args.dry_run:
+                    client.request(
+                        f"/api/firewall/alias/setItem/{ACTIVE_TRAEFIK_VIP_ALIAS_UUID}",
+                        {
+                            "alias": {
+                                "name": "Active_Traefik_VIP",
+                                "type": "host",
+                                "content": target_vip,
+                                "description": "Active Traefik Ingress VIP (10.10.20.56 K8s / 10.10.20.50 TrueNAS)"
+                            }
+                        }
+                    )
+                    client.request("/api/firewall/alias/reconfigure", {})
+                    if current_vip:
+                        print(f"🧹 Pulizia stati TCP orfani per il vecchio VIP {current_vip}...")
+                        client.request("/api/diagnostics/firewall/kill_states", {"filter": current_vip})
+                    print("✅ Alias Active_Traefik_VIP aggiornato e stati orfani eliminati.")
+        except Exception as e:
+            print(f"⚠️  Avviso gestione Alias Active_Traefik_VIP: {e}")
 
     return 0
 

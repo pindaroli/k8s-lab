@@ -135,7 +135,7 @@ spec:
   entryPoints:
     - websecure
   routes:
-    - match: Host(`auth.pindaroli.org`)
+    - match: Host(`auth.pindaroli.org`) && (HeaderRegexp(`CF-Ray`, `.*`) || ClientIP(`10.0.0.0/8`) || ClientIP(`192.168.0.0/16`))
       kind: Rule
       services:
         - name: oauth2-proxy

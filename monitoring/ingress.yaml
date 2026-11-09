@@ -24,7 +24,7 @@ spec:
   entryPoints:
     - websecure
   routes:
-    - match: Host(`grafana.pindaroli.org`)
+    - match: Host(`grafana.pindaroli.org`) && (HeaderRegexp(`CF-Ray`, `.*`) || ClientIP(`10.0.0.0/8`) || ClientIP(`192.168.0.0/16`))
       kind: Rule
       middlewares:
         - name: oauth2-auth

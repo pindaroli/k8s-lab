@@ -3,7 +3,95 @@ http:
     insecure-transport:
       insecureSkipVerify: true
 
+  middlewares:
+    cloudflare-ipallowlist:
+      ipAllowList:
+        sourceRange:
+          - "173.245.48.0/20"
+          - "103.21.244.0/22"
+          - "103.22.200.0/22"
+          - "103.31.4.0/22"
+          - "141.101.64.0/18"
+          - "108.162.192.0/18"
+          - "190.93.240.0/20"
+          - "188.114.96.0/20"
+          - "197.234.240.0/22"
+          - "198.41.128.0/17"
+          - "162.158.0.0/15"
+          - "104.16.0.0/13"
+          - "104.24.0.0/14"
+          - "172.64.0.0/13"
+          - "131.0.72.0/22"
+
+    oauth2-auth:
+      forwardAuth:
+        address: "http://10.10.20.50:4180/oauth2/auth"
+        trustForwardHeader: true
+        authResponseHeaders:
+          - "X-Auth-Request-User"
+          - "X-Auth-Request-Email"
+          - "X-Auth-Request-Preferred-Username"
+
+    jellyfin-ratelimit:
+      rateLimit:
+        average: 100
+        burst: 50
+
   routers:
+    # --------------------------------------------------------------------------
+    # Servizi Esterni (ECO Mode Failover via Active_Traefik_VIP 10.10.20.50)
+    # --------------------------------------------------------------------------
+    auth-external:
+      rule: "Host(`auth.pindaroli.org`) && (HeaderRegexp(`CF-Ray`, `.*`) || ClientIP(`10.0.0.0/8`) || ClientIP(`192.168.0.0/16`))"
+      entryPoints:
+        - websecure
+      service: oauth2-proxy-svc
+      tls:
+        certResolver: cloudflare
+
+    home-external:
+      rule: "Host(`home.pindaroli.org`) && (HeaderRegexp(`CF-Ray`, `.*`) || ClientIP(`10.0.0.0/8`) || ClientIP(`192.168.0.0/16`))"
+      entryPoints:
+        - websecure
+      middlewares:
+        - oauth2-auth
+      service: homepage-truenas-svc
+      tls:
+        certResolver: cloudflare
+
+    jellyfin-external:
+      rule: "Host(`jellyfin.pindaroli.org`)"
+      entryPoints:
+        - websecure
+      middlewares:
+        - jellyfin-ratelimit
+      service: jellyfin-svc
+      tls:
+        certResolver: cloudflare
+
+    qbittorrent-external:
+      rule: "Host(`qbittorrent.pindaroli.org`) && (HeaderRegexp(`CF-Ray`, `.*`) || ClientIP(`10.0.0.0/8`) || ClientIP(`192.168.0.0/16`))"
+      entryPoints:
+        - websecure
+      middlewares:
+        - oauth2-auth
+      service: qbittorrent-svc
+      tls:
+        certResolver: cloudflare
+
+    prowlarr-external:
+      rule: "Host(`prowlarr.pindaroli.org`) && (HeaderRegexp(`CF-Ray`, `.*`) || ClientIP(`10.0.0.0/8`) || ClientIP(`192.168.0.0/16`))"
+      entryPoints:
+        - websecure
+      middlewares:
+        - oauth2-auth
+      service: prowlarr-svc
+      tls:
+        certResolver: cloudflare
+
+    # --------------------------------------------------------------------------
+    # Servizi Interni & Cluster
+    # --------------------------------------------------------------------------
     home-internal-https:
       rule: "Host(`home-internal.pindaroli.org`)"
       entryPoints:
@@ -103,3 +191,23 @@ http:
           flushInterval: "100ms"
         servers:
           - url: "http://homelab-executor:8000"
+
+    oauth2-proxy-svc:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.20.50:4180"
+
+    jellyfin-svc:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.20.50:8096"
+
+    qbittorrent-svc:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.20.50:8080"
+
+    prowlarr-svc:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.20.50:9696"

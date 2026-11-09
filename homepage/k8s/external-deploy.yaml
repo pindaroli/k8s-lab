@@ -125,7 +125,7 @@ spec:
   entryPoints:
     - websecure
   routes:
-    - match: Host(`home.pindaroli.org`) && PathPrefix(`/api/steam`)
+    - match: Host(`home.pindaroli.org`) && (HeaderRegexp(`CF-Ray`, `.*`) || ClientIP(`10.0.0.0/8`) || ClientIP(`192.168.0.0/16`)) && PathPrefix(`/api/steam`)
       kind: Rule
       services:
         - name: proxmox-pve3
@@ -139,7 +139,7 @@ spec:
           namespace: default
         - name: oauth2-auth
           namespace: traefik
-    - match: Host(`home.pindaroli.org`)
+    - match: Host(`home.pindaroli.org`) && (HeaderRegexp(`CF-Ray`, `.*`) || ClientIP(`10.0.0.0/8`) || ClientIP(`192.168.0.0/16`))
       kind: Rule
       services:
         - name: homepage
