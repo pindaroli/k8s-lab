@@ -1,0 +1,69 @@
+---
+# ==============================================================================
+# ⚡ CONFIGURE PVE WOL: PERSISTENZA SYSTEMD WAKE-ON-LAN SU VLAN 99 OOB (nic0)
+# ==============================================================================
+# Uniforma la persistenza WoL su pve1, pve2, pve3 mantenendo i driver in-kernel
+# (r8169 per pve1/pve2, igc per pve3) e armando nic0 (`wol g`) sia al boot sia
+# immediatamente prima dello shutdown/reboot tramite unit systemd dedicata.
+# ==============================================================================
+
+- name: "⚡ CONFIGURE PVE WOL: Persistenza systemd WoL su nic0 (PVE1, PVE2, PVE3)"
+  hosts: proxmox
+  gather_facts: yes
+  become: no
+  vars:
+    wol_iface: "nic0"
+  tasks:
+    - name: "🔍 Verifica prerequisiti ethtool e interfaccia OOB {{ wol_iface }}"
+      command: "ethtool -i {{ wol_iface }}"
+      register: nic0_driver_info
+      changed_when: false
+
+    - name: "ℹ️ Driver rilevato su {{ wol_iface }}"
+      debug:
+        msg: "{{ inventory_hostname }} ({{ ansible_hostname }}): {{ nic0_driver_info.stdout_lines | select('search', '^driver:|^firmware-version:') | list }}"
+
+    - name: "🔍 Verifica presenza post-up WoL in /etc/network/interfaces"
+      command: "grep -E 'post-up.*ethtool -s {{ wol_iface }} wol g' /etc/network/interfaces"
+      register: interfaces_wol_check
+      changed_when: false
+
+    - name: "📝 Distribuzione unit systemd pve-wol-nic0.service (boot + pre-shutdown)"
+      copy:
+        dest: /etc/systemd/system/pve-wol-nic0.service
+        mode: "0644"
+        owner: root
+        group: root
+        content: |
+          [Unit]
+          Description=Arm Wake-on-LAN (g) on {{ wol_iface }} at boot and pre-shutdown
+          After=network-online.target
+          Wants=network-online.target
+          Before=shutdown.target reboot.target halt.target
+
+          [Service]
+          Type=oneshot
+          RemainAfterExit=yes
+          ExecStart=/usr/sbin/ethtool -s {{ wol_iface }} wol g
+          ExecStop=/usr/sbin/ethtool -s {{ wol_iface }} wol g
+
+          [Install]
+          WantedBy=multi-user.target
+      register: wol_unit_file
+
+    - name: "🔄 Ricaricamento systemd e abilitazione/avvio pve-wol-nic0.service"
+      systemd:
+        name: pve-wol-nic0.service
+        daemon_reload: yes
+        enabled: yes
+        state: started
+
+    - name: "✅ Verifica finale stato Wake-on: g attivo su {{ wol_iface }}"
+      shell: "ethtool {{ wol_iface }} | grep -E 'Supports Wake-on:|Wake-on:|Speed:|Link detected:'"
+      register: ethtool_verify
+      changed_when: false
+      failed_when: "'Wake-on: g' not in ethtool_verify.stdout"
+
+    - name: "📋 Riepilogo configurazione WoL su {{ ansible_hostname }}"
+      debug:
+        var: ethtool_verify.stdout_lines

@@ -17,9 +17,9 @@
   gather_facts: no
   vars:
     pve_nodes_map:
-      - { name: "pve1", ip: "10.10.10.11", vmid: "1300" }
-      - { name: "pve2", ip: "10.10.10.21", vmid: "2300" }
-      - { name: "pve3", ip: "10.10.10.31", vmid: "3200" }
+      - { name: "pve1", ip: "10.10.10.11", oob_ip: "192.168.100.11", vmid: "1300" }
+      - { name: "pve2", ip: "10.10.10.21", oob_ip: "192.168.100.21", vmid: "2300" }
+      - { name: "pve3", ip: "10.10.10.31", oob_ip: "192.168.100.31", vmid: "3200" }
     pve_hosts:
       - 10.10.10.11 # pve1
       - 10.10.10.21 # pve2
@@ -36,41 +36,16 @@
         msg: "Verifica stato Proxmox VE e cluster Kubernetes..."
 
     # --------------------------------------------------------------------------
-    # FASE 0: WAKE-ON-LAN (WoL) IDEMPOTENTE HYPERVISOR PROXMOX VE
+    # FASE 0 + GATE 1.1: WAKE-ON-LAN IDEMPOTENTE (3 RETRY) E DIAGNOSTICA OOB
     # --------------------------------------------------------------------------
-    - name: "🔍 Probe Idempotente: Verifica se i nodi Proxmox sono già accesi (Porta 22)"
-      wait_for:
-        host: "{{ item.ip }}"
-        port: 22
-        state: started
-        timeout: 2
-      register: pve_probe
-      failed_when: false
-      loop: "{{ pve_nodes_map }}"
-
-    - name: "ℹ️ Stato rilevamento nodi Proxmox"
-      debug:
-        msg: >-
-          Nodo {{ item.item.name }} ({{ item.item.ip }}):
-          {{ 'GIÀ ONLINE (SKIP WoL)' if ('port' in item and 'Timeout' not in (item.msg | default(''))) else 'OFFLINE (Invio Magic Packet WoL)' }}
-      loop: "{{ pve_probe.results }}"
-
-    - name: "⚡ WoL Idempotente: Invio Magic Packet ai nodi Proxmox spenti"
-      command: "python3 {{ playbook_dir }}/../../../scripts/network/wake_node.py {{ item.item.name }}"
-      when: "'port' not in item or 'Timeout' in (item.msg | default(''))"
-      loop: "{{ pve_probe.results }}"
+    - name: "⚡ Avvio idempotente Proxmox VE (3 tentativi WoL + Gate 1.1 OOB diagnostic)"
+      include_tasks: tasks/wol_wake_with_oob_diagnostic.yml
+      vars:
+        wol_targets: "{{ pve_nodes_map }}"
 
     # --------------------------------------------------------------------------
-    # FASE 1: ATTESA E VERIFICA HYPERVISOR PROXMOX VE
+    # FASE 1: VERIFICA WEBUI PROXMOX VE
     # --------------------------------------------------------------------------
-    - name: "⏳ Gate 1.1: Attesa raggiungibilità SSH nodi Proxmox VE (Porta 22)"
-      wait_for:
-        host: "{{ item }}"
-        port: 22
-        state: started
-        timeout: 180
-      loop: "{{ pve_hosts }}"
-
     - name: "⏳ Gate 1.2: Verifica raggiungibilità WebUI Proxmox VE (Porta 8006)"
       wait_for:
         host: "{{ item }}"

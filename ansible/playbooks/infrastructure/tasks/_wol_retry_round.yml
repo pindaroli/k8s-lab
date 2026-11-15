@@ -1,0 +1,53 @@
+---
+# Helper interno per singolo round di invio WoL + polling progressivo 30s
+- name: "⚡ Round {{ wol_round }}/3"
+  when: _wol_pending | length > 0
+  block:
+    - name: "⚡ WoL Retry Round {{ wol_round }}/3: Invio Magic Packet su VLAN 99 OOB"
+      command: "python3 {{ playbook_dir }}/../../../scripts/network/wake_node.py {{ item.name }}"
+      loop: "{{ _wol_pending }}"
+      changed_when: false
+
+    - name: "⏳ Polling 30s tra i tentativi WoL (Round {{ wol_round }}/3)"
+      command:
+        argv:
+          - python3
+          - -c
+          - |
+            import json, socket, sys
+            targets = json.loads(sys.argv[1])
+            for t in targets:
+                try:
+                    with socket.create_connection((t['ip'], 22), timeout=1.5):
+                        pass
+                except OSError:
+                    sys.exit(1)
+            sys.exit(0)
+          - "{{ _wol_pending | to_json }}"
+      register: _wol_quick_poll
+      until: _wol_quick_poll.rc == 0
+      retries: 5
+      delay: 5
+      failed_when: false
+      changed_when: false
+      when: wol_round | int < 3
+
+    - name: "🔍 Verifica nodi ancora offline dopo Round {{ wol_round }}/3"
+      wait_for:
+        host: "{{ item.ip }}"
+        port: 22
+        state: started
+        timeout: 2
+      register: _wol_reprobe
+      failed_when: false
+      loop: "{{ _wol_pending }}"
+      when: wol_round | int < 3
+
+    - name: "🔄 Aggiornamento coda nodi in attesa di boot"
+      set_fact:
+        _wol_pending: >-
+          {{ _wol_reprobe.results
+             | rejectattr('state', 'defined')
+             | map(attribute='item')
+             | list }}
+      when: wol_round | int < 3

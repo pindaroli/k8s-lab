@@ -1,0 +1,84 @@
+---
+# Helper condiviso: Probe idempotente + fino a 3 invii WoL ogni 30s + Gate 1.1 con diagnostica OOB su timeout
+# Richiede `wol_targets`: lista di oggetti { name, ip, oob_ip }
+- name: "🔍 Probe Idempotente: Verifica raggiungibilità SSH (Porta 22)"
+  wait_for:
+    host: "{{ item.ip }}"
+    port: 22
+    state: started
+    timeout: 2
+  register: _wol_init_probe
+  failed_when: false
+  loop: "{{ wol_targets }}"
+
+- name: "ℹ️ Stato iniziale rilevamento nodi"
+  debug:
+    msg: >-
+      {{ item.item.name }} ({{ item.item.ip }}):
+      {{ 'GIÀ ONLINE (SKIP WoL)' if (item.state | default('') == 'started') else 'OFFLINE (Avvio sequenza WoL VLAN 99)' }}
+  loop: "{{ _wol_init_probe.results }}"
+
+- name: "📋 Inizializzazione lista nodi offline per WoL"
+  set_fact:
+    _wol_pending: >-
+      {{ _wol_init_probe.results
+         | rejectattr('state', 'defined')
+         | map(attribute='item')
+         | list }}
+
+- name: "⚡ Sequenza WoL progressiva (max 3 invii ogni 30s)"
+  include_tasks: _wol_retry_round.yml
+  loop: [1, 2, 3]
+  loop_control:
+    loop_var: wol_round
+  when: _wol_pending | length > 0
+
+- name: "⏳ Gate 1.1: Attesa raggiungibilità SSH primaria (Porta 22) con diagnostica OOB fallback"
+  block:
+    - name: "⏳ Attesa finale porta 22 su IP primario"
+      wait_for:
+        host: "{{ item.ip }}"
+        port: 22
+        state: started
+        timeout: 120
+      loop: "{{ wol_targets }}"
+  rescue:
+    - name: "🩺 Diagnostica Fallback: Verifica IP primario (Porta 22)"
+      wait_for:
+        host: "{{ item.ip }}"
+        port: 22
+        state: started
+        timeout: 2
+      register: _diag_primary
+      failed_when: false
+      loop: "{{ wol_targets }}"
+
+    - name: "🩺 Diagnostica Fallback: Verifica interfaccia OOB VLAN 99 (Porta 22)"
+      wait_for:
+        host: "{{ item.oob_ip }}"
+        port: 22
+        state: started
+        timeout: 2
+      register: _diag_oob
+      failed_when: false
+      loop: "{{ wol_targets }}"
+
+    - name: "📊 Report Diagnostico Timeout Boot / Rete"
+      debug:
+        msg: >-
+          {% set pri_up = (_diag_primary.results[idx].state | default('') == 'started') %}
+          {% set oob_up = (_diag_oob.results[idx].state | default('') == 'started') %}
+          {% if pri_up %}
+          ✅ {{ item.name }}: IP primario {{ item.ip }}:22 RAGGIUNGIBILE
+          {% elif oob_up %}
+          ⚠️ {{ item.name }}: NODO ACCESO su VLAN 99 OOB ({{ item.oob_ip }}:22 UP) ma IP primario {{ item.ip }}:22 DOWN (problema 10G / bridge / switch)
+          {% else %}
+          ❌ {{ item.name }}: NODO SPENTO o WoL fallito (sia {{ item.ip }}:22 sia {{ item.oob_ip }}:22 DOWN dopo 3 invii in 180s)
+          {% endif %}
+      loop: "{{ wol_targets }}"
+      loop_control:
+        index_var: idx
+
+    - name: "❌ Fallimento Gate 1.1: Nodi non raggiungibili su porta 22 dopo timeout 180s"
+      fail:
+        msg: "Gate 1.1 fallito: verificare il report diagnostico primario/OOB qui sopra."

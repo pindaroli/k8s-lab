@@ -1,5 +1,13 @@
 # 🚨 ACTIVE INCIDENTS (High Priority)
 
+## 📌 [ ] Uniformazione e Hardening Wake-on-LAN (VLAN 99 OOB) [[wol-vlan99-oob-standardization]]
+- [x] Fase 1A: Rifattorizzazione `scripts/network/wake_node.py` (SSoT `rete.json`, binding `vlan0` con `IP_BOUND_IF = 25`, SSH L2 relay via TrueNAS `enp8s0`) ✅
+- [x] Fase 1B: Retry WoL (3 tentativi ogni 30s) e diagnostica OOB automatica condivisa in `ensure_compute_on.yml` ed `ensure_storage_on.yml` ✅
+- [x] Fase 1C: Playbook `configure_pve_wol.yml` e unit `pve-wol-nic0.service` deployati e verificati su `pve1`, `pve2`, `pve3` (`Wake-on: g`) ✅
+- [ ] Fase 2: Verifica/allineamento manuale BIOS (`ErP=Disabled`, `WoL/PCIe=Enabled`, `Restore AC Power Loss=Power On`) su `pve2`, `pve1`, `pve3` *(cluster attualmente spento in `ECO`)*
+- [ ] Follow-up Hardware Rimandato: Separare alimentazione scheda 10G OCuLink di `pve3` rispetto a `pve2`
+- [ ] Fase 3: Test reale WoL da spento su VLAN 99 (`wake_node.py` / `ensure_compute_on.yml`), `git push` su `main` + rollout `update_homelab_executor.sh`
+
 ## 🚀 [x] ✅ COMPLETATO: Migrazione a IP Statico 128.116.132.183, Ingress Ibrido Cloudflare e Dismissione Argo Tunnel [[cloudflare-static-ip-hybrid-ingress-migration]]
 - [x] Fase 1: Disattivazione DDNS (`os-ddclient`) su OPNsense ✅
 - [x] Fase 2: Hardening Traefik K8s (Trusted IPs & Anti-Bypass HeaderRegexp CF-Ray) ✅

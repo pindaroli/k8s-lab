@@ -15,6 +15,7 @@
   gather_facts: no
   vars:
     truenas_ip: "10.10.20.50"
+    truenas_oob_ip: "192.168.100.50"
     truenas_ssh_user: "olindo"
   tasks:
     - name: "🔔 Inizio verifica / avvio Storage TrueNAS"
@@ -22,41 +23,17 @@
         msg: "Verifica stato storage TrueNAS SCALE Bare Metal..."
 
     # --------------------------------------------------------------------------
-    # FASE 0: PROBE E WAKE-ON-LAN IDEMPOTENTE
+    # FASE 0 + GATE 1.1: WAKE-ON-LAN IDEMPOTENTE (3 RETRY) E DIAGNOSTICA OOB
     # --------------------------------------------------------------------------
-    - name: "🔍 Probe Idempotente: Verifica se TrueNAS è già acceso (Porta 22)"
-      wait_for:
-        host: "{{ truenas_ip }}"
-        port: 22
-        state: started
-        timeout: 2
-      register: truenas_probe
-      failed_when: false
-
-    - name: "ℹ️ Stato rilevamento TrueNAS"
-      debug:
-        msg: >-
-          TrueNAS ({{ truenas_ip }}):
-          {{ 'GIÀ ONLINE (SKIP WoL)' if ('port' in truenas_probe and 'Timeout' not in (truenas_probe.msg | default(''))) else 'OFFLINE (Invio Magic Packet WoL)' }}
-
-    - name: "⚡ WoL Idempotente: Invio Magic Packet a TrueNAS"
-      command: "python3 {{ playbook_dir }}/../../../scripts/network/wake_node.py truenas"
-      when: "'port' not in truenas_probe or 'Timeout' in (truenas_probe.msg | default(''))"
+    - name: "⚡ Avvio idempotente TrueNAS (3 tentativi WoL + Gate 1.1 OOB diagnostic)"
+      include_tasks: tasks/wol_wake_with_oob_diagnostic.yml
+      vars:
+        wol_targets:
+          - { name: "truenas", ip: "{{ truenas_ip }}", oob_ip: "{{ truenas_oob_ip }}" }
 
     # --------------------------------------------------------------------------
-    # FASE 1: ATTESA TRUENAS SSH E WEBUI
+    # FASE 1: ATTESA TRUENAS WEBUI
     # --------------------------------------------------------------------------
-    - name: "⏳ Gate 1.1: Polling raggiungibilità SSH TrueNAS (Porta 22)"
-      wait_for:
-        host: "{{ truenas_ip }}"
-        port: 22
-        state: started
-        timeout: 10
-      register: truenas_boot_check
-      until: truenas_boot_check is succeeded
-      retries: 24
-      delay: 5
-
     - name: "⏳ Gate 1.2: Attesa WebUI TrueNAS (Porta 8443)"
       wait_for:
         host: "{{ truenas_ip }}"
