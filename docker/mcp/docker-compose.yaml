@@ -498,3 +498,37 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  # ============================================================================
+  # 14. GOOGLE CONTACTS MCP — Google People API (Streamable HTTP)
+  # ============================================================================
+  google-contacts-mcp:
+    container_name: mcp-google-contacts
+    image: ghcr.io/pindaroli/google-contacts-mcp:1.0.0
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - MCP_TRANSPORT=streamable-http
+      - MCP_HOST=0.0.0.0
+      - MCP_PORT=8080
+    env_file: .env
+    networks:
+      - mcp-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.mcp-google-contacts.entrypoints=mcp"
+      - "traefik.http.routers.mcp-google-contacts.rule=PathPrefix(`/google-contacts`)"
+      - "traefik.http.middlewares.strip-google-contacts.stripprefix.prefixes=/google-contacts"
+      - "traefik.http.routers.mcp-google-contacts.middlewares=strip-google-contacts"
+      - "traefik.http.services.mcp-google-contacts.loadbalancer.server.port=8080"
+      - "traefik.http.services.mcp-google-contacts.loadbalancer.responseforwarding.flushinterval=-1ms"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; s=socket.create_connection(('127.0.0.1', 8080), 2); s.close()\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
