@@ -10,7 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     HOME=/tmp
 
 COPY upstream/requirements.txt /app/requirements.txt
-RUN pip install --no-cache-dir -r /app/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt "mcp[cli]<2.0.0"
 
 # Unprivileged non-root user (UID 1000)
 RUN useradd -u 1000 -m -s /bin/bash appuser && \
