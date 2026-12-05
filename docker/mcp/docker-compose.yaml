@@ -504,7 +504,7 @@ services:
   # ============================================================================
   google-contacts-mcp:
     container_name: mcp-google-contacts
-    image: ghcr.io/pindaroli/google-contacts-mcp:1.0.1
+    image: ghcr.io/pindaroli/google-contacts-mcp:1.0.2
     restart: unless-stopped
     read_only: true
     tmpfs:
