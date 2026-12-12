@@ -259,17 +259,9 @@ if [ -n "$DNS_HOME_INTERNAL" ] && [ "$DNS_HOME_INTERNAL" != "$TRAEFIK_VIP" ] && 
     CONTRADICTIONS+=("Il DNS home-internal punta a un IP imprevisto: $DNS_HOME_INTERNAL")
 fi
 
-# Controlli asimmetria tra home-internal e mcp
-if [ "$DNS_HOME_INTERNAL" = "$TRAEFIK_VIP" ] && [ -n "$DNS_MCP" ] && [ "$DNS_MCP" != "$TRUENAS_HOST" ]; then
-    CONTRADICTIONS+=("DNS asimmetrico: home-internal punta a K8s ($TRAEFIK_VIP) ma mcp non punta a TrueNAS ($DNS_MCP != $TRUENAS_HOST)")
-fi
-
-if [ "$DNS_HOME_INTERNAL" = "$TRUENAS_HOST" ] && [ -n "$DNS_MCP" ] && [ "$DNS_MCP" != "$TRUENAS_HOST" ]; then
-    CONTRADICTIONS+=("DNS asimmetrico: home-internal punta a TrueNAS ma mcp punta altrove ($DNS_MCP)")
-fi
-
-if [ "$DNS_HOME_INTERNAL" = "$MAC_STUDIO_IP" ] && [ -n "$DNS_MCP" ] && [ "$DNS_MCP" != "$MAC_STUDIO_IP" ]; then
-    CONTRADICTIONS+=("DNS asimmetrico: home-internal punta a Mac Studio ma mcp punta altrove ($DNS_MCP)")
+# Controllo ancoraggio permanente mcp.pindaroli.org -> 10.10.20.10 (pve-fw VM 101 H24)
+if [ -n "$DNS_MCP" ] && [ "$DNS_MCP" != "10.10.20.10" ]; then
+    CONTRADICTIONS+=("DNS mcp.pindaroli.org non punta a mcp-host H24 (10.10.20.10), punta a: $DNS_MCP")
 fi
 
 # ==============================================================================

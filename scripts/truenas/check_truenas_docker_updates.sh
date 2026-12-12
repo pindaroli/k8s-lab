@@ -113,7 +113,7 @@ if mode in ("running", "all"):
 if mode in ("compose", "all"):
     compose_files = [
         "/mnt/stripe/truenas-docker/docker-compose.yaml",
-        "/mnt/stripe/truenas-docker/mcp/docker-compose.yaml"
+        "/mnt/stripe/truenas-docker/traefik/docker-compose.yaml"
     ]
     for cfile in compose_files:
         if not os.path.isfile(cfile):

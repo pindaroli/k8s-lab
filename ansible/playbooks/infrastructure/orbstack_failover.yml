@@ -66,7 +66,7 @@
               register: truenas_env_slurp
               loop:
                 - { src: "/mnt/stripe/truenas-docker/.env", dest: "{{ failover_runtime_dir }}/.env.ai" }
-                - { src: "/mnt/stripe/truenas-docker/mcp/.env", dest: "{{ failover_runtime_dir }}/.env.mcp" }
+                - { src: "/mnt/stripe/truenas-docker/traefik/.env", dest: "{{ failover_runtime_dir }}/.env.mcp" }
               ignore_errors: true
 
             - name: Scrittura file .env.ai e .env.mcp su Mac Studio
@@ -81,7 +81,7 @@
               delegate_to: truenas
               become: true
               ansible.builtin.slurp:
-                src: "/mnt/stripe/truenas-docker/mcp/acme/acme.json"
+                src: "/mnt/stripe/truenas-docker/traefik/acme/acme.json"
               register: truenas_acme_slurp
               ignore_errors: true
 
@@ -389,16 +389,16 @@
               become: true
               ansible.builtin.shell: >
                 cd /mnt/stripe/truenas-docker && docker compose up -d litellm-postgres litellm hermes-agent dozzle
-                && cd /mnt/stripe/truenas-docker/mcp && docker compose up -d
+                && cd /mnt/stripe/truenas-docker/traefik && docker compose up -d
               changed_when: true
 
-        - name: Gate di verifica porte attive su TrueNAS (:8100, :9119, :4000, :8888)
+        - name: Gate di verifica porte attive su TrueNAS (:9119, :4000, :8888)
           ansible.builtin.wait_for:
             host: "{{ truenas_host }}"
             port: "{{ item }}"
             timeout: 30
             state: started
-          loop: [8100, 9119, 4000, 8888]
+          loop: [9119, 4000, 8888]
 
         - name: Configurazione backend Traefik su TrueNAS per home-internal (ECO)
           delegate_to: truenas
@@ -406,13 +406,13 @@
           block:
             - name: Aggiornamento URL backend in dynamic.yaml su TrueNAS (ECO)
               ansible.builtin.replace:
-                path: /mnt/stripe/truenas-docker/mcp/dynamic.yaml
+                path: /mnt/stripe/truenas-docker/traefik/dynamic.yaml
                 regexp: '(homepage-truenas-svc:[\s\S]*?servers:\s*-\s*url:\s*")[^"]+(")'
                 replace: '\g<1>http://10.10.20.50:3000\g<2>'
               register: traefik_eco_update
 
-            - name: Restart mcp-traefik su TrueNAS se dynamic.yaml modificato
-              ansible.builtin.command: docker restart mcp-traefik
+            - name: Restart truenas-traefik su TrueNAS se dynamic.yaml modificato
+              ansible.builtin.command: docker restart truenas-traefik
               when: traefik_eco_update.changed
 
         - name: Switchover DNS Unbound su OPNsense -> {{ target_mode }}
@@ -444,16 +444,16 @@
           delegate_to: truenas
           become: true
           ansible.builtin.replace:
-            path: /mnt/stripe/truenas-docker/mcp/dynamic.yaml
+            path: /mnt/stripe/truenas-docker/traefik/dynamic.yaml
             regexp: '(homepage-truenas-svc:[\s\S]*?servers:\s*-\s*url:\s*")[^"]+(")'
             replace: '\g<1>{{ target_traefik_backend_url }}\g<2>'
           register: traefik_backend_update
 
-        - name: Restart mcp-traefik su TrueNAS se dynamic.yaml modificato
+        - name: Restart truenas-traefik su TrueNAS se dynamic.yaml modificato
           when: traefik_backend_update.changed
           delegate_to: truenas
           become: true
-          ansible.builtin.command: docker restart mcp-traefik
+          ansible.builtin.command: docker restart truenas-traefik
 
         - name: Switchover DNS Unbound su OPNsense -> {{ target_mode }}
           delegate_to: localhost

@@ -43,7 +43,6 @@
       "aliases": [
         "s3",
         "nas-direct",
-        "mcp",
         "hermes",
         "litellm",
         "dozzle"
@@ -577,6 +576,35 @@
               "note": "IP OOB del firewall su vtnet0_vlan99. Accesso protetto e out-of-band alla gestione OPNsense."
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "mcp-host",
+      "label": "MCP Host (VM 101 pve-fw)",
+      "type": "VM (Docker Host)",
+      "host_node": "pve-fw",
+      "vm_id": "101",
+      "hostname": "mcp-host",
+      "domain": "pindaroli.org",
+      "model": "Debian 13 Trixie VM on pve-fw (4 vCPU host / 4 GB RAM / 50 GB LVM-thin)",
+      "management_ip": "10.10.20.10",
+      "default_gateway": "10.10.20.1",
+      "dns": "192.168.2.254",
+      "aliases": [
+        "mcp",
+        "executor",
+        "executor-internal"
+      ],
+      "interfaces": [
+        {
+          "interface": "eth0",
+          "network": "Client (VLAN 20)",
+          "ip": "10.10.20.10",
+          "subnet": "10.10.20.0/24",
+          "vlan_tag": "20",
+          "connected_to": "pve-fw vmbr1 (tag=20)",
+          "notes": "Host dedicato H24 per la flotta di 14 server MCP, homelab-executor (:2222 SSH, /executor) e mcp-traefik (:8100, :443)."
         }
       ]
     },

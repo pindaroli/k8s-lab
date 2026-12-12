@@ -15,10 +15,10 @@ if [[ -z "${RAGFLOW_API_KEY:-}" ]]; then
       export RAGFLOW_API_KEY="$SOPS_KEY"
     fi
   fi
-  # 2. Fallback via SSH non interattivo su TrueNAS
+  # 2. Fallback via SSH non interattivo su mcp-host
   if [[ -z "${RAGFLOW_API_KEY:-}" ]]; then
-    TRUENAS_TARGET="${TRUENAS_SSH_TARGET:-olindo@10.10.20.50}"
-    if RAGFLOW_KEY=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 "$TRUENAS_TARGET" "grep RAGFLOW_API_KEY /mnt/stripe/truenas-docker/mcp/.env 2>/dev/null | cut -d= -f2" 2>/dev/null); then
+    MCP_HOST_TARGET="${MCP_HOST_SSH_TARGET:-olindo@10.10.20.10}"
+    if RAGFLOW_KEY=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 "$MCP_HOST_TARGET" "grep RAGFLOW_API_KEY /opt/mcp-fleet/.env 2>/dev/null | cut -d= -f2" 2>/dev/null); then
       if [[ -n "$RAGFLOW_KEY" ]]; then
         export RAGFLOW_API_KEY="$RAGFLOW_KEY"
       fi

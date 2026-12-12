@@ -1,6 +1,6 @@
 ---
 title: "MCP Platform (Model Context Protocol Hub & Inspector)"
-last_updated: "2026-09-27"
+last_updated: "2026-12-12"
 confidence: "High"
 tags:
   - "#mcp"
@@ -18,9 +18,9 @@ provenance:
 
 ## 🎯 Visione & Obiettivo Architetturale (MCP-as-a-Service)
 
-L'infrastruttura MCP del lab adotta un'architettura **High-Availability 24/7 su TrueNAS SCALE bare-metal (`10.10.20.50`)**:
-1. **Operatività Ininterrotta 24/7 su TrueNAS Docker (Provider Primario Attivo)**: La suite completa di 10 server MCP risiede ed è orchestrata tramite Docker Compose su TrueNAS bare-metal (`/mnt/stripe/truenas-docker/mcp/docker-compose.yaml`). Questo garantisce la piena operatività dell'agente AI (Antigravity) anche quando i nodi Proxmox e il cluster Kubernetes Talos vengono spenti per risparmio energetico (`shutdown_to_truenas_only.yml`).
-2. **Accessibilità LAN Diretta su Porte Dedicate (Opzione A)**: Ciascun server MCP è mappato su una porta host dedicata (`8101`–`8110`) sull'IP di TrueNAS (`10.10.20.50`), garantendo zero dipendenze da Ingress Traefik, certificati TLS esterni o resolver DNS Unbound.
+L'infrastruttura MCP del lab adotta un'architettura **High-Availability H24 su `pve-fw` (`VM 101` `mcp-host`, Debian 13, `10.10.20.10`)**:
+1. **Operatività Ininterrotta H24 (`FULL` / `ECO` / `OFF`)**: L'intera flotta di **14 server MCP** + **`homelab-executor`** + **`mcp-traefik`** risiede in `/opt/mcp-fleet/docker-compose.yaml` sulla VM KVM `101` ospitata su [[PVE_FW]] (`192.168.100.2`), garantendo disponibilità continua anche a rack spento (`lab_mode_off`) senza failover su OrbStack.
+2. **Gateway Unico & DNS Statico Permanente**: `mcp.pindaroli.org`, `executor.pindaroli.org`, `executor-internal.pindaroli.org` e `mcp-host.pindaroli.org` puntano permanentemente a `10.10.20.10` su [[OPNsense]] Unbound (`:8100` MCP Umbrella Gateway + `:443` HTTPS).
 3. **Disabilitazione Conservativa K8s (Standby Reversibile)**: Nel namespace Kubernetes `mcp-system`, la configurazione Helm (`mcp-gateway-values.yaml`) è mantenuta intatta al 100% nel repository con `replicas: 0` ed `enabled: false`. Nessun file, chart o secret SOPS è stato eliminato.
 4. **Ruolo di MCP Inspector**: Inspector rimane opzionale per collaudo manuale.
 
@@ -109,9 +109,9 @@ I dataset rispettano lo schema NFS standard del lab: `chmod 777`, ownership `oli
 
 ---
 
-## 4. Catalogo Server MCP Attivi 24/7 su TrueNAS Docker (`10.10.20.50`)
+## 4. Catalogo Server MCP Attivi H24 su `mcp-host` (`10.10.20.10`)
 
-Lo stack Docker Compose in `/mnt/stripe/truenas-docker/mcp/` ospita i 12 server MCP remoti della flotta GEMINI, tutti protetti dal gateway **Traefik v3.3.4** su porta host unica **`8100`** con sidecar **Docker Socket Proxy L7** (`tecnativa/docker-socket-proxy:v0.4.1`), unificati sullo standard **Streamable HTTP RFC 2025** e raggiungibili tramite `"serverUrl"` nel client Antigravity:
+Lo stack Docker Compose in `/opt/mcp-fleet/` (VM `101` su `pve-fw`) ospita i 14 server MCP della flotta GEMINI + `homelab-executor`, tutti protetti dal gateway **Traefik v3.6.7** su porta host unica **`8100`** (`http://mcp.pindaroli.org:8100/<prefix>/...`) con sidecar **Docker Socket Proxy L7** (`tecnativa/docker-socket-proxy:v0.4.1`), unificati sullo standard **Streamable HTTP RFC 2025**:
 
 | Server MCP | Immagine Container (GHCR Immutabile) | Transport MCP Container | Porta Host Traefik | Endpoint Client Antigravity (`serverUrl`) | Protocollo e Target Backend |
 | :--- | :--- | :--- | :--- | :--- | :--- |

@@ -1,4 +1,4 @@
-name: truenas-mcp-fleet
+name: mcp-fleet
 
 networks:
   mcp-network:
@@ -59,10 +59,10 @@ services:
   # 0B. TRAEFIK UMBRELLA GATEWAY — Porta Host Unica 8100 & Streaming Tuning
   # ============================================================================
   traefik:
-    image: traefik:v3.3.4
+    image: traefik:v3.6.7
     container_name: mcp-traefik
     restart: unless-stopped
-    user: "1000:3000"
+    user: "1000:1000"
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -76,8 +76,8 @@ services:
       - socket-proxy
     env_file: .env
     volumes:
-      - /mnt/stripe/truenas-docker/mcp/acme:/acme
-      - /mnt/stripe/truenas-docker/mcp/dynamic.yaml:/etc/traefik/dynamic.yaml:ro
+      - /opt/mcp-fleet/acme:/acme
+      - /opt/mcp-fleet/dynamic.yaml:/etc/traefik/dynamic.yaml:ro
     command:
       - "--providers.docker=true"
       - "--providers.docker.endpoint=tcp://socket-proxy:2375"
@@ -182,7 +182,7 @@ services:
     environment:
       - TALOSCONFIG=/etc/talos/talosconfig
     volumes:
-      - /mnt/stripe/truenas-docker/mcp/talos/talosconfig:/etc/talos/talosconfig:ro
+      - /opt/mcp-fleet/talos/talosconfig:/etc/talos/talosconfig:ro
     networks:
       - mcp-network
     labels:
@@ -239,7 +239,7 @@ services:
     environment:
       - KUBECONFIG=/app/config/kubeconfig
     volumes:
-      - /mnt/stripe/truenas-docker/mcp/kubernetes:/app/config:ro
+      - /opt/mcp-fleet/kubernetes:/app/config:ro
     command: ["--config", "/app/config/config.toml"]
     networks:
       - mcp-network
@@ -383,7 +383,7 @@ services:
       - QBT_PASS=${ARRSTACK_QBT_PASS}
       - BITMAGNET_GRAPHQL_URL=http://10.10.20.50:3333/graphql
       - BITMAGNET_TIMEOUT=30.0
-      - MCP_ALLOWED_HOSTS=10.10.20.50:*,127.0.0.1:*,localhost:*
+      - MCP_ALLOWED_HOSTS=10.10.20.10:*,mcp.pindaroli.org:*,10.10.20.50:*,127.0.0.1:*,localhost:*
     command: ["--transport", "streamable-http", "--host", "0.0.0.0", "--port", "8080"]
     networks:
       - mcp-network
@@ -467,10 +467,7 @@ services:
   # ============================================================================
   tuya-mcp:
     container_name: mcp-tuya
-    build:
-      context: ./in-house/tuya-mcp
-      dockerfile: Dockerfile
-    image: tuya-mcp:0.1.0
+    image: ghcr.io/pindaroli/tuya-mcp:0.1.0
     restart: unless-stopped
     env_file: .env
     environment:
@@ -511,8 +508,8 @@ services:
       - /run
       - /home/executor
     volumes:
-      - /mnt/stripe/truenas-docker/mcp/secrets/host-secrets:/run/host-secrets:ro
-      - /mnt/stripe/truenas-docker/mcp/secrets/host_keys:/etc/ssh/host_keys:ro
+      - /opt/mcp-fleet/secrets/host-secrets:/run/host-secrets:ro
+      - /opt/mcp-fleet/secrets/host_keys:/etc/ssh/host_keys:ro
     networks:
       - mcp-network
     labels:

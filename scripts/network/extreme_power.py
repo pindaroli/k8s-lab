@@ -94,8 +94,7 @@ def discover_gateway_base(provider_type: str) -> str | None:
     prefix = provider_type.strip().lower()
     candidates = [
         f"http://mcp.pindaroli.org:8100/{prefix}",
-        f"http://10.10.20.50:8100/{prefix}",
-        f"http://10.10.20.100:8100/{prefix}",
+        f"http://10.10.20.10:8100/{prefix}",
     ]
     for base in candidates:
         try:

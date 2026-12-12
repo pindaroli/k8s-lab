@@ -1,7 +1,7 @@
 ---
 title: "Migrazione Permanente Stack MCP & Homelab Executor su pve-fw (VM 101 mcp-host)"
 date: "2026-12-12"
-status: "planned"
+status: "completed"
 tags:
   - "#plan"
   - "#mcp"
@@ -229,7 +229,7 @@ Obiettivo: mettere in sicurezza la VM `101` su PBS e aggiornare tutte le fonti d
 ---
 
 ## 💾 Stato di Ripristino (AI Save-State)
-- **Fase Attiva**: Pianificazione Completata (In attesa di approvazione esecuzione Fase 0)
-- **Ultima Azione Completata**: Intervista architetturale `/grill-me` completata e piano salvato in `wiki/plans/mcp-fleet-pve-fw-permanent-migration.md`
-- **Prossimo Passo Operativo**: Attendere conferma utente per avviare la **Fase 0** (creazione workflow `.github/workflows/docker-tuya-mcp.yml` per pubblicare `ghcr.io/pindaroli/tuya-mcp:0.1.0`)
-- **Blocchi/Decisioni Pendenti**: Nessun blocco; tutte le 5 decisioni architetturali (VM Debian 13, perimetro 14 MCP + executor + Traefik dedicato, rete VLAN 20 `10.10.20.10`, rimozione MCP da OrbStack, approccio KISS + GHCR + PBS) sono state approvate dall'utente.
+- **Fase Attiva**: Completata (Fasi 0–7 completate e verificate)
+- **Ultima Azione Completata**: Migrazione completa della flotta MCP & Homelab Executor su `VM 101` (`mcp-host`, `10.10.20.10` su `pve-fw`), cutover DNS Unbound, switch a `truenas-traefik` snello, pulizia OrbStack/script/Ansible, backup PBS e aggiornamento SSoT/Wiki.
+- **Prossimo Passo Operativo**: Nessuno (opzionale: dopo 7 giorni rimuovere `/mnt/stripe/truenas-docker/mcp` su TrueNAS).
+- **Blocchi/Decisioni Pendenti**: Nessun blocco.
