@@ -50,6 +50,12 @@
         href: https://10.10.10.100:8007
         description: Proxmox Backup Server (KVM VM su TrueNAS)
         icon: proxmox.png
+        siteMonitor: https://10.10.10.100:8007
+    - PVE-FW:
+        href: https://192.168.100.2:8006
+        description: Proxmox VE Firewall Host (pve-fw OOB)
+        icon: proxmox.png
+        siteMonitor: https://192.168.100.2:8006
 
 - "Network Infrastructure":
     - OPNsense:
@@ -77,6 +83,48 @@
         description: Cudy AP11000 Wi-Fi 7 Access Point
         icon: mdi-wifi
         siteMonitor: http://10.10.20.103
+    - Presa UPS Rack:
+        href: http://mcp.pindaroli.org:8100/tuya/docs
+        description: Presa Tuya UPS Rack (Sola Telemetria)
+        icon: mdi-power-socket-eu
+        widget:
+          type: customapi
+          url: http://mcp.pindaroli.org:8100/tuya/api/v1/devices/presa-ups/power
+          refresh: 10000
+          mappings:
+            - field: power_w
+              label: Potenza
+              format: number
+              suffix: " W"
+            - field: voltage_v
+              label: Tensione
+              format: number
+              suffix: " V"
+            - field: current_a
+              label: Corrente
+              format: number
+              suffix: " A"
+    - Presa Switch Extreme:
+        href: http://mcp.pindaroli.org:8100/tuya/docs
+        description: Presa Tuya Switch Extreme X620-10X
+        icon: mdi-power-socket-eu
+        widget:
+          type: customapi
+          url: http://mcp.pindaroli.org:8100/tuya/api/v1/devices/extreme/power
+          refresh: 10000
+          mappings:
+            - field: power_w
+              label: Potenza
+              format: number
+              suffix: " W"
+            - field: voltage_v
+              label: Tensione
+              format: number
+              suffix: " V"
+            - field: current_a
+              label: Corrente
+              format: number
+              suffix: " A"
 
 - "AI & Automation":
     - Hermes Agent:

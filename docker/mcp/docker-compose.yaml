@@ -463,6 +463,37 @@ services:
       start_period: 10s
 
   # ============================================================================
+  # 12B. TUYA MCP — Dual Gateway Locale TinyTuya (FastAPI REST + FastMCP)
+  # ============================================================================
+  tuya-mcp:
+    container_name: mcp-tuya
+    build:
+      context: ./in-house/tuya-mcp
+      dockerfile: Dockerfile
+    image: tuya-mcp:0.1.0
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - TUYA_GATEWAY_HOST=0.0.0.0
+      - TUYA_GATEWAY_PORT=8113
+    networks:
+      - mcp-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.mcp-tuya.entrypoints=mcp"
+      - "traefik.http.routers.mcp-tuya.rule=PathPrefix(`/tuya`)"
+      - "traefik.http.middlewares.strip-tuya.stripprefix.prefixes=/tuya"
+      - "traefik.http.routers.mcp-tuya.middlewares=strip-tuya"
+      - "traefik.http.services.mcp-tuya.loadbalancer.server.port=8113"
+      - "traefik.http.services.mcp-tuya.loadbalancer.responseforwarding.flushinterval=-1ms"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8113/healthz')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================================
   # 13. HOMELAB EXECUTOR — Container Immutabile CI/CD per scripts/go.py & MCP
   # ============================================================================
   homelab-executor:

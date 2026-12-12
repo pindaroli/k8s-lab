@@ -377,7 +377,7 @@
               ansible.builtin.wait_for:
                 host: "{{ truenas_host }}"
                 port: "{{ item }}"
-                timeout: 2
+                timeout: 15
                 state: started
               loop: [8100, 9119, 4000, 8888]
               register: truenas_ports_initial_check

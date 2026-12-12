@@ -15,7 +15,7 @@ tools:
   # INFRASTRUCTURE & LAB MODES
   # ============================================================================
   - name: "get_lab_mode_status"
-    description: "Diagnostica dello stato operativo attuale del homelab: rileva se l'infrastruttura si trova in stato FULL, ECO, OFF o INCONGRUENTE"
+    description: "Diagnostica dello stato operativo attuale del homelab (FULL, ECO, OFF o INCONGRUENTE): verifica pve-fw, OPNsense, Switch Extreme, TrueNAS, PVE, K8s, OrbStack e DNS Unbound"
     type: "bash"
     path: "scripts/infrastructure/lab_mode_status.sh"
     read_only: true
@@ -51,7 +51,7 @@ tools:
       required: []
 
   - name: "set_lab_mode_full"
-    description: "Porta l'homelab a pieno regime (FULL): avvia TrueNAS, nodi Proxmox VE e cluster Kubernetes Talos con failback da OrbStack"
+    description: "Porta l'homelab a pieno regime (FULL): verifica pve-fw/OPNsense, avvia TrueNAS con failback da OrbStack, accende Switch Extreme via presa smart locale (tuya-mcp), avvia Proxmox VE e cluster Kubernetes Talos"
     type: "bash"
     path: "scripts/infrastructure/lab_mode_full.sh"
     read_only: false
@@ -69,7 +69,7 @@ tools:
       required: []
 
   - name: "set_lab_mode_eco"
-    description: "Porta l'homelab in risparmio energetico (ECO): mantiene solo TrueNAS attivo con failback da OrbStack e spegne i nodi Proxmox/K8s"
+    description: "Porta l'homelab in risparmio energetico (ECO): verifica pve-fw/OPNsense, mantiene TrueNAS attivo con failback da OrbStack, spegne Proxmox/K8s e Switch Extreme (salvando config EXOS e verificando failover bond0 su pve-fw)"
     type: "bash"
     path: "scripts/infrastructure/lab_mode_eco.sh"
     read_only: false
@@ -87,7 +87,7 @@ tools:
       required: []
 
   - name: "set_lab_mode_off"
-    description: "Esegue lo spegnimento totale del rack homelab (OFF): spegne K8s, nodi Proxmox e TrueNAS e attiva il failover su Mac OrbStack"
+    description: "Esegue lo spegnimento totale del rack homelab (OFF): mantiene pve-fw/OPNsense H24, spegne K8s/PVE/TrueNAS, attiva il failover su Mac OrbStack e spegne Switch Extreme (salvando config EXOS)"
     type: "bash"
     path: "scripts/infrastructure/lab_mode_off.sh"
     read_only: false

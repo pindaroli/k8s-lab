@@ -1,6 +1,6 @@
 ---
 title: "Workflow: Safe Shutdown & Startup Sequence"
-last_updated: "2026-10-19"
+last_updated: "2026-12-12"
 confidence: "High"
 tags:
   - "#workflow"
@@ -20,11 +20,11 @@ Questa procedura garantisce la coerenza dei dati e l'idempotenza assoluta durant
 
 L'infrastruttura è governata da tre entrypoint principali che eseguono la convergenza dichiarativa:
 
-| Modalità Target | Script Eseguibile | Mattoni Atomici Eseguiti | Storage TrueNAS | Compute (PVE + K8s) | Notifiche Start & Stop |
-| :--- | :--- | :--- | :---: | :---: | :--- |
-| **Full Lab (Tutto Attivo)** | [`lab_mode_full.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_full.sh) | 1. `ensure_storage_on`<br>2. `ensure_compute_on` | **ONLINE** (ZFS sani) | **ONLINE** (3 nodi Ready, uncordoned) | Start: Telegram<br>Stop: TG + Email HTML |
-| **Eco Lab (Solo TrueNAS)** | [`lab_mode_eco.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_eco.sh) | 1. `ensure_storage_on`<br>2. `ensure_compute_off` | **ONLINE** (Servarr, Hermes, LiteLLM 24/7) | **OFFLINE** (PVE e K8s spenti) | Start: Telegram<br>Stop: TG + Email HTML |
-| **Rack Dark (Tutto Spento)** | [`lab_mode_off.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_off.sh) | 1. `ensure_compute_off`<br>2. `ensure_storage_off` | **OFFLINE** (Bare metal spento) | **OFFLINE** (PVE e K8s spenti) | Start: Telegram<br>Stop: TG + Email HTML |
+| Modalità Target | Script Eseguibile | Mattoni Atomici Eseguiti | Core (`pve-fw` + `Extreme`) | Storage TrueNAS | Compute (PVE + K8s) | OrbStack Failover | Notifiche Start & Stop |
+| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
+| **Full Lab (Tutto Attivo)** | [`lab_mode_full.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_full.sh) | 0. `ensure_core_network_on`<br>1. `ensure_storage_on`<br>2. `orbstack_failover` (`deactivate`)<br>3. `ensure_switch_on`<br>4. `ensure_compute_on`<br>5. `orbstack_failover` (`set_backend=full`) | `pve-fw` **ONLINE**<br>`Extreme` **ONLINE** | **ONLINE** (ZFS sani, primary Extreme P8) | **ONLINE** (3 nodi Ready, uncordoned) | **STANDBY** | Start: Telegram<br>Stop: TG + Email HTML |
+| **Eco Lab (Solo TrueNAS)** | [`lab_mode_eco.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_eco.sh) | 0. `ensure_core_network_on`<br>1. `ensure_storage_on`<br>2. `orbstack_failover` (`deactivate`)<br>3. `ensure_compute_off`<br>4. `ensure_switch_off` (`verify_truenas_failover=true`) | `pve-fw` **ONLINE**<br>`Extreme` **OFFLINE** | **ONLINE** (failover `enp1s0f1np1` → `pve-fw` X710 P3) | **OFFLINE** (PVE e K8s spenti) | **STANDBY** | Start: Telegram<br>Stop: TG + Email HTML |
+| **Rack Dark (Tutto Spento)** | [`lab_mode_off.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_off.sh) | 0. `ensure_core_network_on`<br>1. `ensure_compute_off`<br>2. `orbstack_failover` (`sync_from_truenas`)<br>3. `ensure_storage_off`<br>4. `orbstack_failover` (`activate`)<br>5. `ensure_switch_off` | `pve-fw` **ONLINE H24**<br>`Extreme` **OFFLINE** | **OFFLINE** (Bare metal spento) | **OFFLINE** (PVE e K8s spenti) | **ONLINE** (`10.10.20.100`: MCP, Hermes, LiteLLM, Dozzle) | Start: Telegram<br>Stop: TG + Email HTML |
 
 ---
 

@@ -1,0 +1,52 @@
+---
+# ==============================================================================
+# 🛡️ ENSURE CORE NETWORK ON: PRE-FLIGHT PVE-FW & OPNSENSE
+# ==============================================================================
+# Verifica rapida (non distruttiva) che il piano di controllo firewall/OOB H24
+# sia operativo prima di avviare o spegnere i nodi del lab:
+#   - pve-fw (192.168.100.2:8006)
+#   - OPNsense (192.168.100.1:443)
+# ==============================================================================
+
+- name: "🛡️ ENSURE CORE NETWORK ON: Pre-Flight pve-fw & OPNsense"
+  tags: [core_network, preflight]
+  hosts: localhost
+  gather_facts: false
+  vars:
+    pve_fw_host: "192.168.100.2"
+    pve_fw_port: 8006
+    opnsense_host: "192.168.100.1"
+    opnsense_port: 443
+    probe_timeout: 5
+
+  tasks:
+    - name: "🔍 Probe pve-fw WebUI ({{ pve_fw_host }}:{{ pve_fw_port }})"
+      ansible.builtin.wait_for:
+        host: "{{ pve_fw_host }}"
+        port: "{{ pve_fw_port }}"
+        state: started
+        timeout: "{{ probe_timeout }}"
+      register: pve_fw_probe
+      ignore_errors: true
+
+    - name: "🔍 Probe OPNsense WebUI ({{ opnsense_host }}:{{ opnsense_port }})"
+      ansible.builtin.wait_for:
+        host: "{{ opnsense_host }}"
+        port: "{{ opnsense_port }}"
+        state: started
+        timeout: "{{ probe_timeout }}"
+      register: opnsense_probe
+      ignore_errors: true
+
+    - name: "❌ Fail veloce se pve-fw o OPNsense non sono raggiungibili"
+      ansible.builtin.fail:
+        msg: >
+          Pre-flight Core Network FALLITO!
+          pve-fw ({{ pve_fw_host }}:{{ pve_fw_port }}): {{ 'UP' if pve_fw_probe is succeeded else 'DOWN' }} |
+          OPNsense ({{ opnsense_host }}:{{ opnsense_port }}): {{ 'UP' if opnsense_probe is succeeded else 'DOWN' }}.
+          Verifica l'alimentazione H24 di pve-fw e Horaco (switch-25g-server) prima di procedere.
+      when: pve_fw_probe is failed or opnsense_probe is failed
+
+    - name: "✅ Core Network OOB & Firewall operativi"
+      ansible.builtin.debug:
+        msg: "Pre-flight OK: pve-fw ({{ pve_fw_host }}:{{ pve_fw_port }}) e OPNsense ({{ opnsense_host }}:{{ opnsense_port }}) ONLINE."

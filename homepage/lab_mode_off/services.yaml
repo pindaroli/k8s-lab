@@ -21,6 +21,11 @@
         icon: opnsense.png
         href: https://192.168.2.254
         description: "Perimeter Router, Firewall & DNS Unbound"
+    - PVE-FW:
+        icon: proxmox.png
+        href: https://192.168.100.2:8006
+        description: "Proxmox VE Firewall Host (pve-fw OOB)"
+        siteMonitor: https://192.168.100.2:8006
 
 - Network Infrastructure:
     - Core Switch:
@@ -43,3 +48,45 @@
         href: http://10.10.20.103
         description: "Cudy AP11000 Wi-Fi 7 Access Point"
         siteMonitor: http://10.10.20.103
+    - Presa UPS Rack:
+        icon: mdi-power-socket-eu
+        href: http://mcp.pindaroli.org:8100/tuya/docs
+        description: "Presa Tuya UPS Rack (Sola Telemetria)"
+        widget:
+          type: customapi
+          url: http://mcp.pindaroli.org:8100/tuya/api/v1/devices/presa-ups/power
+          refresh: 10000
+          mappings:
+            - field: power_w
+              label: Potenza
+              format: number
+              suffix: " W"
+            - field: voltage_v
+              label: Tensione
+              format: number
+              suffix: " V"
+            - field: current_a
+              label: Corrente
+              format: number
+              suffix: " A"
+    - Presa Switch Extreme:
+        icon: mdi-power-socket-eu
+        href: http://mcp.pindaroli.org:8100/tuya/docs
+        description: "Presa Tuya Switch Extreme X620-10X"
+        widget:
+          type: customapi
+          url: http://mcp.pindaroli.org:8100/tuya/api/v1/devices/extreme/power
+          refresh: 10000
+          mappings:
+            - field: power_w
+              label: Potenza
+              format: number
+              suffix: " W"
+            - field: voltage_v
+              label: Tensione
+              format: number
+              suffix: " V"
+            - field: current_a
+              label: Corrente
+              format: number
+              suffix: " A"

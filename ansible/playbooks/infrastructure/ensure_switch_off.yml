@@ -1,0 +1,126 @@
+---
+# ==============================================================================
+# 🌙 ENSURE SWITCH OFF: SALVATAGGIO CONFIG EXOS & SPEGNIMENTO SWITCH EXTREME
+# ==============================================================================
+# 1. Probe su 192.168.2.1:22 per verificare se Extreme è ONLINE
+# 2. Se ONLINE:
+#    - Salva la configurazione EXOS su flash via Ansible (extreme.exos.exos_command)
+#    - Se enabled=true: spegne la presa smart (tuya/meross) e verifica porta 22 chiusa
+#    - Se enabled=false: stampa reminder non bloccante
+# 3. Se verify_truenas_failover=true (modalità ECO): verifica active-backup bond0
+#    su TrueNAS (enp1s0f1np1 -> pve-fw X710 P3)
+# ==============================================================================
+
+- name: "🔍 FASE 1: Probe & Salvataggio Configurazione Extreme EXOS"
+  tags: [switch, extreme, switch_off]
+  hosts: localhost
+  gather_facts: false
+  vars:
+    extreme_ip: "192.168.2.1"
+    extreme_power_script: "{{ playbook_dir }}/../../../scripts/network/extreme_power.py"
+
+  tasks:
+    - name: "🔍 Probe SSH Extreme ({{ extreme_ip }}:22)"
+      ansible.builtin.wait_for:
+        host: "{{ extreme_ip }}"
+        port: 22
+        state: started
+        timeout: 2
+      register: extreme_ssh_probe
+      ignore_errors: true
+
+    - name: "📖 Lettura configurazione power_control da SSoT"
+      ansible.builtin.command: "python3 {{ extreme_power_script }} --status --json"
+      register: power_status_raw
+      changed_when: false
+
+    - name: "🧩 Esporta fatti globali per i play successivi"
+      ansible.builtin.set_fact:
+        extreme_is_online: "{{ extreme_ssh_probe is succeeded }}"
+        power_status: "{{ power_status_raw.stdout | from_json }}"
+
+- name: "💾 FASE 2: Salvataggio Configurazione EXOS prima dello spegnimento"
+  tags: [switch, extreme, switch_off]
+  hosts: switches
+  gather_facts: false
+  tasks:
+    - name: "💾 Esegui 'save configuration' su Extreme EXOS"
+      when:
+        - hostvars['127.0.0.1']['extreme_is_online'] | default(false) | bool
+        - hostvars['127.0.0.1']['power_status']['save_config_before_off'] | default(true) | bool
+      extreme.exos.exos_config:
+        save_when: always
+      register: exos_save_res
+
+    - name: "⏳ Attesa flush flash EXOS (5s)"
+      ansible.builtin.pause:
+        seconds: 5
+      when:
+        - hostvars['127.0.0.1']['extreme_is_online'] | default(false) | bool
+        - hostvars['127.0.0.1']['power_status']['save_config_before_off'] | default(true) | bool
+
+- name: "🔌 FASE 3: Spegnimento Presa Smart & Verifica Failover TrueNAS"
+  tags: [switch, extreme, switch_off]
+  hosts: localhost
+  gather_facts: false
+  vars:
+    extreme_ip: "192.168.2.1"
+    truenas_ip: "10.10.20.50"
+    verify_truenas_failover: false
+    extreme_power_script: "{{ playbook_dir }}/../../../scripts/network/extreme_power.py"
+    utils_sh: "{{ playbook_dir }}/../../../scripts/infrastructure/utils.sh"
+
+  tasks:
+    - name: "🔌 Spegnimento automatico presa smart ({{ power_status.provider }})"
+      when:
+        - power_status.enabled | bool
+        - extreme_is_online | bool
+      block:
+        - name: "Invia comando OFF alla presa smart Extreme (idempotente)"
+          ansible.builtin.command: "python3 {{ extreme_power_script }} --action off --json"
+          changed_when: extreme_is_online | bool
+
+        - name: "⏳ Verifica chiusura porta SSH Extreme ({{ extreme_ip }}:22)"
+          ansible.builtin.wait_for:
+            host: "{{ extreme_ip }}"
+            port: 22
+            state: stopped
+            timeout: 30
+          when: extreme_is_online | bool
+
+        - name: "🔔 Notifica Telegram: Switch Extreme Spento"
+          ansible.builtin.command: >
+            bash -c 'source {{ utils_sh }} && send_telegram "🌙 <b>Switch Extreme Spento</b>: configurazione EXOS salvata e presa {{ power_status.provider }} disattivata."'
+          changed_when: false
+          when: extreme_is_online | bool
+          ignore_errors: true
+
+    - name: "ℹ️ Reminder non bloccante (modalità manuale)"
+      ansible.builtin.debug:
+        msg: "ℹ️ Configurazione Extreme salvata su flash. Nessuna presa smart attiva: puoi spegnere manualmente lo Switch Extreme X620-10X."
+      when:
+        - not (power_status.enabled | bool)
+        - extreme_is_online | bool
+
+    - name: "🛡️ Verifica failover bond0 TrueNAS su pve-fw X710 P3 (modalità ECO)"
+      when: verify_truenas_failover | bool
+      block:
+        - name: "Verifica raggiungibilità SSH TrueNAS ({{ truenas_ip }}:22)"
+          ansible.builtin.wait_for:
+            host: "{{ truenas_ip }}"
+            port: 22
+            state: started
+            timeout: 10
+
+        - name: "Verifica slave attivo enp1s0f1np1 su TrueNAS bond0"
+          ansible.builtin.command: "ssh -o BatchMode=yes -o ConnectTimeout=5 olindo@{{ truenas_ip }} 'cat /proc/net/bonding/bond0'"
+          register: truenas_bond_out
+          changed_when: false
+
+        - name: "Assert failover active-backup su enp1s0f1np1 (quando Extreme è spento)"
+          ansible.builtin.assert:
+            that:
+              - "'Currently Active Slave: enp1s0f1np1' in truenas_bond_out.stdout"
+            fail_msg: "ATTENZIONE: TrueNAS bond0 non è in failover su enp1s0f1np1!"
+            success_msg: "✅ TrueNAS bond0 in failover attivo su enp1s0f1np1 (pve-fw X710 P3)."
+          when: (power_status.enabled | bool) or not (extreme_is_online | bool)

@@ -1,6 +1,6 @@
 ---
 title: "TrueNAS (Storage & Management)"
-last_updated: "2026-10-13"
+last_updated: "2026-11-27"
 confidence: "High"
 tags:
   - "#storage"
@@ -8,6 +8,7 @@ tags:
   - "#truenas"
 provenance:
   - "rete.json"
+  - "plans/opnsense-proxmox-x710-migration.md"
 ---
 
 # TrueNAS SCALE (Storage Engine)
@@ -17,7 +18,10 @@ TrueNAS è il fornitore centrale di storage per l'intera infrastruttura Lab.
 ## 1. Dettagli Hardware e Rete
 - **Hostname**: `truenas.pindaroli.org`
 - **Hardware**: Bare Metal dedicato (AMD Ryzen 5 PRO 5650G, ASRock X570M Pro4, 48GB ECC [2x16GB + 2x8GB DDR4 @ 2400 MT/s], Intel X710 Quad 10G).
-- **IP Gestione**: `10.10.20.50/24` su `bond0` (LACP 802.3ad, hash L3+L4, rate slow), gateway `10.10.20.1`. Membri `enp1s0f0np0` e `enp1s0f1np1`. Sullo switch Extreme il LAG ha master la porta 4 e membro la porta 8: VLAN client untagged, VLAN server taggata. L'host non ha un indirizzo sulla VLAN 10. La VM PBS è attaccata a `vlan10` (tag 10, senza IP sull'host) e resta `10.10.10.100`.
+- **IP Gestione**: `10.10.20.50/24` su `bond0` (**`FAILOVER` `active-backup`**), gateway `10.10.20.1` ([[OPNsense]]). Membri:
+  - **Primario (`enp1s0f0np0`)**: attestato su Extreme Porta 8 (VLAN 20 untagged, VLAN 10 taggata).
+  - **Failover (`enp1s0f1np1`)**: attestato su [[PVE_FW]] Intel X710 Porta 3 (`nic3`, PVID 20 + tagged 10). Subentra automaticamente (`<1s`) quando lo Switch Extreme è spento.
+  - L'host non ha un indirizzo sulla VLAN 10; la VM PBS è attaccata a `vlan10` (tag 10, senza IP sull'host) e resta `10.10.10.100`.
 - **IP OOB**: `192.168.100.50` (VLAN 99 OOB 2.5G, `enp8s0`)
 - **OS**: TrueNAS SCALE 25.10.6 (Debian-based).
 - **RAM & Gestione Memoria (ZFS ARC Tuning)**: Host dotato di 48 GB di RAM (senza swap). Per prevenire la saturazione della memoria da parte dell'ARC e proteggere i 17 container Docker e la VM PBS dall'OOM killer, il parametro `zfs_arc_max` è configurato in modo permanente tramite tunable TrueNAS (`midclt call tunable.create` ID 1) a **24 GiB** (`25769803776` bytes). Questo garantisce permanentemente ~24 GB di RAM disponibile (> 25% MemAvailable) per Docker, PBS e processi host, eliminando alla radice l'allarme di low memory in [[Hermes_Agent]] anche durante picchi di carico (Rif: [[2026-10-25-truenas-zfs-arc-memory-starvation-hermes-warning]]).
@@ -53,3 +57,6 @@ Lo storage è collegato al cluster tramite il driver NFS CSI. I pod richiedono s
 - **Configurazione attuale**: `special_small_blocks=64K` — ridotta da 1M a 64K per prevenire la saturazione futura.
 - **Azione in corso**: [[oliraid-expansion-special-vdev-evacuation]] — espansione geometrica del pool a 5 dischi ed evacuazione attiva dello Special VDEV tramite riscrittura globale di `arrdata`.
 - **Struttura vdev special**: mirror SSD da 888 GiB (`/dev/sdf` Intel D3-S4510 960GB + `/dev/sdh` Crucial MX500 2TB con partizione da 892 GiB).
+
+## Evoluzione / Tensioni Note
+- **Passaggio `bond0` da `LACP` a `FAILOVER` (2026-11-27)**: Nell'ambito di [[opnsense-proxmox-x710-migration]], `bond0` è stato convertito da `LACP 802.3ad` a `FAILOVER` (`active-backup`) rimuovendo `sharing 4` sullo Switch Extreme (`exos_demote_l3_and_truenas_failover.yml`). Questo elimina la dipendenza single-point-of-failure da Extreme in modalità `ECO` (consentendo spegnimento fisico di Extreme con failover `<1s` verso `pve-fw nic3` per TrueNAS e PBS) preservando comunque i 10G ASIC su Extreme Porta 8 quando Extreme è acceso.

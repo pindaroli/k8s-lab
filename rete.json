@@ -11,15 +11,14 @@
       "description": "VLAN dei Client",
       "subnet": "10.10.20.0/24",
       "dhcp": {
-        "mode": "relay",
-        "relay_agent": "10.10.20.1",
-        "dhcp_server": "192.168.2.254",
+        "mode": "native",
+        "dhcp_server": "10.10.20.1",
         "pool_start": "10.10.20.201",
         "pool_end": "10.10.20.253",
         "gateway": "10.10.20.1",
         "dns": "192.168.2.254",
         "domain": "pindaroli.org",
-        "note": "DHCP Relay via Extreme Switch EXOS bootprelay -> Kea DHCP su OPNsense TRANSIT (192.168.2.254). Gateway = Switch L3 SVI (10.10.20.1)."
+        "note": "Kea DHCPv4 nativo su OPNsense opt2 (vtnet0_vlan20, 10.10.20.1). Gateway L3 su OPNsense (indipendente da Switch Extreme)."
       }
     },
     {
@@ -54,20 +53,22 @@
       "default_gateway": "10.10.20.1",
       "dns": "192.168.2.254, 1.1.1.1",
       "lag": {
-        "protocol": "LACP",
-        "hash": "L3_L4",
+        "protocol": "FAILOVER",
+        "mode": "active-backup",
         "interface": "bond0",
+        "primary_interface": "enp1s0f0np0",
+        "failover_interface": "enp1s0f1np1",
         "members": [
           "enp1s0f0np0",
           "enp1s0f1np1"
         ],
-        "switch": "extreme",
-        "master_port": "4",
-        "member_port": "8",
+        "switch": "extreme Port 8 (primary) / pve-fw X710 Port 3 (failover)",
+        "primary_port": "extreme Port 8",
+        "failover_port": "pve-fw nic3",
         "vlan": "20",
         "tagged_vlan": "10"
       },
-      "notes": "LACP 802.3ad trunk. bond0 untagged sulla VLAN 20, un solo indirizzo 10.10.20.50/24, gateway 10.10.20.1. La VLAN 10 è taggata sul LAG solo per la VM PBS (vlan10 senza indirizzo sull'host). WebGUI spostata su porta HTTPS 8443 (HTTP 8088), porte standard 80 e 443 dedicate all'Ingress Traefik per home-internal.",
+      "notes": "FAILOVER active-backup trunk. bond0 untagged sulla VLAN 20, indirizzo 10.10.20.50/24, gateway 10.10.20.1 (OPNsense). Primario enp1s0f0np0 su Extreme Port 8; failover automatico (<1s) enp1s0f1np1 su pve-fw X710 Port 3 (nic3) quando Extreme e spento. La VLAN 10 e taggata per la VM PBS (vlan10 senza IP host). WebGUI HTTPS 8443 (HTTP 8088).",
       "webui_port": 8443,
       "webui_http_port": 8088,
       "wol": {
@@ -200,7 +201,7 @@
         },
         {
           "id": "5",
-          "role": "Uplink to extreme Port 10",
+          "role": "Uplink to switch-25g-server Port 10",
           "mode": "Trunk",
           "speed": "10Gbs",
           "native_vlan": "1",
@@ -212,7 +213,7 @@
             "40",
             "99"
           ],
-          "connected_to": "extreme 10"
+          "connected_to": "switch-25g-server Port 10"
         },
         {
           "id": "6",
@@ -265,24 +266,30 @@
         },
         {
           "id": "4",
-          "role": "Free / Spare (VLAN 99 Access)",
+          "role": "pve-fw OOB Service Port (VLAN 99, Bridge ID 1)",
           "mode": "ACCESS",
           "speed": "2.5Gbs",
-          "pvid": 99
+          "pvid": 99,
+          "connected_to": "pve-fw nic0"
         },
         {
           "id": "5",
-          "role": "TrueNAS / Spare OOB (VLAN 99)",
+          "role": "TrueNAS OOB Service Port (VLAN 99, Bridge ID 1)",
           "mode": "ACCESS",
           "speed": "2.5Gbs",
-          "pvid": 99
+          "pvid": 99,
+          "connected_to": "truenas enp8s0"
         },
         {
           "id": "6",
-          "role": "Free / Spare (Maintenance Port)",
-          "mode": "ACCESS",
+          "role": "Eolo WAN Uplink (Bridge ID 4 Drop Untagged, SglTag Ext 100 -> Bridge 3)",
+          "mode": "Trunk",
           "speed": "2.5Gbs",
-          "pvid": 1
+          "vlan": "100",
+          "bridge_id": 4,
+          "drop_untagged": true,
+          "tagged_bridge_id": 3,
+          "connected_to": "Eolo Antenna/PoE"
         },
         {
           "id": "7",
@@ -301,14 +308,14 @@
         },
         {
           "id": "8",
-          "role": "AV Access 4KIP100-KVM / IP Streamer (VLAN 40 KVM)",
+          "role": "AV Access 4KIP100-KVM / IP Streamer (VLAN 40 KVM, Bridge ID 2)",
           "mode": "ACCESS",
           "speed": "2.5Gbs",
           "pvid": 40
         },
         {
           "id": "9",
-          "role": "Uplink to OPNsense oce0 (10G SFP+ LAN Trunk)",
+          "role": "Uplink to pve-fw X710 Port 1 (nic1) — Trunk + Eolo WAN V100",
           "mode": "Trunk",
           "speed": "10Gbs",
           "native_vlan": "1",
@@ -318,13 +325,22 @@
             "20",
             "30",
             "40",
-            "99"
+            "99",
+            "100"
           ],
-          "connected_to": "opnsense oce0"
+          "sgltag_mappings": {
+            "10": 5,
+            "20": 6,
+            "30": 7,
+            "40": 2,
+            "99": 1,
+            "100": 3
+          },
+          "connected_to": "pve-fw nic1"
         },
         {
           "id": "10",
-          "role": "Downlink to extreme Port 9 (10G SFP+ Trunk)",
+          "role": "Downlink to switch-25g-letto Port 5 (10GBASE-T Trunk, NO V100)",
           "mode": "Trunk",
           "speed": "10Gbs",
           "native_vlan": "1",
@@ -336,7 +352,14 @@
             "40",
             "99"
           ],
-          "connected_to": "extreme 9"
+          "sgltag_mappings": {
+            "10": 5,
+            "20": 6,
+            "30": 7,
+            "40": 2,
+            "99": 1
+          },
+          "connected_to": "switch-25g-letto Port 5"
         }
       ]
     },
@@ -345,12 +368,32 @@
       "label": "Extreme Networks X620-X10",
       "model": "x620-x10",
       "vendor": "extreme network",
-      "type": "L3 Switch",
+      "type": "L2 Switch (demoted from L3)",
       "ip": "192.168.2.1",
       "management_ip": "192.168.2.1",
       "dns_server": "192.168.2.254",
       "status": "operativo",
       "location": "Sala Server",
+      "power_control": {
+        "type": "tuya",
+        "enabled": true,
+        "device_name": "extreme",
+        "device_uuid": "bfeea7d5fc848dd3fbmnpr",
+        "host": "presa-extreme.pindaroli.org",
+        "channel": 0,
+        "save_config_before_off": true,
+        "manual_wait_timeout_seconds": 300,
+        "boot_timeout_seconds": 180,
+        "stabilization_seconds": 10,
+        "protected_device_names": [
+          "ups",
+          "presa-ups"
+        ],
+        "protected_device_uuids": [
+          "2303168327141751200348e1e9bf25d7",
+          "bf09d52ba044d7607dpstd"
+        ]
+      },
       "ports": [
         {
           "id": "1",
@@ -375,12 +418,10 @@
         },
         {
           "id": "4",
-          "role": "LAG LACP TrueNAS bond0 master (enp1s0f0np0), VLAN 20 untagged, VLAN 10 tagged",
-          "mode": "LAG",
+          "role": "Free / Unused (ex TrueNAS LAG)",
+          "mode": "ACCESS",
           "speed": "10Gbs",
-          "pvid": 20,
-          "lag_group": "4",
-          "lag_protocol": "LACP"
+          "pvid": 1
         },
         {
           "id": "5",
@@ -405,16 +446,19 @@
         },
         {
           "id": "8",
-          "role": "LAG LACP TrueNAS bond0 member (enp1s0f1np1), VLAN 20 untagged, VLAN 10 tagged",
-          "mode": "LAG",
+          "role": "TrueNAS bond0 primary trunk (enp1s0f0np0), VLAN 20 untagged, VLAN 10 tagged",
+          "mode": "Trunk",
           "speed": "10Gbs",
-          "pvid": 20,
-          "lag_group": "4",
-          "lag_protocol": "LACP"
+          "native_vlan": "20",
+          "allowed_vlans": [
+            "10",
+            "20"
+          ],
+          "connected_to": "truenas enp1s0f0np0"
         },
         {
           "id": "9",
-          "role": "Trunk 10G to switch-25g-server Port 10",
+          "role": "Trunk 10G to pve-fw X710 Port 2 (nic2)",
           "mode": "Trunk",
           "speed": "10Gbs",
           "native_vlan": "1",
@@ -426,69 +470,60 @@
             "40",
             "99"
           ],
-          "connected_to": "switch-25g-server Port 10"
+          "connected_to": "pve-fw nic2"
         },
         {
           "id": "10",
-          "role": "Trunk 10G to switch-25g-letto Port 5",
+          "role": "Free / Unused (ex switch-25g-letto Port 5)",
           "mode": "Trunk",
           "speed": "10Gbs",
-          "native_vlan": "1",
-          "allowed_vlans": [
-            "1",
-            "10",
-            "20",
-            "30",
-            "40",
-            "99"
-          ],
-          "connected_to": "switch-25g-letto Port 5"
+          "native_vlan": "1"
         }
       ]
     },
     {
       "id": "opnsense",
       "label": "OPNsense Firewall",
-      "type": "Firewall/Router",
-      "model": "Intel Core i3-12100 / MSI PRO H610M-E DDR4 / Emulex OneConnect 10G (Skyhawk)",
+      "type": "VM (Firewall/Router)",
+      "host_node": "pve-fw",
+      "vm_id": "100",
+      "model": "OPNsense 26.7 VM on pve-fw (4 vCPU host / 6 GB RAM / 40 GB ZFS)",
       "management_ip": "192.168.100.1",
       "aliases": [
         "opnsense",
         "firewall-direct"
       ],
       "configuration_notes": [
-        "Kea DHCP is the active DHCP server. Ansible playbooks manage static DHCP reservations via the Kea API.",
-        "Ensure 'Static route filtering' is DISABLED (Firewall > Settings > Advanced) to maintain stateful symmetry with the L3 Switch.",
-        "Ensure Unbound DNS is listening on TRANSIT interface (192.168.2.254) to allow infrastructure DNS resolution.",
-        "Ensure Unbound DNS is NOT listening on WAN interface to prevent external DNS amplification attacks.",
-        "Hardware offloading (checksum, TSO, LRO, VLAN HW filter) is disabled globally for stability with Emulex 10G and 802.1Q VLANs.",
-        "MFS RAM disk active for /var/log and /tmp to ensure zero NVMe NAND wearing."
+        "Kea DHCPv4 is the active native DHCP server on opt2 (vtnet0_vlan20). Ansible playbooks manage static DHCP reservations via the Kea API.",
+        "OPNsense owns L3 gateways for all VLANs (10.10.10.1/24 opt1, 10.10.20.1/24 opt2, 10.10.30.1/24 opt3, 192.168.2.254/24 opt4, 192.168.100.1/24 lan) with zero dependency on Extreme Switch.",
+        "Ensure Unbound DNS is listening on TRANSIT interface (192.168.2.254) and VLAN gateways, and NOT on WAN interface.",
+        "Hardware offloading (checksum, TSO, LRO, VLAN HW filter) is disabled globally for stability with VirtIO (vtnet) and 802.1Q VLANs.",
+        "MFS RAM disk active for /var/log and /tmp; ZFS ARC capped at 1 GB; os-qemu-guest-agent active."
       ],
       "ports": [
         {
-          "id": "re0",
-          "role": "Direct WAN (Modem)",
-          "speed": "1Gbs",
-          "mac": "34:5a:60:d9:9d:13",
+          "id": "vtnet1",
+          "role": "Eolo WAN (vmbr1 tag=100)",
+          "speed": "10Gbs",
+          "mac": "bc:24:11:64:54:59",
           "ip": "128.116.132.183/28",
           "gateway": "128.116.132.184",
           "vlan_tag": "100",
-          "interface": "vlan0.100",
-          "note": "IP Statico WAN 128.116.132.183/28 con gateway 128.116.132.184 su vlan0.100 (parent re0). Ingress HTTPS 443 DNAT verso Active_Traefik_VIP."
+          "interface": "vtnet1",
+          "note": "IP Statico WAN 128.116.132.183/28 con gateway 128.116.132.184 su vtnet1 (tag=100 su vmbr1 di pve-fw). Ingress HTTPS 443 DNAT verso Active_Traefik_VIP."
         },
         {
-          "id": "oce0",
-          "role": "Trunk LAN Master (10G SFP+)",
+          "id": "vtnet0",
+          "role": "Trunk LAN Master (VirtIO queues=4 su vmbr1)",
           "speed": "10Gbs",
           "mode": "Trunk",
-          "mac": "70:10:6f:ef:59:20",
-          "connected_to": "switch-25g-server Port 9",
+          "mac": "bc:24:11:34:ae:f3",
+          "connected_to": "pve-fw vmbr1 (trunks=1;10;20;30;99)",
           "allowed_vlans": [
             "1",
             "10",
             "20",
             "30",
-            "40",
             "99"
           ],
           "logical_interfaces": [
@@ -496,11 +531,11 @@
               "name": "gw-vlan20",
               "interface": "opt2",
               "vlan_tag": "20",
-              "ip": "None",
+              "ip": "10.10.20.1",
               "subnet": "10.10.20.0/24",
-              "dhcp": "relay",
+              "dhcp": "native (Kea DHCPv4)",
               "dns": "192.168.2.254",
-              "firewall_policy": "Allow All / SVI on Switch L3 (Rotta Statica 10.10.20.0/24 -> 192.168.2.1)"
+              "firewall_policy": "Allow All + FreeRADIUS AP11000 + Bitmagnet State Limiter"
             },
             {
               "name": "gw-vlan30",
@@ -510,17 +545,17 @@
               "subnet": "10.10.30.0/24",
               "dhcp": "enabled",
               "dns": "1.1.1.1, 8.8.8.8",
-              "firewall_policy": "Allow Internet (Careful with RFC1918 blocks on Transit!)"
+              "firewall_policy": "Allow Internet (Careful with RFC1918 blocks)"
             },
             {
               "name": "gw-vlan10",
               "interface": "opt1",
               "vlan_tag": "10",
-              "ip": "None",
+              "ip": "10.10.10.1",
               "subnet": "10.10.10.0/24",
               "dhcp": "static_only",
               "dns": "192.168.2.254",
-              "firewall_policy": "Allow Internet, Allow from LAN_CLIENT"
+              "firewall_policy": "Allow Server Outbound"
             },
             {
               "name": "gw-transit",
@@ -528,9 +563,8 @@
               "vlan_tag": "Native (Untagged)",
               "ip": "192.168.2.254",
               "subnet": "192.168.2.0/24",
-              "gateway": "192.168.2.1 (Switch L3)",
               "dhcp": "disabled",
-              "firewall_policy": "Allow All / Transit"
+              "firewall_policy": "Allow All / Transit & Switch Management"
             },
             {
               "name": "gw-admin",
@@ -540,15 +574,9 @@
               "subnet": "192.168.100.0/24",
               "dhcp": "disabled (DHCP disabilitato - IP statici su VLAN 99)",
               "firewall_policy": "Allow All",
-              "note": "IP OOB del firewall su oce0_vlan99 (Trunk 10G Porta 9 switch-25g-server). Accesso protetto e out-of-band alla gestione OPNsense."
+              "note": "IP OOB del firewall su vtnet0_vlan99. Accesso protetto e out-of-band alla gestione OPNsense."
             }
           ]
-        },
-        {
-          "id": "oce1",
-          "role": "Cold-Spare / Unused (10G SFP+)",
-          "speed": "10Gbs",
-          "note": "Seconda porta SFP+ 10G della Emulex OneConnect. Lasciata spenta amministrativamente."
         }
       ]
     },
@@ -631,6 +659,105 @@
             "OLLAMA_MAX_QUEUE": "128",
             "OLLAMA_LOAD_TIMEOUT": "10m"
           }
+        }
+      ]
+    },
+    {
+      "id": "macfreud",
+      "label": "MacBook Air M4",
+      "type": "Workstation / Laptop",
+      "brand": "Apple",
+      "model": "MacBook Air (Mac16,12 - Apple M4, 16GB)",
+      "hostname": "macfreud",
+      "domain": "pindaroli.org",
+      "mac": "2c:ca:16:3d:13:4c",
+      "ip": "10.10.20.102",
+      "network": "Client (VLAN 20)",
+      "ip_assignment": "DHCP reservation (MAC: 2c:ca:16:3d:13:4c)",
+      "connected_to": "ap11000",
+      "notes": "Static DHCP reservation on VLAN 20 (Wi-Fi en0, Private Wi-Fi Address Off). Gateway e DNS ereditati dalla subnet globale VLAN 20."
+    },
+    {
+      "id": "pve-fw",
+      "label": "Proxmox Firewall Host (Stand-Alone)",
+      "type": "Hypervisor",
+      "aliases": [
+        "pve-fw-direct"
+      ],
+      "version": "Proxmox VE 9.3.1",
+      "OS": "Debian 13 (Trixie)",
+      "hardware": "Intel Core i3-12100 (4C/8T), MSI PRO H610M-E DDR4, 16GB DDR4",
+      "nic_card": "Intel Ethernet Controller X710 for 10GbE SFP+ (quad port 8086:1572) - driver i40e",
+      "management_ip": "192.168.100.2",
+      "webui_port": 8006,
+      "notes": "Nodo Proxmox VE stand-alone (non in cluster) dedicato a VM 100 OPNsense 26.7 e bridge VLAN-aware vmbr1. OOB isolata su vmbr0/nic0.",
+      "ports": [
+        {
+          "id": "nic0",
+          "os_name": "nic0",
+          "pci": "03:00.0",
+          "mac": "34:5a:60:d9:9d:13",
+          "driver": "r8169",
+          "speed": "1Gbs",
+          "bridge": "vmbr0",
+          "connected_to": "switch-25g-server Port 4",
+          "ip": "192.168.100.2",
+          "vlan": "99",
+          "note": "Realtek RTL8111H onboard OOB (VLAN 99, vmbr0 isolata da vmbr1)"
+        },
+        {
+          "id": "nic1",
+          "os_name": "nic1",
+          "pci": "01:00.0",
+          "mac": "3c:fd:fe:a1:42:d8",
+          "driver": "i40e",
+          "speed": "10Gbs",
+          "bridge": "vmbr1",
+          "connected_to": "switch-25g-server Port 9",
+          "vlan": "1,10,20,30,99,100",
+          "note": "Intel X710 Port 1 (Trunk LAN + Eolo WAN VLAN 100)"
+        },
+        {
+          "id": "nic2",
+          "os_name": "nic2",
+          "pci": "01:00.1",
+          "mac": "3c:fd:fe:a1:42:d9",
+          "driver": "i40e",
+          "speed": "10Gbs",
+          "bridge": "vmbr1",
+          "connected_to": "extreme Port 9",
+          "vlan": "1,10,20,30,99",
+          "note": "Intel X710 Port 2 (Trunk LAN verso Extreme, NO VLAN 100)"
+        },
+        {
+          "id": "nic3",
+          "os_name": "nic3",
+          "pci": "01:00.2",
+          "mac": "3c:fd:fe:a1:42:da",
+          "driver": "i40e",
+          "speed": "10Gbs",
+          "bridge": "vmbr1",
+          "connected_to": "truenas enp1s0f1np1",
+          "vlan": "10,20",
+          "note": "Intel X710 Port 3 (TrueNAS FAILOVER backup PVID 20 + VLAN 10 tagged per PBS, NO VLAN 100)"
+        },
+        {
+          "id": "nic4",
+          "os_name": "nic4",
+          "pci": "01:00.3",
+          "mac": "3c:fd:fe:a1:42:db",
+          "driver": "i40e",
+          "speed": "10Gbs",
+          "note": "Intel X710 Port 4 (Spare / Spenta amministrativamente)"
+        }
+      ],
+      "disks": [
+        {
+          "name": "nvme0n1",
+          "size": "476.9G",
+          "model": "SSDPEMKF512G8 NVMe INTEL 512GB",
+          "serial": "BTHP9525074Q512C",
+          "type": "disk"
         }
       ]
     },
@@ -920,6 +1047,39 @@
       "ip": "10.10.20.210",
       "network": "Client (VLAN 20)",
       "notes": "KEF Wireless HiFi Speakers connected via USB-C to Mac Studio and Wi-Fi to VLAN 20. Automated startup and wakeup via REST API."
+    },
+    {
+      "id": "presa-extreme",
+      "label": "Presa Smart Switch Extreme (Tuya)",
+      "type": "Smart Plug",
+      "brand": "Tuya",
+      "model": "Tuya Wi-Fi Smart Plug (v3.4)",
+      "hostname": "presa-extreme",
+      "domain": "pindaroli.org",
+      "mac": "c0:f8:53:3e:17:a0",
+      "ip": "10.10.20.128",
+      "network": "Client (VLAN 20)",
+      "device_id": "bfeea7d5fc848dd3fbmnpr",
+      "product_id": "keyjnuy4s3kre7m7",
+      "protocol_version": "3.4",
+      "notes": "Static DHCP reservation on VLAN 20 (Kea) + Unbound DNS presa-extreme.pindaroli.org. Controllo locale puro via TinyTuya TCP/6668."
+    },
+    {
+      "id": "presa-ups",
+      "label": "Presa Smart UPS Rack (Tuya)",
+      "type": "Smart Plug",
+      "brand": "Tuya",
+      "model": "Tuya Wi-Fi Smart Plug (v3.5)",
+      "hostname": "presa-ups",
+      "domain": "pindaroli.org",
+      "mac": "e4:ae:e4:f9:29:f0",
+      "ip": "10.10.20.129",
+      "network": "Client (VLAN 20)",
+      "device_id": "bf09d52ba044d7607dpstd",
+      "product_id": "wv7sdupzj13kxc6b",
+      "protocol_version": "3.5",
+      "protected": true,
+      "notes": "Static DHCP reservation on VLAN 20 (Kea) + Unbound DNS presa-ups.pindaroli.org. Sola telemetria protetta via TinyTuya TCP/6668 (spegnimento bloccato)."
     },
     {
       "id": "xray",

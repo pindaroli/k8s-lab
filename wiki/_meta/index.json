@@ -278,7 +278,8 @@
     "tags": [
       "network",
       "core",
-      "opnsense"
+      "opnsense",
+      "proxmox"
     ],
     "sources": []
   },
@@ -295,6 +296,18 @@
       "pve3",
       "mac",
       "ansible"
+    ],
+    "sources": []
+  },
+  {
+    "slug": "PVE_FW",
+    "title": "PVE-FW (Proxmox Stand-Alone Firewall Host)",
+    "summary": "",
+    "tags": [
+      "proxmox",
+      "firewall",
+      "opnsense",
+      "network"
     ],
     "sources": []
   },
@@ -581,6 +594,21 @@
     "sources": []
   },
   {
+    "slug": "cloudflare-static-ip-hybrid-ingress-migration",
+    "title": "Piano: Migrazione a IP Statico 128.116.132.183, Ingress Ibrido Cloudflare e Dismissione Argo Tunnel",
+    "summary": "",
+    "tags": [
+      "network",
+      "ingress",
+      "cloudflare",
+      "opnsense",
+      "traefik",
+      "security",
+      "failover"
+    ],
+    "sources": []
+  },
+  {
     "slug": "dynamic-k8s-job-qbittorrent",
     "title": "Piano: Orchestrazione Dinamica K8s Job da qBittorrent",
     "summary": "",
@@ -653,6 +681,35 @@
       "truenas",
       "mcp",
       "sops"
+    ],
+    "sources": []
+  },
+  {
+    "slug": "infrastructure-error-handling-and-probe-hardening",
+    "title": "Hardening Gestione Errori, Health Gate CNPG e Probe Cross-Platform",
+    "summary": "",
+    "tags": [
+      "ansible",
+      "infrastructure",
+      "automation",
+      "hardening",
+      "orbstack"
+    ],
+    "sources": []
+  },
+  {
+    "slug": "lab-mode-pve-fw-and-extreme-power-automation",
+    "title": "Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross",
+    "summary": "",
+    "tags": [
+      "plan",
+      "automation",
+      "power",
+      "proxmox",
+      "extreme",
+      "meross",
+      "ansible",
+      "network"
     ],
     "sources": []
   },
@@ -854,6 +911,20 @@
       "docker",
       "maintenance",
       "scripts"
+    ],
+    "sources": []
+  },
+  {
+    "slug": "wol-vlan99-oob-standardization",
+    "title": "Piano: Uniformazione e Hardening Wake-on-LAN (VLAN 99 OOB)",
+    "summary": "",
+    "tags": [
+      "plan",
+      "wol",
+      "network",
+      "vlan99",
+      "ansible",
+      "proxmox"
     ],
     "sources": []
   },

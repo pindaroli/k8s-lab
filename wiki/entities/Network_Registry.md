@@ -1,6 +1,6 @@
 ---
 title: "Network Registry (rete.json)"
-last_updated: "2026-09-25"
+last_updated: "2026-12-05"
 confidence: "High"
 tags:
   - "#network"
@@ -10,6 +10,7 @@ provenance:
   - "rete.json"
   - "raw/zx310s-8t2xs/ZX310S-8T2XS.pdf"
   - "incidents/2026-08-22-vlan20-asymmetric-routing-l3-alignment.md"
+  - "plans/opnsense-proxmox-x710-migration.md"
 ---
 
 # Network Registry
@@ -19,14 +20,15 @@ Questo nodo del Wiki definisce le **regole** e la **governance** dell'architettu
 > [!WARNING]
 > **SOURCE OF TRUTH**: I dati effettivi risiedono in `rete.json` (nella root del progetto). L'agente IA e l'utente devono modificare `rete.json` per applicare cambiamenti reali. Questo documento serve per capire *come* e *perché* quei dati sono strutturati in quel modo.
 
-## 1. Topologia VLAN e Routing Simmetrico L3
-L'infrastruttura è segmentata tramite lo Switch Core L3 Extreme Networks (X620-10X) e OPNsense (Symmetric Routing):
-- **VLAN 10 (Server)**: `10.10.10.0/24`. Rete di management e server. Ospita le interfacce di gestione di Proxmox e la VM PBS (`10.10.10.100`), attaccata al LAG TrueNAS sulla VLAN taggata. Gateway logico L3: `10.10.10.1` (Switch Extreme L3). Rotta statica su OPNsense via TRANSIT (`192.168.2.1`).
-- **VLAN 20 (Client/K8s)**: `10.10.20.0/24`. Rete operativa. Ospita i nodi del [[Talos_Cluster]], i dispositivi personali/client e [[TrueNAS]] (`10.10.20.50` su un LAG LACP 802.3ad, porte Extreme 4 e 8, VLAN 20 untagged). Gateway logico L3: `10.10.20.1` (Switch Extreme L3). Rotta statica su OPNsense via TRANSIT (`192.168.2.1`). Servizio DHCP gestito da Kea su OPNsense tramite **Bootprelay / DHCP Relay**.
-- **VLAN 40 (IP Streamer / KVM)**: `10.10.40.0/24`. Rete isolata a bassissima latenza per lo streaming video multicast KVM (AV Access 4KIP100).
-- **VLAN 99 (OOB Management)**: `192.168.100.0/24`. Rete Out-of-Band di emergenza per PVE1, PVE2, PVE3 (`nic0`), OPNsense (`igc3` LAN) e TrueNAS.
-- **Transit**: `192.168.2.0/24`. Rete punto-a-punto di interconnessione tra OPNsense (`192.168.2.254`), Switch L3 Extreme (`192.168.2.1`) e Switch 2.5G Horaco (`192.168.2.3`).
-- **DNS Primario Lab**: `192.168.2.254` (Unbound su OPNsense Transit).
+## 1. Topologia VLAN e Routing L3 su OPNsense ([[opnsense-proxmox-x710-migration]])
+L'infrastruttura è segmentata con routing L3 centralizzato sulla VM **[[OPNsense]]** (ospitata su [[PVE_FW]]) e switching L2 distribuito tra Horaco `ZX-310S-8T2XS`, GoodTop `GT-ST024M` ed Extreme `X620-10X` (demoted a puro L2):
+- **VLAN 10 (Server)**: `10.10.10.0/24`. Rete di management e server. Ospita le interfacce di gestione di Proxmox e la VM PBS (`10.10.10.100`). Gateway logico L3: `10.10.10.1` (`opt1` su OPNsense).
+- **VLAN 20 (Client/K8s)**: `10.10.20.0/24`. Rete operativa. Ospita i nodi del [[Talos_Cluster]], i dispositivi personali/client e [[TrueNAS]] (`10.10.20.50` su `bond0` `FAILOVER` `active-backup` tra Extreme P8 e `pve-fw` X710 P3). Gateway logico L3: `10.10.20.1` (`opt2` su OPNsense). Servizio DHCP gestito nativamente da Kea DHCPv4 su OPNsense `opt2`.
+- **VLAN 40 (IP Streamer / KVM)**: `10.10.40.0/24`. Rete isolata a bassissima latenza per lo streaming video multicast KVM (AV Access 4KIP100) via collegamento diretto `GoodTop P5 ↔ Horaco P10` (funziona anche con Extreme spento).
+- **VLAN 99 (OOB Management)**: `192.168.100.0/24`. Rete Out-of-Band di emergenza per PVE1 (`100.11`), PVE2 (`100.21`), PVE3 (`100.31`), `pve-fw` (`100.2`), OPNsense (`100.1`) e TrueNAS (`100.50`).
+- **VLAN 100 (WAN Eolo)**: Isolata esclusivamente tra Horaco Porta 6 (`Bridge ID 4 Drop Untagged`, `SglTag Ext 100 → Bridge 3`), Horaco Porta 9 (`nic1` di `pve-fw`) e la NIC WAN `vtnet1` della VM OPNsense (`128.116.132.183/28`).
+- **Transit**: `192.168.2.0/24`. Rete di gestione switch e DNS Unbound (`192.168.2.254` OPNsense `opt4`, `192.168.2.1` Extreme, `192.168.2.2` GoodTop, `192.168.2.3` Horaco).
+- **DNS Primario Lab**: `192.168.2.254` (Unbound su OPNsense).
 
 ## 2. Regola d'Oro del DNS (Explicit Mapping)
 Nel paradigma GEMINI, **non utilizziamo record wildcard (`*.pindaroli.org`) per il traffico interno**.
@@ -55,8 +57,8 @@ Per garantire la resilienza e facilitare il disaster recovery, le configurazioni
 
 ### B. Switch Managed GoodTop (GT-ST024M) e Horaco (ZX-310S-8T2XS)
 *   **IP Gestione**: `192.168.2.2` (GoodTop Letto) e `192.168.2.3` (Horaco Server - Sala Server) (VLAN 1).
-    *   *Nota*: Lo switch Horaco ZX-310S-8T2XS (`192.168.2.3`) opera come switch principale per le interfacce OOB (Porte 1..5 in Access PBID 1 / VLAN 99), IP Streamer (Porta 8 in Access PBID 2 / VLAN 40), Uplink Trunk verso OPNsense `igc1` (Porta 7) e Downlink Trunk 10G SFP+ verso Extreme Switch (Porta 10).
-*   **Architettura Switch Horaco**: Configurato tramite il sistema a Bridge ID (PBID: 1 per OOB, 2 per Streamer) e mapping 802.1Q Single Tag (`ST`) in `Tagged VLAN`.
+    *   *Nota*: Lo switch Horaco ZX-310S-8T2XS (`192.168.2.3`) opera con porte OOB (Porte 1..5 Access PBID 1 / VLAN 99), WAN Eolo (Porta 6 `Bridge ID 4 Drop Untagged` + `SglTag Ext 100 → Bridge 3`), IP Streamer (Porta 8 Access PBID 2 / VLAN 40), Trunk 10G verso `pve-fw` `nic1` (Porta 9) e Trunk 10GBASE-T diretto verso `GoodTop Letto` P5 (Porta 10).
+*   **Architettura Switch Horaco**: Configurato tramite `Bridge ID` + mapping bidirezionale `SglTag` su `Tagged VLAN` su Porte 9 e 10: `Bridge ID 1` (VLAN 99), `Bridge ID 2` (VLAN 40), `Bridge ID 3` (VLAN 100, solo P6/P9), `Bridge ID 5` (VLAN 10), `Bridge ID 6` (VLAN 20), `Bridge ID 7` (VLAN 30). *(Nota tecnica: le VLAN 10/20/30 richiedono espliciti `SglTag` su entrambe le porte 9 e 10 per il forwarding bidirezionale sul silicio ZX-310S).*
 *   **Procedura Web GUI**:
     1. Andare in `System Tools` -> `Backup/Restore Configuration`.
     2. Cliccare su **`Backup`** per scaricare il file di configurazione `.bin`.
@@ -66,6 +68,10 @@ Per garantire la resilienza e facilitare il disaster recovery, le configurazioni
 *   **Procedura Web GUI**:
     1. Andare in `System` (o `System Tools`) -> `Backup & Restore`.
     2. Cliccare su **`Backup`** per scaricare la configurazione.
+
+## 5. Workstation macOS Censite (VLAN 20)
+*   **`olindo-macstudio` (`mac_studio`)**: Mac Studio M2 Ultra — Ethernet `10.10.20.100` (`a4:fc:14:10:5b:80`, Trunk GoodTop P6), Wi-Fi `10.10.20.101`, OOB VLAN 99 `192.168.100.99`, Transit VLAN 1 `192.168.2.99`.
+*   **`macfreud`**: MacBook Air M4 (`Mac16,12`, 16 GB) — Wi-Fi `en0` `10.10.20.102` (MAC hardware `2c:ca:16:3d:13:4c`, reservation Kea DHCPv4 + Unbound `macfreud.pindaroli.org`, Private Wi-Fi Address Off). Censito in `ansible/inventory.ini` (`[macfreud]`, gruppo padre `[macos]`) con scambio chiavi SSH bidirezionale verso `olindo-macstudio`.
 
 ## Relazioni
 - Governa: `rete.json`

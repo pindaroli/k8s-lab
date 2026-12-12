@@ -1,41 +1,49 @@
 ---
 title: "OPNsense (Firewall & Gateway)"
-last_updated: "2026-08-22"
+last_updated: "2026-11-27"
 confidence: "High"
 tags:
   - "#network"
   - "#core"
   - "#opnsense"
+  - "#proxmox"
 provenance:
   - "homelab_notebooklm.md"
   - "incidents/2026-05-03-dns-split-horizon-conflict.md"
   - "incidents/2026-05-16-dnsbl-automation-payload-mismatch.md"
   - "incidents/2026-08-22-vlan20-asymmetric-routing-l3-alignment.md"
+  - "plans/opnsense-proxmox-x710-migration.md"
 ---
 
 # OPNsense (Gateway & Security)
 
-Il nodo OPNsense è il cuore della sicurezza e della risoluzione DNS della rete locale.
+Il nodo OPNsense è il cuore della sicurezza, del routing L3 inter-VLAN, del DHCP Kea e della risoluzione DNS della rete locale.
 
-## 1. Dettagli di Rete
-- **Interfaccia Transit IP**: `192.168.2.254` (usata come server DNS principale per il cluster e lo switch).
-- **Interfaccia OOB IP**: `192.168.100.1` (gestione diretta fuori banda).
-- **Hostname Accesso Diretto**: `https://firewall-direct.pindaroli.org` (reindirizzato su IP OOB via Traefik).
+## 1. Dettagli di Rete & Routing L3
+- **Interfaccia WAN (`vtnet1`, tag `100` su `vmbr1`)**: IP statico Eolo `128.116.132.183/28` (gateway `128.116.132.184`).
+- **Gateway VLAN L3 nativi su OPNsense** *(dalla migrazione [[opnsense-proxmox-x710-migration]])*:
+  - **`opt1` (`vtnet0_vlan10`, `LAN_SERVER`)**: `10.10.10.1/24`
+  - **`opt2` (`vtnet0_vlan20`, `LAN_CLIENT`)**: `10.10.20.1/24`
+  - **`opt3` (`vtnet0_vlan30`, `LAN_IOT`)**: `10.10.30.1/24`
+  - **`opt4` (`vtnet0`, `TRANSIT`)**: `192.168.2.254/24` (DNS primario lab e management switch)
+  - **`lan` (`vtnet0_vlan99`, `ADMIN_LAN`)**: `192.168.100.1/24` (OOB management)
+- **Hostname Accesso Diretto**: `https://firewall-direct.pindaroli.org` (`192.168.100.1`).
 - **Ruolo DNS**: Autorevole per il dominio interno (`pindaroli.org`). Fornisce risoluzione Split-Horizon su `192.168.2.254`.
-- **Nessun IP su VLAN 10/20 (Symmetric Routing L3)**: Le interfacce gateway logiche di OPNsense su VLAN 10 (`igc1_vlan10` / `opt1`) e VLAN 20 (`igc1_vlan20` / `opt2`) sono configurate con `IPv4 Configuration Type: None`. Il routing verso queste subnet è delegato allo Switch Core Extreme L3 (`192.168.2.1`) tramite rotte statiche dedicate (`10.10.10.0/24` e `10.10.20.0/24 -> 192.168.2.1`) su interfaccia `TRANSIT` (`igc1`).
+- **Indipendenza da Switch Extreme**: Lo Switch Extreme X620-X10 è stato demoted a puro L2 (nessun SVI su VLAN 10/20 né `bootprelay`); `SWITCH_L3_GW` e le rotte statiche verso `10.10.10.0/24` e `10.10.20.0/24` sono stati rimossi.
 
 ## 2. Configurazione DNS (Unbound)
 Il servizio Unbound gestisce la risoluzione interna per evitare l'uso di DNS pubblici per i record locali.
+- **Interfacce Attive**: `lan, opt1, opt2, opt3, opt4`.
 - **Local Zone Type**: Impostato su `transparent` per permettere la coesistenza di record locali e fallback pubblici.
 - **Access Lists (ACL)**:
   - Affinché i pod Kubernetes e i client possano risolvere i nomi, le subnet `10.244.0.0/16`, `10.10.10.0/24`, `10.10.20.0/24` e `192.168.100.0/24` sono esplicitamente inserite nelle ACL con policy `Allow` (`VLANs_Allow`).
   - Tensioni Note: In passato l'assenza di questa ACL ha causato il blocco delle richieste provenienti dal [[Talos_Cluster]] (Vedi [[2026-05-03-dns-split-horizon-conflict]]).
 
-## 3. Configurazione DHCP (Kea con DHCP Relay)
-Kea DHCP gestisce centralmente i pool di indirizzi dinamici e le prenotazioni statiche.
-- **VLAN 20 Client**: Riceve le richieste DHCP inoltrate dallo Switch Extreme tramite **Bootprelay / DHCP Relay** su `TRANSIT` (`192.168.2.254:67`).
+## 3. Configurazione DHCP (Kea Nativo)
+Kea DHCPv4 gestisce centralmente i pool di indirizzi dinamici e le prenotazioni statiche.
+- **VLAN 20 Client**: `opt2` (`vtnet0_vlan20`) serve direttamente i client in modalità nativa (mantenendo `opt4` per compatibilità; senza più dipendenza dal DHCP Relay su Extreme).
 - **Opzioni Distribuite per VLAN 20**:
-  - **Option 3 (Routers / Gateway)**: `10.10.20.1` (Switch Extreme L3 SVI).
+  - **Option 3 (Routers / Gateway)**: `10.10.20.1` (`opt2` OPNsense).
   - **Option 6 (DNS Servers)**: `192.168.2.254` (Unbound su OPNsense).
   - **Option 15 (Domain Name)**: `pindaroli.org`.
 
@@ -57,26 +65,26 @@ La documentazione ufficiale di OPNsense allineata alla versione in esecuzione ne
 - **Master Index**: `downloads/opnsense-26.1/SUMMARY.md` (suddiviso per Core, Manual, How-Tos, Services, Firewall/NAT, Releases, Development, Troubleshooting).
 - **Piano di Riferimento**: [[opnsense-documentation-extraction-and-ragflow]].
 
-## 7. Piattaforma Hardware & Interfacce (In Produzione)
-- **Host Migrato & Operativo ([[opnsense-i3-12100-nvme-migration]])**:
-  - **CPU**: Intel Core i3-12100 (4C/8T Alder Lake con Speed Shift HWP EPP=80).
-  - **Motherboard**: MSI PRO H610M-E DDR4.
-  - **RAM**: 16 GB DDR4.
-  - **Hardening Anti-Usura NVMe (Zero Wearing)**:
-    - Pool ZFS `zroot` su NVMe: `atime=off`, `compression=lz4`.
-    - ARC ZFS limitato a 2 GB (`vfs.zfs.arc.max="2147483648"` in `/boot/loader.conf.local`), lasciando 14 GB interamente liberi per la rete e buffer.
-    - RAM Disk nativo MFS per `/var/log` (20% max) e `/tmp` (10% max) montati in `tmpfs`.
-  - **NIC 10G SFP+**: **Emulex OneConnect Dual-Port 10G SFP+** (Skyhawk, firmware `12.0.1345.0`, driver FreeBSD `if_oce`, modulo `if_oce_load="YES"`):
-    - `oce0`: Trunk 10G connesso a Porta 9 SFP+ di `switch-25g-server` (`192.168.2.3`), trasporta `TRANSIT` (`192.168.2.254` VLAN 1 nativa untagged), VLAN 99 OOB (`oce0_vlan99` `192.168.100.1`), VLAN 10 (`oce0_vlan10`), VLAN 20 (`oce0_vlan20`), VLAN 30 (`oce0_vlan30`).
-    - `oce1`: Seconda porta 10G SFP+ (Spenta / Cold-Spare).
-  - **NIC WAN**: Realtek RTL8111H Gigabit Ethernet onboard (`re0`, MAC `34:5a:60:d9:9d:13`) con modulo vendor `realtek-re-kmod` / `if_re.ko` (`os-realtek-re`) per uplink diretto al modem operatore (DHCP pubblico).
+## 7. Piattaforma Hardware & Virtualizzazione (VM `100` su `pve-fw`)
+- **Host Proxmox Stand-Alone (`[[PVE_FW]]`, `192.168.100.2`)** *(dalla migrazione [[opnsense-proxmox-x710-migration]])*:
+  - **CPU**: Intel Core i3-12100 (4C/8T Alder Lake), MSI PRO H610M-E DDR4, 16 GB DDR4, NVMe 476.9 GB (`ext4` LVM-thin).
+  - **NIC 10G Quad SFP+**: **Intel X710-DA4 (`8086:1572`, driver Linux `i40e`)** su `vmbr1` VLAN-aware:
+    - `nic1` → Horaco P9 (Trunk VLAN `1, 10, 20, 30, 99` + Eolo WAN `100`).
+    - `nic2` → Extreme P9 (Trunk VLAN `1, 10, 20, 30, 99`, NO `100`).
+    - `nic3` → TrueNAS `enp1s0f1np1` failover (PVID `20` + tagged `10` per PBS, NO `100`).
+  - **NIC OOB**: Realtek RTL8111H onboard (`nic0`, `vmbr0`, `192.168.100.2/24` su Horaco P4, fisicamente isolata da `vmbr1`).
+- **VM `100` (`opnsense`, OPNsense 26.7)**:
+  - 4 vCPU `host`, 6 GB RAM (`balloon=0`), 40 GB VirtIO SCSI ZFS (`atime=off`, `compression=lz4`, `vfs.zfs.arc.max="1073741824"`), MFS RAM disk per `/var/log` (1024 MB) e `/tmp` (512 MB), `os-qemu-guest-agent` attivo, backup snapshot giornalieri su PBS (`pbs-truenas` alle `03:00`).
+  - **`vtnet0`**: Trunk VirtIO (`queues=4`) su `vmbr1` (`trunks=1;10;20;30;99`), offloading disabilitato lato OPNsense.
+  - **`vtnet1`**: WAN Eolo (`queues=4`) su `vmbr1` (`tag=100`, DHCP `128.116.132.183/28`).
 - **Vecchio Firewall Mini PC (Cold-Spare)**: Mini PC 4x 2.5GbE Intel i225/i226 conservato spento con configurazione intatta come backup fisico di disaster recovery.
 
 ## Relazioni Architetturali
-- Fornisce DNS a: [[Talos_Cluster]], Dispositivi Client VLAN 20
+- Ospitato su: [[PVE_FW]]
+- Fornisce DNS, DHCP Kea e Routing L3 a: [[Talos_Cluster]], [[TrueNAS]], Dispositivi Client VLAN 20
 - Bilancia traffico verso: [[Traefik]]
-- Instradamento simmetrico con: [[Ansible_Extreme_EXOS]] su rete di TRANSIT.
+- Rete L2 e Failover con: [[Network_Registry]], [[Ansible_Extreme_EXOS]]
 - Base di conoscenza offline e RAGFlow: [[opnsense-documentation-extraction-and-ragflow]] (`downloads/opnsense-26.1/`).
-- Piano di Migrazione Completato: [[opnsense-i3-12100-nvme-migration]].
+- Piani di Migrazione Completati: [[opnsense-i3-12100-nvme-migration]], [[opnsense-proxmox-x710-migration]].
 
 

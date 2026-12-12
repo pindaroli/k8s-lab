@@ -1,6 +1,6 @@
 ---
 title: Wiki Index
-updated: 2026-10-27T21:24:15.158250+00:00
+updated: 2026-12-03T06:03:10.261233+00:00
 ---
 
 # Knowledge Base Index
@@ -25,8 +25,11 @@ updated: 2026-10-27T21:24:15.158250+00:00
 - [[Ollama|Ollama LLM Fleet]] — 
 - [[ansible-smart-telemetry-integration|Automazione Rilevazione Dati SMART via Ansible]] — 
 - [[homelab-full-power-automation|Piano: Automazione Full Power Homelab (WoL Idempotente, Checkpoint e Alerting Multi-Canale)]] — 
+- [[infrastructure-error-handling-and-probe-hardening|Hardening Gestione Errori, Health Gate CNPG e Probe Cross-Platform]] — 
+- [[lab-mode-pve-fw-and-extreme-power-automation|Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross]] — 
 - [[out-of-band-automation-engine|Piano Operativo: Out-of-Band Automation Engine (LXC su TrueNAS NFS oliraid + Semaphore + MCP Gateway)]] — 
 - [[talos-startup-and-truenas-vlan20-realign|Piano: Risoluzione Timeout Startup Talos & Riallineamento Rete TrueNAS VLAN 20]] — 
+- [[wol-vlan99-oob-standardization|Piano: Uniformazione e Hardening Wake-on-LAN (VLAN 99 OOB)]] — 
 
 ## Ansible-Vault
 
@@ -62,6 +65,8 @@ updated: 2026-10-27T21:24:15.158250+00:00
 - [[script-to-mcp-tool-schema-pattern|Pattern: Script to MCP Tool Schema & Registration]] — 
 - [[guidellm-benchmark-profile-levels|Piano: Integrazione Livelli di Benchmark Guidati (1, 2, 3) in GuideLLM Launcher]] — 
 - [[homelab-full-power-automation|Piano: Automazione Full Power Homelab (WoL Idempotente, Checkpoint e Alerting Multi-Canale)]] — 
+- [[infrastructure-error-handling-and-probe-hardening|Hardening Gestione Errori, Health Gate CNPG e Probe Cross-Platform]] — 
+- [[lab-mode-pve-fw-and-extreme-power-automation|Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross]] — 
 - [[pve3-lxc-steam-ollama-gpu-orchestration|Piano: Orchestrazione Energetica GPU e Alternanza LXC Steam/Ollama su PVE3]] — 
 - [[servicenow-full-xml-backup-strategy|Piano Backup XML Nativo Automatico e Completo per ServiceNow PDI]] — 
 - [[Power_Sequence|Workflow: Safe Shutdown & Startup Sequence]] — 
@@ -91,6 +96,10 @@ updated: 2026-10-27T21:24:15.158250+00:00
 ## Cloud-Native
 
 - [[gitops-provisioning-autobrr|GitOps Provisioning for Autobrr / 自动化配置GitOps方法论在Autobrr中的应用]] — Implementation of GitOps provisioning patterns for Autobrr in cloud-native environments.
+
+## Cloudflare
+
+- [[cloudflare-static-ip-hybrid-ingress-migration|Piano: Migrazione a IP Statico 128.116.132.183, Ingress Ibrido Cloudflare e Dismissione Argo Tunnel]] — 
 
 ## Cmdb
 
@@ -162,13 +171,22 @@ updated: 2026-10-27T21:24:15.158250+00:00
 ## Extreme
 
 - [[Ansible_Extreme_EXOS|Ansible Extreme EXOS Automation]] — 
+- [[lab-mode-pve-fw-and-extreme-power-automation|Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross]] — 
 - [[nic-10g-triangle-swap-and-proxmox-lacp-bond|Triangolo Schede 10G SFP+ (PVE1, TrueNAS, OPNsense) & Bond LACP 802.3ad sui Nodi Proxmox]] — 
+
+## Failover
+
+- [[cloudflare-static-ip-hybrid-ingress-migration|Piano: Migrazione a IP Statico 128.116.132.183, Ingress Ibrido Cloudflare e Dismissione Argo Tunnel]] — 
 
 ## Filebot
 
 - [[movie-metadata-and-artwork-architecture|Pattern: Architettura Metadati e Artwork Ibrida (Jellyfin / Radarr / FileBot)]] — 
 - [[normalizer-reporting-and-email-redesign|Riprogettazione Reportistica ed Email Normalizzatori (Audio & Video)]] — 
 - [[media-normalization-pipeline|Workflow: Pipeline di Normalizzazione Multimediale e Multi-Versione (FileBot AMC & SongKong)]] — 
+
+## Firewall
+
+- [[PVE_FW|PVE-FW (Proxmox Stand-Alone Firewall Host)]] — 
 
 ## Ghcr
 
@@ -204,6 +222,10 @@ updated: 2026-10-27T21:24:15.158250+00:00
 - [[guidellm-report-naming-pattern|Pattern: Convenzione di Naming dei Report Benchmark GuideLLM]] — 
 - [[guidellm-benchmark-profile-levels|Piano: Integrazione Livelli di Benchmark Guidati (1, 2, 3) in GuideLLM Launcher]] — 
 
+## Hardening
+
+- [[infrastructure-error-handling-and-probe-hardening|Hardening Gestione Errori, Health Gate CNPG e Probe Cross-Platform]] — 
+
 ## Hardware
 
 - [[nic-10g-triangle-swap-and-proxmox-lacp-bond|Triangolo Schede 10G SFP+ (PVE1, TrueNAS, OPNsense) & Bond LACP 802.3ad sui Nodi Proxmox]] — 
@@ -233,10 +255,12 @@ updated: 2026-10-27T21:24:15.158250+00:00
 
 - [[MCP_Platform|MCP Platform (Model Context Protocol Hub & Inspector)]] — 
 - [[NUT_UPS|NUT UPS Architecture & Monitoring]] — 
+- [[infrastructure-error-handling-and-probe-hardening|Hardening Gestione Errori, Health Gate CNPG e Probe Cross-Platform]] — 
 
 ## Ingress
 
 - [[Traefik|Traefik (Ingress Controller)]] — 
+- [[cloudflare-static-ip-hybrid-ingress-migration|Piano: Migrazione a IP Statico 128.116.132.183, Ingress Ibrido Cloudflare e Dismissione Argo Tunnel]] — 
 
 ## Iot
 
@@ -328,6 +352,7 @@ updated: 2026-10-27T21:24:15.158250+00:00
 
 ## Meross
 
+- [[lab-mode-pve-fw-and-extreme-power-automation|Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross]] — 
 - [[meross-mcp-docker-validation|Piano: Test Locale, Pipeline CI/CD GHCR, Docker TrueNAS & Widget Homepage Meross MCP]] — 
 
 ## Metadata
@@ -370,10 +395,14 @@ updated: 2026-10-27T21:24:15.158250+00:00
 - [[Ansible_Extreme_EXOS|Ansible Extreme EXOS Automation]] — 
 - [[Network_Registry|Network Registry (rete.json)]] — 
 - [[OPNsense|OPNsense (Firewall & Gateway)]] — 
+- [[PVE_FW|PVE-FW (Proxmox Stand-Alone Firewall Host)]] — 
 - [[Traefik|Traefik (Ingress Controller)]] — 
 - [[Xray|Xray Proxy]] — 
 - [[nfs-symlink-portability|NFS Symlink Portability Governance]] — 
+- [[cloudflare-static-ip-hybrid-ingress-migration|Piano: Migrazione a IP Statico 128.116.132.183, Ingress Ibrido Cloudflare e Dismissione Argo Tunnel]] — 
+- [[lab-mode-pve-fw-and-extreme-power-automation|Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross]] — 
 - [[nic-10g-triangle-swap-and-proxmox-lacp-bond|Triangolo Schede 10G SFP+ (PVE1, TrueNAS, OPNsense) & Bond LACP 802.3ad sui Nodi Proxmox]] — 
+- [[wol-vlan99-oob-standardization|Piano: Uniformazione e Hardening Wake-on-LAN (VLAN 99 OOB)]] — 
 
 ## Nfs
 
@@ -426,7 +455,13 @@ updated: 2026-10-27T21:24:15.158250+00:00
 - [[opnsense-shell-script-creation|Creating Custom Shell Scripts in OPNsense / OPNsense中的Shell脚本创建]] — Guide to developing and registering custom shell scripts for automation tasks.
 - [[opnsense-system-automation|OPNsense System Automation / OPNsense系统自动化 / OPNsense システム アウトソーシング]] — Comprehensive guide to automating system tasks in OPNsense using configd and Cron.
 - [[OPNsense|OPNsense (Firewall & Gateway)]] — 
+- [[PVE_FW|PVE-FW (Proxmox Stand-Alone Firewall Host)]] — 
+- [[cloudflare-static-ip-hybrid-ingress-migration|Piano: Migrazione a IP Statico 128.116.132.183, Ingress Ibrido Cloudflare e Dismissione Argo Tunnel]] — 
 - [[nic-10g-triangle-swap-and-proxmox-lacp-bond|Triangolo Schede 10G SFP+ (PVE1, TrueNAS, OPNsense) & Bond LACP 802.3ad sui Nodi Proxmox]] — 
+
+## Orbstack
+
+- [[infrastructure-error-handling-and-probe-hardening|Hardening Gestione Errori, Health Gate CNPG e Probe Cross-Platform]] — 
 
 ## Packaging
 
@@ -452,6 +487,7 @@ updated: 2026-10-27T21:24:15.158250+00:00
 - [[classical-music-curator-skill|Piano: Sviluppo Skill Classical Music Curator per Ricerca Critica e Download Assistito]] — 
 - [[dynamic-k8s-job-qbittorrent|Piano: Orchestrazione Dinamica K8s Job da qBittorrent]] — 
 - [[homelab-full-power-automation|Piano: Automazione Full Power Homelab (WoL Idempotente, Checkpoint e Alerting Multi-Canale)]] — 
+- [[lab-mode-pve-fw-and-extreme-power-automation|Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross]] — 
 - [[meross-mcp-docker-validation|Piano: Test Locale, Pipeline CI/CD GHCR, Docker TrueNAS & Widget Homepage Meross MCP]] — 
 - [[nic-10g-triangle-swap-and-proxmox-lacp-bond|Triangolo Schede 10G SFP+ (PVE1, TrueNAS, OPNsense) & Bond LACP 802.3ad sui Nodi Proxmox]] — 
 - [[out-of-band-automation-engine|Piano Operativo: Out-of-Band Automation Engine (LXC su TrueNAS NFS oliraid + Semaphore + MCP Gateway)]] — 
@@ -459,6 +495,7 @@ updated: 2026-10-27T21:24:15.158250+00:00
 - [[ragflow-mcp-truenas-docker-migration|Piano: Containerizzazione e Migrazione ragflow-mcp su Docker TrueNAS (Porta 8111)]] — 
 - [[scripts-architecture-realignment|Piano: Bonifica Script Obsoleti e Riallineamento Diagnostica all'Architettura Homelab Corrente]] — 
 - [[talos-startup-and-truenas-vlan20-realign|Piano: Risoluzione Timeout Startup Talos & Riallineamento Rete TrueNAS VLAN 20]] — 
+- [[wol-vlan99-oob-standardization|Piano: Uniformazione e Hardening Wake-on-LAN (VLAN 99 OOB)]] — 
 
 ## Postgres
 
@@ -467,6 +504,7 @@ updated: 2026-10-27T21:24:15.158250+00:00
 ## Power
 
 - [[NUT_UPS|NUT UPS Architecture & Monitoring]] — 
+- [[lab-mode-pve-fw-and-extreme-power-automation|Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross]] — 
 - [[Power_Sequence|Workflow: Safe Shutdown & Startup Sequence]] — 
 
 ## Power-Management
@@ -489,10 +527,14 @@ updated: 2026-10-27T21:24:15.158250+00:00
 
 - [[Jellyfin|Jellyfin Media Server]] — 
 - [[NUT_UPS|NUT UPS Architecture & Monitoring]] — 
+- [[OPNsense|OPNsense (Firewall & Gateway)]] — 
+- [[PVE_FW|PVE-FW (Proxmox Stand-Alone Firewall Host)]] — 
 - [[ansible-smart-telemetry-integration|Automazione Rilevazione Dati SMART via Ansible]] — 
+- [[lab-mode-pve-fw-and-extreme-power-automation|Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross]] — 
 - [[nic-10g-triangle-swap-and-proxmox-lacp-bond|Triangolo Schede 10G SFP+ (PVE1, TrueNAS, OPNsense) & Bond LACP 802.3ad sui Nodi Proxmox]] — 
 - [[out-of-band-automation-engine|Piano Operativo: Out-of-Band Automation Engine (LXC su TrueNAS NFS oliraid + Semaphore + MCP Gateway)]] — 
 - [[talos-startup-and-truenas-vlan20-realign|Piano: Risoluzione Timeout Startup Talos & Riallineamento Rete TrueNAS VLAN 20]] — 
+- [[wol-vlan99-oob-standardization|Piano: Uniformazione e Hardening Wake-on-LAN (VLAN 99 OOB)]] — 
 
 ## Proxy
 
@@ -565,6 +607,7 @@ updated: 2026-10-27T21:24:15.158250+00:00
 - [[Secret_Registry|Secret Registry (Security Source of Truth)]] — 
 - [[mcp-secret-projection-pattern|Pattern: MCP Secret Projection & Workload Immutability]] — 
 - [[aggiunta-utente-esterno-home-oauth2|Aggiunta Nuovo Utente Esterno su home.pindaroli.org (OAuth2-Proxy)]] — 
+- [[cloudflare-static-ip-hybrid-ingress-migration|Piano: Migrazione a IP Statico 128.116.132.183, Ingress Ibrido Cloudflare e Dismissione Argo Tunnel]] — 
 - [[Certificate_Renewal|Workflow: TLS Certificate Management]] — 
 
 ## Servarr
@@ -655,6 +698,7 @@ updated: 2026-10-27T21:24:15.158250+00:00
 - [[Headlamp|Headlamp (Kubernetes Web UI Dashboard)]] — 
 - [[Traefik|Traefik (Ingress Controller)]] — 
 - [[aggiunta-utente-esterno-home-oauth2|Aggiunta Nuovo Utente Esterno su home.pindaroli.org (OAuth2-Proxy)]] — 
+- [[cloudflare-static-ip-hybrid-ingress-migration|Piano: Migrazione a IP Statico 128.116.132.183, Ingress Ibrido Cloudflare e Dismissione Argo Tunnel]] — 
 
 ## Transcoding
 
@@ -709,6 +753,10 @@ updated: 2026-10-27T21:24:15.158250+00:00
 
 - [[talos-startup-and-truenas-vlan20-realign|Piano: Risoluzione Timeout Startup Talos & Riallineamento Rete TrueNAS VLAN 20]] — 
 
+## Vlan99
+
+- [[wol-vlan99-oob-standardization|Piano: Uniformazione e Hardening Wake-on-LAN (VLAN 99 OOB)]] — 
+
 ## Vllm
 
 - [[guidellm-report-naming-pattern|Pattern: Convenzione di Naming dei Report Benchmark GuideLLM]] — 
@@ -720,6 +768,7 @@ updated: 2026-10-27T21:24:15.158250+00:00
 ## Wol
 
 - [[homelab-full-power-automation|Piano: Automazione Full Power Homelab (WoL Idempotente, Checkpoint e Alerting Multi-Canale)]] — 
+- [[wol-vlan99-oob-standardization|Piano: Uniformazione e Hardening Wake-on-LAN (VLAN 99 OOB)]] — 
 - [[Power_Sequence|Workflow: Safe Shutdown & Startup Sequence]] — 
 
 ## Workflow
@@ -741,4 +790,4 @@ updated: 2026-10-27T21:24:15.158250+00:00
 
 
 ---
-*70 articles indexed*
+*75 articles indexed*
