@@ -120,7 +120,6 @@ flowchart TD
 * **Google Antigravity:** Discovery automatico su `.agents/skills/` (workspace) e `~/.gemini/config/skills/` (globale). Risoluzione gerarchica nativa e caricamento on-demand tramite tool `view_file`.
 * **Claude (Claude Code / Anthropic):** Integrazione con server MCP tramite `claude_desktop_config.json`. Il prompt caching abbatte costi e latenza riutilizzando la definizione degli skill nei turni successivi.
 * **OpenCode / OpenDevin:** Esecuzione isolata in container Docker con volumi montati; l'agente interagisce con gli script tramite un Bash Tool integrato.
-* **Hermes Agent (Open Source LLM):** Definizione degli schemi via JSON Schema o tag XML (`<tools>`, `<tool_call>`) iniettati nel template ChatML/Jinja, con parsing lato server (vLLM/Ollama).
 
 ---
 

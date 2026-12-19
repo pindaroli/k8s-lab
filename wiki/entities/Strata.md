@@ -16,12 +16,10 @@ tags:
 provenance:
   - "rete.json"
   - "ansible/playbooks/infrastructure/configure_strata_fleet.yml"
-  - "wiki/plans/ollama-to-strata-fleet-migration.md"
 ---
 
 # Strata LLM Fleet
 
-L'infrastruttura di inferenza locale dell'homelab è basata su **Strata** (`Niko1221/Strata`), in sostituzione integrale del precedente stack Ollama ([[Ollama]] dismesso), con routing centralizzato via [[Bifrost]] e sidecar dedicato CPU per gli embeddings (`bge-m3-embed`).
 
 ## 1. Censimento Nodi e Risorse
 

@@ -10,7 +10,6 @@ tags:
   - "#ocr"
   - "#promptfoo"
   - "#llama-server"
-  - "#ollama"
   - "#pve3"
   - "#automation"
 ---
@@ -25,25 +24,19 @@ Lo script gestisce sia l'invocazione batch tramite flag CLI sia un menu interatt
 ## 🗺️ Mappe Concettuali e Relazioni
 - [[SCHEMA]] (Regole del Wiki, Governance e Protocollo Test-Driven)
 - [[promptfoo-ocr-benchmark-evaluation]] (Installazione e Configurazione Promptfoo per Benchmark OCR, Layout e JSON su Mac)
-- [[lxc-ollama-llama-ocr-qwen25-sidecar]] (Sidecar `llama-server` Vulkan con Qwen2.5-VL-7B OCR su CT 300)
 - [[guidellm-report-naming-pattern]] (Standard di denominazione dei report: `report-<nodo>-<modello>-<memoria>-<dataora>.<ext>`)
 - [[guidellm-benchmark-script]] (Architettura di riferimento per script shell interattivi homelab)
-- [[ollama-rete-registry-integration]] (Registrazione canonica dei servizi AI in `rete.json` e discovery dinamica)
-- [[Network_Registry]] (Censimento IP `lxc-ollama` su VLAN 20: `10.10.20.33`)
 
 ---
 
 ## 1. Analisi dei Requisiti e Architettura dello Script
 
 ### 1.1 Risoluzione Dinamica dei Backend da `rete.json`
-In conformità con [[ollama-rete-registry-integration]], lo script interroga `rete.json` per risolvere automaticamente gli indirizzi e le porte dei target:
 1. **Target Primario (Vision-Language OCR)**: `llama-server` Vulkan su `10.10.20.33:8081` (modello `Qwen2.5-VL-7B-Instruct`).
-2. **Target Comparativo (Ollama Baseline)**: `ollama` su `10.10.20.33:11434` (modelli multimodali come `llama3.2-vision:11b` o LLM testuali come `qwen2.5:32b`).
 3. **Endpoint Locale**: Mac locale su `127.0.0.1:11434` o `127.0.0.1:8081`.
 
 ### 1.2 Parametri e Modalità di Esecuzione
 Lo script supporta sia parametri CLI sia un prompt guidato interattivo:
-1. **Nodo / Host (`--node` / `-n`)**: default `lxc-ollama` (con risoluzione automatica memoria `54gb`).
 2. **Modello OCR (`--model` / `-m`)**: default `qwen2.5-vl-7b-instruct` (o selezione da API `/api/tags` o `/v1/models`).
 3. **Memoria (`--mem`)**: default `54gb` (o rilevamento per nodi locali/remoti).
 4. **Backend URL (`--backend` / `-b`)**: default `http://10.10.20.33:8081/v1`.
@@ -71,8 +64,6 @@ report-<nome macchina>-<nome modello>-<memoria macchina>-<dataora>.<estensione>
 - Timestamp: `date +"%Y%m%d-%H%M%S"`
 
 Esempio generato:
-- `reports/report-lxc-ollama-qwen2.5-vl-7b-instruct-54gb-20261012-004000.json`
-- `reports/report-lxc-ollama-qwen2.5-vl-7b-instruct-54gb-20261012-004000.html`
 
 ---
 
@@ -84,7 +75,6 @@ Esempio generato:
   *Criterio di successo*: Nessun errore di sintassi e corretta visualizzazione della guida.
 
 ### Fase 2: Discovery Dinamica Modelli OCR ed Endpoint da `rete.json`
-- **Azione**: Implementazione della lettura automatica di `rete.json` (tramite `jq` / Python fallback) per estrarre host e porte di `lxc-ollama` (`llama-ocr` :8081 e `ollama` :11434).
 - **Test di Verifica Reale**: Esecuzione dello script con flag di test connettività verso gli endpoint censiti.
   *Criterio di successo*: Risoluzione corretta di URL e stato online/offline dei servizi.
 
@@ -95,7 +85,6 @@ Esempio generato:
 
 ### Fase 4: Validazione Test-Driven End-to-End ed Esportazione Report Multi-Formato
 - **Azione**: Esecuzione di una sessione di benchmark reale con salvataggio automatico in `reports/`.
-- **Test di Verifica Reale**: Ispezione dei file generati (`ls -lh reports/report-lxc-ollama-*.json reports/report-lxc-ollama-*.html`) e validazione conformità regex [[guidellm-report-naming-pattern]].
   *Criterio di successo*: Report generati con esito positivo e matching regex al 100%.
 
 ### Fase 5: Consolidamento Documentale, Allineamento Wiki e Sincronizzazione Contesto

@@ -11,7 +11,6 @@ tags:
   - "#benchmarking"
   - "#promptfoo"
   - "#macos"
-  - "#ollama"
   - "#llama-server"
   - "#pve3"
 ---
@@ -19,29 +18,22 @@ tags:
 # Piano: Installazione e Configurazione Promptfoo per Benchmark OCR, Layout e JSON su Mac
 
 Il presente piano operativo definisce l'architettura, la progettazione e la procedura test-driven per l'installazione e la configurazione sul client **macOS** del framework di valutazione automatizzata **Promptfoo**.
-Il framework consente di misurare in modo oggettivo e ripetibile le performance di **Document Understanding**, **Accuratezza OCR**, **Preservazione del Layout Tabellare** ed **Estrazione JSON Strutturato**, testando i modelli visivi e linguistici ospitati sull'infrastruttura homelab (in primis **`llama-server` Vulkan** con `Qwen2.5-VL-7B-Instruct` su `10.10.20.33:8081` e in confronto **Ollama** su `10.10.20.33:11434`).
 
 ---
 
 ## 🗺️ Mappe Concettuali e Relazioni
 - [[SCHEMA]] (Regole del Wiki, Governance e Protocollo Test-Driven)
-- [[lxc-ollama-llama-ocr-qwen25-sidecar]] (Sidecar `llama-server` Vulkan con Qwen2.5-VL-7B OCR su CT 300)
 - [[guidellm-report-naming-pattern]] (Standard di denominazione dei report: `report-<nodo>-<modello>-<memoria>-<dataora>.<ext>`)
 - [[zero-install-executable-package-pattern]] (Valutazione esecuzione effimera via `npx` vs installazione Homebrew)
-- [[Network_Registry]] (Censimento IP `lxc-ollama` su VLAN 20: `10.10.20.33`)
 
 ---
 
 ## 1. Analisi dei Requisiti e Confronto Tecnico
 
 ### 1.1 Risoluzione dell'Architettura Homelab & Endpoint
-I test vengono eseguiti localmente dal Mac, mentre i modelli AI sono ospitati sul container LXC 300 (`lxc-ollama`) su PVE3:
 - **Target Primario (Vision-Language OCR)**: `http://10.10.20.33:8081/v1`
-  - Istanza dedicata: `llama-server` Vulkan (da [[lxc-ollama-llama-ocr-qwen25-sidecar]])
   - Modello: `Qwen2.5-VL-7B-Instruct` accelerato con RADV su GPU AMD Radeon 890M.
   - Formato OpenAI: Vision Chat API (`image_url` con data URI o file locale gestito da Promptfoo).
-- **Target Comparativo (Ollama Baseline)**: `http://10.10.20.33:11434/v1`
-  - Istanza: Ollama su CT 300 (porta 11434).
   - Modelli: `qwen2.5:32b` (per confronto testo/formattazione) o modelli Vision aggiuntivi (es. `llama3.2-vision:11b`).
 
 ### 1.2 Strategia di Installazione su macOS (Confronto Opzioni)
@@ -123,7 +115,6 @@ La configurazione implementa tre tipologie essenziali di validazione:
 
 ### Fase 3: Stesura della Configurazione Dichiarativa (`promptfooconfig.yaml`)
 - **Azione**: Creazione del file `benchmarks/promptfoo-ocr/promptfooconfig.yaml` con:
-  - Definizione provider per `llama-server` (`http://10.10.20.33:8081/v1`) e per Ollama (`http://10.10.20.33:11434/v1`).
   - Template dei prompt per trascrizione Markdown e per estrazione JSON.
   - Test suite con asserzioni semantiche (`icontains`), layout (`javascript`) e JSON schema.
 - **Test di Verifica Reale**:
@@ -136,10 +127,8 @@ La configurazione implementa tre tipologie essenziali di validazione:
 ---
 
 ### Fase 4: Validazione Connettività verso gli Endpoint Remoti
-- **Azione**: Test di raggiungibilità HTTP dal Mac verso gli endpoint AI su `lxc-ollama` (`10.10.20.33`).
 - **Comandi di Test**:
   ```bash
-  # Verifica endpoint Ollama
   curl -s http://10.10.20.33:11434/api/tags | jq .
 
   # Verifica endpoint llama-server (una volta attivo CT 300 porta 8081)
@@ -153,11 +142,9 @@ La configurazione implementa tre tipologie essenziali di validazione:
 - **Azione**: Esecuzione del test di valutazione `promptfoo eval` ed esportazione del report nel percorso canonico `reports/` in conformità con [[guidellm-report-naming-pattern]].
 - **Comandi**:
   ```bash
-  promptfoo eval -c benchmarks/promptfoo-ocr/promptfooconfig.yaml -o reports/report-lxc-ollama-ocr-promptfoo-$(date +%Y%m%d-%H%M%S).json
   ```
 - **Test di Verifica Reale**:
   ```bash
-  ls -lh reports/report-lxc-ollama-ocr-promptfoo-*.json
   ```
   *Criterio di successo*: Generazione del file report con esito PASS/FAIL per ciascuna asserzione (accuratezza, layout tabella, JSON).
 
@@ -186,9 +173,7 @@ La configurazione implementa tre tipologie essenziali di validazione:
   - Installazione nativa Promptfoo v0.123.1 via Homebrew e creazione scaffolding `benchmarks/promptfoo-ocr/`.
   - Risoluzione bottleneck di tokenizzazione: conversione template in OpenAI Vision chat nativo con Data URI base64 inline (`PROMPTFOO_INLINE_MEDIA=true`), tempi di inferenza scesi da 5 minuti a 8-12 secondi.
   - Test-driven validation completata con successo al 100% PASS su fattura e scontrino commerciale (riconosciute tutte le voci: `CAFFE ESPRESSO`, `BRIOCHE ARTIGIANALI`, `SPREMUTA D ARANCIA`, totali e tabelle Markdown).
-  - Processi di background fermati e memoria VRAM di Ollama liberata al 100% (`ollama ps` vuoto).
 - **Prossimo Passo Operativo**:
   - Ripresa sessione domani tramite `/resume [[promptfoo-ocr-benchmark-evaluation]]`.
   - Riavvio facoltativo della Web Dashboard: `./benchmarks/promptfoo-ocr/run_promptfoo.sh view 15500`.
-  - Connessione e benchmark comparativo con l'endpoint remoto `llama-server` Vulkan su `lxc-ollama` (`http://10.10.20.33:8081/v1`).
 - **Blocchi/Decisioni Pendenti**: Nessun blocco. Tutti gli artefatti, script e report persistiti nel repository.

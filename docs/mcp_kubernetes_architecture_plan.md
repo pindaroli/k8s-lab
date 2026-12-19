@@ -61,7 +61,6 @@ graph TD
     subgraph LAB_INFRA ["⚙️ Servizi Homelab (Rete Interna)"]
         PY1 & PY2 -->|"CoreDNS locale"| MEDIA["qBittorrent / Prowlarr / Radarr"]
         PY1 & PY2 -->|"API REST / gRPC"| INFRA["TrueNAS / OPNsense / Talos"]
-        NODE1 & NODE2 -->|"Ollama API"| OLLAMA["Qwen2.5-VL (Vision OCR)"]
     end
 ```
 

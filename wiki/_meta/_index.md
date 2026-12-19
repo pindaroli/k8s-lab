@@ -1,6 +1,6 @@
 ---
 title: Wiki Index
-updated: 2026-12-03T06:03:10.261233+00:00
+updated: 2026-12-19T20:04:28.257235+00:00
 ---
 
 # Knowledge Base Index
@@ -13,7 +13,7 @@ updated: 2026-12-03T06:03:10.261233+00:00
 ## Ai
 
 - [[MCP_Platform|MCP Platform (Model Context Protocol Hub & Inspector)]] — 
-- [[Ollama|Ollama LLM Fleet]] — 
+- [[Strata|Strata LLM Fleet]] — 
 
 ## Alerting
 
@@ -22,11 +22,10 @@ updated: 2026-12-03T06:03:10.261233+00:00
 ## Ansible
 
 - [[Ansible_Extreme_EXOS|Ansible Extreme EXOS Automation]] — 
-- [[Ollama|Ollama LLM Fleet]] — 
+- [[Strata|Strata LLM Fleet]] — 
 - [[ansible-smart-telemetry-integration|Automazione Rilevazione Dati SMART via Ansible]] — 
 - [[homelab-full-power-automation|Piano: Automazione Full Power Homelab (WoL Idempotente, Checkpoint e Alerting Multi-Canale)]] — 
 - [[infrastructure-error-handling-and-probe-hardening|Hardening Gestione Errori, Health Gate CNPG e Probe Cross-Platform]] — 
-- [[lab-mode-pve-fw-and-extreme-power-automation|Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross]] — 
 - [[out-of-band-automation-engine|Piano Operativo: Out-of-Band Automation Engine (LXC su TrueNAS NFS oliraid + Semaphore + MCP Gateway)]] — 
 - [[talos-startup-and-truenas-vlan20-realign|Piano: Risoluzione Timeout Startup Talos & Riallineamento Rete TrueNAS VLAN 20]] — 
 - [[wol-vlan99-oob-standardization|Piano: Uniformazione e Hardening Wake-on-LAN (VLAN 99 OOB)]] — 
@@ -34,6 +33,10 @@ updated: 2026-12-03T06:03:10.261233+00:00
 ## Ansible-Vault
 
 - [[Secret_Registry|Secret Registry (Security Source of Truth)]] — 
+
+## Antigravity
+
+- [[antigravity-headless-pve-fw-lxc|Piano: Antigravity Headless su pve-fw (LXC 102)]] — 
 
 ## App
 
@@ -66,8 +69,6 @@ updated: 2026-12-03T06:03:10.261233+00:00
 - [[guidellm-benchmark-profile-levels|Piano: Integrazione Livelli di Benchmark Guidati (1, 2, 3) in GuideLLM Launcher]] — 
 - [[homelab-full-power-automation|Piano: Automazione Full Power Homelab (WoL Idempotente, Checkpoint e Alerting Multi-Canale)]] — 
 - [[infrastructure-error-handling-and-probe-hardening|Hardening Gestione Errori, Health Gate CNPG e Probe Cross-Platform]] — 
-- [[lab-mode-pve-fw-and-extreme-power-automation|Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross]] — 
-- [[pve3-lxc-steam-ollama-gpu-orchestration|Piano: Orchestrazione Energetica GPU e Alternanza LXC Steam/Ollama su PVE3]] — 
 - [[servicenow-full-xml-backup-strategy|Piano Backup XML Nativo Automatico e Completo per ServiceNow PDI]] — 
 - [[Power_Sequence|Workflow: Safe Shutdown & Startup Sequence]] — 
 
@@ -79,6 +80,11 @@ updated: 2026-12-03T06:03:10.261233+00:00
 
 - [[guidellm-report-naming-pattern|Pattern: Convenzione di Naming dei Report Benchmark GuideLLM]] — 
 - [[guidellm-benchmark-profile-levels|Piano: Integrazione Livelli di Benchmark Guidati (1, 2, 3) in GuideLLM Launcher]] — 
+
+## Bifrost
+
+- [[Bifrost|Bifrost (AI Inference & MCP Gateway H24)]] — 
+- [[bifrost-h24-mcp-gateway-mode-aware|Bifrost H24 su mcp-host + MCP Gateway Mode-Aware (FULL / ECO / OFF)]] — 
 
 ## Cert-Manager
 
@@ -148,6 +154,7 @@ updated: 2026-12-03T06:03:10.261233+00:00
 
 ## Docker
 
+- [[Bifrost|Bifrost (AI Inference & MCP Gateway H24)]] — 
 - [[Custom_Docker_Images|Custom Docker Images Configuration]] — 
 - [[LiteLLM|LiteLLM (AI Inference Gateway & Router)]] — 
 - [[MCP_Platform|MCP Platform (Model Context Protocol Hub & Inspector)]] — 
@@ -171,7 +178,6 @@ updated: 2026-12-03T06:03:10.261233+00:00
 ## Extreme
 
 - [[Ansible_Extreme_EXOS|Ansible Extreme EXOS Automation]] — 
-- [[lab-mode-pve-fw-and-extreme-power-automation|Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross]] — 
 - [[nic-10g-triangle-swap-and-proxmox-lacp-bond|Triangolo Schede 10G SFP+ (PVE1, TrueNAS, OPNsense) & Bond LACP 802.3ad sui Nodi Proxmox]] — 
 
 ## Failover
@@ -211,7 +217,6 @@ updated: 2026-12-03T06:03:10.261233+00:00
 ## Gpu
 
 - [[Jellyfin|Jellyfin Media Server]] — 
-- [[pve3-lxc-steam-ollama-gpu-orchestration|Piano: Orchestrazione Energetica GPU e Alternanza LXC Steam/Ollama su PVE3]] — 
 
 ## Grafana
 
@@ -242,7 +247,13 @@ updated: 2026-12-03T06:03:10.261233+00:00
 
 ## Hermes
 
+- [[Bifrost|Bifrost (AI Inference & MCP Gateway H24)]] — 
 - [[LiteLLM|LiteLLM (AI Inference Gateway & Router)]] — 
+- [[bifrost-h24-mcp-gateway-mode-aware|Bifrost H24 su mcp-host + MCP Gateway Mode-Aware (FULL / ECO / OFF)]] — 
+
+## Hip
+
+- [[Strata|Strata LLM Fleet]] — 
 
 ## Homepage
 
@@ -307,17 +318,17 @@ updated: 2026-12-03T06:03:10.261233+00:00
 
 ## Llm
 
-- [[Ollama|Ollama LLM Fleet]] — 
+- [[Strata|Strata LLM Fleet]] — 
 - [[guidellm-report-naming-pattern|Pattern: Convenzione di Naming dei Report Benchmark GuideLLM]] — 
 - [[guidellm-benchmark-profile-levels|Piano: Integrazione Livelli di Benchmark Guidati (1, 2, 3) in GuideLLM Launcher]] — 
 
 ## Lxc
 
-- [[pve3-lxc-steam-ollama-gpu-orchestration|Piano: Orchestrazione Energetica GPU e Alternanza LXC Steam/Ollama su PVE3]] — 
+- [[antigravity-headless-pve-fw-lxc|Piano: Antigravity Headless su pve-fw (LXC 102)]] — 
 
 ## Mac
 
-- [[Ollama|Ollama LLM Fleet]] — 
+- [[Strata|Strata LLM Fleet]] — 
 
 ## Macos
 
@@ -331,6 +342,7 @@ updated: 2026-12-03T06:03:10.261233+00:00
 
 ## Mcp
 
+- [[Bifrost|Bifrost (AI Inference & MCP Gateway H24)]] — 
 - [[Homepage|Homepage Dashboard]] — 
 - [[MCP_Platform|MCP Platform (Model Context Protocol Hub & Inspector)]] — 
 - [[mcp-registry-package-pattern|Pattern: Registry-Backed Packaging for Published MCP Servers]] — 
@@ -338,6 +350,7 @@ updated: 2026-12-03T06:03:10.261233+00:00
 - [[mcp-upstream-tracking-pattern|Pattern: Controlled Upstream Tracking for Custom MCP Containers]] — 
 - [[script-to-mcp-tool-schema-pattern|Pattern: Script to MCP Tool Schema & Registration]] — 
 - [[zero-install-executable-package-pattern|Pattern: Zero-Install Executable Package (Packaging per Caricamento On-Demand ed Esecuzione Effimera)]] — 
+- [[bifrost-h24-mcp-gateway-mode-aware|Bifrost H24 su mcp-host + MCP Gateway Mode-Aware (FULL / ECO / OFF)]] — 
 - [[homepage-mcp-servers-integration|Integrazione MCP Server per le Due Homepage (K8s & TrueNAS)]] — 
 - [[homepage-upgrade-v2.4.0|Aggiornamento Homepage v2.4.0 (K8s & Docker TrueNAS)]] — 
 - [[meross-mcp-docker-validation|Piano: Test Locale, Pipeline CI/CD GHCR, Docker TrueNAS & Widget Homepage Meross MCP]] — 
@@ -352,7 +365,6 @@ updated: 2026-12-03T06:03:10.261233+00:00
 
 ## Meross
 
-- [[lab-mode-pve-fw-and-extreme-power-automation|Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross]] — 
 - [[meross-mcp-docker-validation|Piano: Test Locale, Pipeline CI/CD GHCR, Docker TrueNAS & Widget Homepage Meross MCP]] — 
 
 ## Metadata
@@ -361,7 +373,7 @@ updated: 2026-12-03T06:03:10.261233+00:00
 
 ## Metal
 
-- [[Ollama|Ollama LLM Fleet]] — 
+- [[Strata|Strata LLM Fleet]] — 
 
 ## Migration
 
@@ -400,7 +412,6 @@ updated: 2026-12-03T06:03:10.261233+00:00
 - [[Xray|Xray Proxy]] — 
 - [[nfs-symlink-portability|NFS Symlink Portability Governance]] — 
 - [[cloudflare-static-ip-hybrid-ingress-migration|Piano: Migrazione a IP Statico 128.116.132.183, Ingress Ibrido Cloudflare e Dismissione Argo Tunnel]] — 
-- [[lab-mode-pve-fw-and-extreme-power-automation|Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross]] — 
 - [[nic-10g-triangle-swap-and-proxmox-lacp-bond|Triangolo Schede 10G SFP+ (PVE1, TrueNAS, OPNsense) & Bond LACP 802.3ad sui Nodi Proxmox]] — 
 - [[wol-vlan99-oob-standardization|Piano: Uniformazione e Hardening Wake-on-LAN (VLAN 99 OOB)]] — 
 
@@ -417,7 +428,6 @@ updated: 2026-12-03T06:03:10.261233+00:00
 
 - [[hierarchical-automation-alerting-pattern|Pattern: Hierarchical Automation Alerting]] — 
 - [[homelab-full-power-automation|Piano: Automazione Full Power Homelab (WoL Idempotente, Checkpoint e Alerting Multi-Canale)]] — 
-- [[pve3-lxc-steam-ollama-gpu-orchestration|Piano: Orchestrazione Energetica GPU e Alternanza LXC Steam/Ollama su PVE3]] — 
 
 ## Npm
 
@@ -440,14 +450,6 @@ updated: 2026-12-03T06:03:10.261233+00:00
 
 - [[Monitoring|Monitoring Stack (VictoriaMetrics)]] — 
 
-## Ollama
-
-- [[LiteLLM|LiteLLM (AI Inference Gateway & Router)]] — 
-- [[Ollama|Ollama LLM Fleet]] — 
-- [[guidellm-report-naming-pattern|Pattern: Convenzione di Naming dei Report Benchmark GuideLLM]] — 
-- [[guidellm-benchmark-profile-levels|Piano: Integrazione Livelli di Benchmark Guidati (1, 2, 3) in GuideLLM Launcher]] — 
-- [[pve3-lxc-steam-ollama-gpu-orchestration|Piano: Orchestrazione Energetica GPU e Alternanza LXC Steam/Ollama su PVE3]] — 
-
 ## Opnsense
 
 - [[opnsense-configd-architecture|OPNsense Configd Architecture / OPNsense的Configd架构]] — Understanding the core architecture of configd in OPNsense and its role in integrating CLI and WebGUI.
@@ -461,6 +463,7 @@ updated: 2026-12-03T06:03:10.261233+00:00
 
 ## Orbstack
 
+- [[bifrost-h24-mcp-gateway-mode-aware|Bifrost H24 su mcp-host + MCP Gateway Mode-Aware (FULL / ECO / OFF)]] — 
 - [[infrastructure-error-handling-and-probe-hardening|Hardening Gestione Errori, Health Gate CNPG e Probe Cross-Platform]] — 
 
 ## Packaging
@@ -484,10 +487,11 @@ updated: 2026-12-03T06:03:10.261233+00:00
 
 - [[aggiunta-utente-esterno-home-oauth2|Aggiunta Nuovo Utente Esterno su home.pindaroli.org (OAuth2-Proxy)]] — 
 - [[ansible-smart-telemetry-integration|Automazione Rilevazione Dati SMART via Ansible]] — 
+- [[antigravity-headless-pve-fw-lxc|Piano: Antigravity Headless su pve-fw (LXC 102)]] — 
+- [[bifrost-h24-mcp-gateway-mode-aware|Bifrost H24 su mcp-host + MCP Gateway Mode-Aware (FULL / ECO / OFF)]] — 
 - [[classical-music-curator-skill|Piano: Sviluppo Skill Classical Music Curator per Ricerca Critica e Download Assistito]] — 
 - [[dynamic-k8s-job-qbittorrent|Piano: Orchestrazione Dinamica K8s Job da qBittorrent]] — 
 - [[homelab-full-power-automation|Piano: Automazione Full Power Homelab (WoL Idempotente, Checkpoint e Alerting Multi-Canale)]] — 
-- [[lab-mode-pve-fw-and-extreme-power-automation|Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross]] — 
 - [[meross-mcp-docker-validation|Piano: Test Locale, Pipeline CI/CD GHCR, Docker TrueNAS & Widget Homepage Meross MCP]] — 
 - [[nic-10g-triangle-swap-and-proxmox-lacp-bond|Triangolo Schede 10G SFP+ (PVE1, TrueNAS, OPNsense) & Bond LACP 802.3ad sui Nodi Proxmox]] — 
 - [[out-of-band-automation-engine|Piano Operativo: Out-of-Band Automation Engine (LXC su TrueNAS NFS oliraid + Semaphore + MCP Gateway)]] — 
@@ -495,6 +499,7 @@ updated: 2026-12-03T06:03:10.261233+00:00
 - [[ragflow-mcp-truenas-docker-migration|Piano: Containerizzazione e Migrazione ragflow-mcp su Docker TrueNAS (Porta 8111)]] — 
 - [[scripts-architecture-realignment|Piano: Bonifica Script Obsoleti e Riallineamento Diagnostica all'Architettura Homelab Corrente]] — 
 - [[talos-startup-and-truenas-vlan20-realign|Piano: Risoluzione Timeout Startup Talos & Riallineamento Rete TrueNAS VLAN 20]] — 
+- [[truenas-27-migration|Piano di Migrazione TrueNAS SCALE: 25.10.7 → 27.0.0]] — 
 - [[wol-vlan99-oob-standardization|Piano: Uniformazione e Hardening Wake-on-LAN (VLAN 99 OOB)]] — 
 
 ## Postgres
@@ -504,12 +509,8 @@ updated: 2026-12-03T06:03:10.261233+00:00
 ## Power
 
 - [[NUT_UPS|NUT UPS Architecture & Monitoring]] — 
-- [[lab-mode-pve-fw-and-extreme-power-automation|Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross]] — 
+- [[bifrost-h24-mcp-gateway-mode-aware|Bifrost H24 su mcp-host + MCP Gateway Mode-Aware (FULL / ECO / OFF)]] — 
 - [[Power_Sequence|Workflow: Safe Shutdown & Startup Sequence]] — 
-
-## Power-Management
-
-- [[pve3-lxc-steam-ollama-gpu-orchestration|Piano: Orchestrazione Energetica GPU e Alternanza LXC Steam/Ollama su PVE3]] — 
 
 ## Power-Monitoring
 
@@ -530,7 +531,7 @@ updated: 2026-12-03T06:03:10.261233+00:00
 - [[OPNsense|OPNsense (Firewall & Gateway)]] — 
 - [[PVE_FW|PVE-FW (Proxmox Stand-Alone Firewall Host)]] — 
 - [[ansible-smart-telemetry-integration|Automazione Rilevazione Dati SMART via Ansible]] — 
-- [[lab-mode-pve-fw-and-extreme-power-automation|Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross]] — 
+- [[antigravity-headless-pve-fw-lxc|Piano: Antigravity Headless su pve-fw (LXC 102)]] — 
 - [[nic-10g-triangle-swap-and-proxmox-lacp-bond|Triangolo Schede 10G SFP+ (PVE1, TrueNAS, OPNsense) & Bond LACP 802.3ad sui Nodi Proxmox]] — 
 - [[out-of-band-automation-engine|Piano Operativo: Out-of-Band Automation Engine (LXC su TrueNAS NFS oliraid + Semaphore + MCP Gateway)]] — 
 - [[talos-startup-and-truenas-vlan20-realign|Piano: Risoluzione Timeout Startup Talos & Riallineamento Rete TrueNAS VLAN 20]] — 
@@ -540,11 +541,16 @@ updated: 2026-12-03T06:03:10.261233+00:00
 
 - [[Xray|Xray Proxy]] — 
 
+## Pve-Fw
+
+- [[Bifrost|Bifrost (AI Inference & MCP Gateway H24)]] — 
+- [[antigravity-headless-pve-fw-lxc|Piano: Antigravity Headless su pve-fw (LXC 102)]] — 
+- [[bifrost-h24-mcp-gateway-mode-aware|Bifrost H24 su mcp-host + MCP Gateway Mode-Aware (FULL / ECO / OFF)]] — 
+
 ## Pve3
 
-- [[Ollama|Ollama LLM Fleet]] — 
+- [[Strata|Strata LLM Fleet]] — 
 - [[guidellm-benchmark-profile-levels|Piano: Integrazione Livelli di Benchmark Guidati (1, 2, 3) in GuideLLM Launcher]] — 
-- [[pve3-lxc-steam-ollama-gpu-orchestration|Piano: Orchestrazione Energetica GPU e Alternanza LXC Steam/Ollama su PVE3]] — 
 
 ## Pypi
 
@@ -573,9 +579,17 @@ updated: 2026-12-03T06:03:10.261233+00:00
 
 - [[Jellyfin|Jellyfin Media Server]] — 
 
+## Remote-Control
+
+- [[antigravity-headless-pve-fw-lxc|Piano: Antigravity Headless su pve-fw (LXC 102)]] — 
+
 ## Reporting
 
 - [[normalizer-reporting-and-email-redesign|Riprogettazione Reportistica ed Email Normalizzatori (Audio & Video)]] — 
+
+## Rocm
+
+- [[Strata|Strata LLM Fleet]] — 
 
 ## Scheduling
 
@@ -648,10 +662,6 @@ updated: 2026-12-03T06:03:10.261233+00:00
 
 - [[homelab-full-power-automation|Piano: Automazione Full Power Homelab (WoL Idempotente, Checkpoint e Alerting Multi-Canale)]] — 
 
-## Steam
-
-- [[pve3-lxc-steam-ollama-gpu-orchestration|Piano: Orchestrazione Energetica GPU e Alternanza LXC Steam/Ollama su PVE3]] — 
-
 ## Storage
 
 - [[Storage_Registry|Storage Registry (storage.json)]] — 
@@ -661,7 +671,14 @@ updated: 2026-12-03T06:03:10.261233+00:00
 - [[movie-metadata-and-artwork-architecture|Pattern: Architettura Metadati e Artwork Ibrida (Jellyfin / Radarr / FileBot)]] — 
 - [[ansible-smart-telemetry-integration|Automazione Rilevazione Dati SMART via Ansible]] — 
 - [[out-of-band-automation-engine|Piano Operativo: Out-of-Band Automation Engine (LXC su TrueNAS NFS oliraid + Semaphore + MCP Gateway)]] — 
+- [[truenas-27-migration|Piano di Migrazione TrueNAS SCALE: 25.10.7 → 27.0.0]] — 
 - [[truenas-backup-restore|Procedura: Backup e Ripristino della Configurazione di TrueNAS]] — 
+
+## Strata
+
+- [[Bifrost|Bifrost (AI Inference & MCP Gateway H24)]] — 
+- [[LiteLLM|LiteLLM (AI Inference Gateway & Router)]] — 
+- [[Strata|Strata LLM Fleet]] — 
 
 ## System Administration
 
@@ -711,6 +728,7 @@ updated: 2026-12-03T06:03:10.261233+00:00
 - [[NUT_UPS|NUT UPS Architecture & Monitoring]] — 
 - [[TrueNAS|TrueNAS (Storage & Management)]] — 
 - [[ansible-smart-telemetry-integration|Automazione Rilevazione Dati SMART via Ansible]] — 
+- [[bifrost-h24-mcp-gateway-mode-aware|Bifrost H24 su mcp-host + MCP Gateway Mode-Aware (FULL / ECO / OFF)]] — 
 - [[homepage-mcp-servers-integration|Integrazione MCP Server per le Due Homepage (K8s & TrueNAS)]] — 
 - [[homepage-upgrade-v2.4.0|Aggiornamento Homepage v2.4.0 (K8s & Docker TrueNAS)]] — 
 - [[meross-mcp-docker-validation|Piano: Test Locale, Pipeline CI/CD GHCR, Docker TrueNAS & Widget Homepage Meross MCP]] — 
@@ -719,6 +737,7 @@ updated: 2026-12-03T06:03:10.261233+00:00
 - [[ragflow-mcp-truenas-docker-migration|Piano: Containerizzazione e Migrazione ragflow-mcp su Docker TrueNAS (Porta 8111)]] — 
 - [[scripts-architecture-realignment|Piano: Bonifica Script Obsoleti e Riallineamento Diagnostica all'Architettura Homelab Corrente]] — 
 - [[servarr-truenas-permanent-migration|Migrazione Definitiva Servarr: K8s -> Docker su TrueNAS]] — 
+- [[truenas-27-migration|Piano di Migrazione TrueNAS SCALE: 25.10.7 → 27.0.0]] — 
 - [[truenas-docker-image-updates-checker|Script di Controllo Aggiornamenti Immagini Docker su TrueNAS]] — 
 - [[truenas-backup-restore|Procedura: Backup e Ripristino della Configurazione di TrueNAS]] — 
 - [[media-normalization-pipeline|Workflow: Pipeline di Normalizzazione Multimediale e Multi-Versione (FileBot AMC & SongKong)]] — 
@@ -736,6 +755,7 @@ updated: 2026-12-03T06:03:10.261233+00:00
 ## Upgrade
 
 - [[homepage-upgrade-v2.4.0|Aggiornamento Homepage v2.4.0 (K8s & Docker TrueNAS)]] — 
+- [[truenas-27-migration|Piano di Migrazione TrueNAS SCALE: 25.10.7 → 27.0.0]] — 
 
 ## Ups
 
@@ -760,10 +780,6 @@ updated: 2026-12-03T06:03:10.261233+00:00
 ## Vllm
 
 - [[guidellm-report-naming-pattern|Pattern: Convenzione di Naming dei Report Benchmark GuideLLM]] — 
-
-## Vulkan
-
-- [[Ollama|Ollama LLM Fleet]] — 
 
 ## Wol
 
@@ -790,4 +806,4 @@ updated: 2026-12-03T06:03:10.261233+00:00
 
 
 ---
-*75 articles indexed*
+*77 articles indexed*

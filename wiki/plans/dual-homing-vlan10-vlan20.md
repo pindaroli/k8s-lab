@@ -38,7 +38,6 @@ Dati letti il 25 settembre 2026 dallo switch Extreme, da TrueNAS, dai tre Proxmo
 
 - SVI: `10.10.10.1/24` su VLAN server, `10.10.20.1/24` su VLAN client. IP forwarding acceso. Nessuna ACL. Default dello switch: `192.168.2.254` sulla VLAN Default. Internet esce da OPNsense. Il traffico fra le due VLAN lo instrada lo switch, non OPNsense. DNS Unbound e DHCP Kea hanno OPNsense come destinazione (`192.168.2.254`), non come router interno.
 - Porte 1–4 access untagged VLAN server: PVE3 `enp5s0f0` (porta 1), PVE1 `nic1` (porta 2), PVE2 `enp1s0f0np0` (porta 3), TrueNAS `enp1s0f0np0` `10.10.10.50` (porta 4, MAC `8c:fd:18:f7:f5:92`).
-- Porte 5–7 access untagged VLAN client: PVE3 `enp5s0f1` (porta 5, Talos `.143` e Ollama), PVE1 `nic2` (porta 6, Talos `.141`), PVE2 `enp1s0f1np1` (porta 7, Talos `.142`).
 - Porta 8: access untagged VLAN client, link 10 Gbit/s, nessun MAC e nessun vicino EDP. Non è il secondo DAC di TrueNAS: `enp1s0f1np1` ha `Link detected: no`. Non si cancella dalla VLAN client.
 - Porte 9 e 10: trunk (untagged VID 1, taggate 10, 20, 30, 40, 99).
 - Proxmox: `vmbr10` con `10.10.10.11`, `.21`, `.31`, default `10.10.10.1`. `vmbr20` su, senza IPv4. Corosync ha un solo anello su quegli indirizzi di `vmbr10` (`corosync.conf`: `10.10.10.11`, `.21`, `.31`). OOB `192.168.100.11` e `.21` su; su PVE3 `nic0` `192.168.100.31` è down.

@@ -550,7 +550,6 @@ Aggiornare `docker/orbstack/docker-compose.yaml` con i limiti di memoria calibra
 | :--- | :--- | :--- |
 | **Carichi AI & MCP Intensivi**: `litellm`, `gemini-deepsearch-mcp` | `768m` | `${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/.env` |
 | **Carichi Medi**: `homepage` (`homepage-mac`), `github-mcp` | `512m` | `${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/.env` *(solo `github-mcp`)* |
-| **Carichi Leggeri & Utility**: `opnsense-mcp`, `ollama-mcp`, `kef-mcp`, `meross-mcp`, `socket-proxy`, `dozzle` | `256m` | `${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/.env` *(per i 4 MCP)* |
 | **Gateway & Agente Core**: `traefik`, `hermes-agent` (`hermes-main`) | *(Nessun limite / nativo)* | `${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/.env` |
 
 #### 4.2 Test di Validazione Fase 4 (Dry-Run Compose su Mac Studio)

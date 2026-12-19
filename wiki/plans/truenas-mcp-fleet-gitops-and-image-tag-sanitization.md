@@ -50,7 +50,6 @@ Il documento recepisce integralmente le **8 rettifiche strutturali** emerse dall
    - Interposizione del sidecar `socket-proxy` su rete isolata non instradabile (`mcp-socket-proxy`, `internal: true`), limitando Traefik ai soli metodi `GET` su `CONTAINERS`, `NETWORKS`, `EVENTS`, `PING`, `VERSION` e impostando `POST=0`.
    - Blindatura del container Traefik: `read_only: true`, `security_opt: [no-new-privileges:true]`, `cap_drop: [ALL]`.
 3. **Disattivazione Timeout L7 per Task AI Long-Running**:
-   - I timeout predefiniti di Traefik v3 (`readTimeout=60s`, `idleTimeout=180s`) causavano disconnessioni premature (`504 Gateway Timeout`) su task complessi: `gemini-deepsearch` (fino a 300s), `ollama-mcp` (fino a 240s), `ragflow-mcp` (fino a 120s), `truenas-mcp` e `talos-mcp` (fino a 90s).
    - Configurazione esplicita sull'entrypoint: `readTimeout=0s`, `writeTimeout=0s`, `idleTimeout=3600s`, `responseHeaderTimeout=0s`.
 4. **Azzeramento Latenza di Streaming (`flushInterval=-1ms`)**:
    - Impostazione della direttiva `traefik.http.services.<svc>.loadbalancer.responseforwarding.flushinterval=-1ms` su tutti i servizi per forzare il flush immediato dei token e frame JSON-RPC/SSE verso Antigravity senza i 100ms di buffering default di Go.
@@ -90,7 +89,6 @@ flowchart TD
                 TA_MCP["mcp-talos (interno :8080) -> Path: /talos"]
                 G_MCP["mcp-gemini (interno :8080) -> Path: /gemini"]
                 K_MCP["mcp-kubernetes (interno :8080) -> Path: /kubernetes"]
-                OL_MCP["mcp-ollama (interno :8080) -> Path: /ollama"]
                 KE_MCP["mcp-kef (interno :8080) -> Path: /kef"]
                 GH_MCP["mcp-github (interno :8080) -> Path: /github"]
                 A_MCP["mcp-arrstack (interno :8080) -> Path: /arrstack"]
@@ -115,7 +113,6 @@ flowchart TD
    - **Output**: Immagini OCI autoconsistenti pubblicate su GHCR (`ghcr.io/pindaroli/<app>:<version>`). Ignorano i dettagli infrastrutturali di TrueNAS, delle VLAN e di Traefik.
 
 2. **Livello 2 — Monorepo `k8s-lab` (Packaging Wrapper & Orchestrazione)**:
-   - **Packaging Wrapper (`k8s-lab/docker/<servizio>/`)**: Per server MCP provenienti da registry pubblici (`npm` per `opnsense`, `ollama`; release tarball Go per `talos`; Python per `arrstack`, `ragflow`). Risiedono centralmente nel monorepo in aderenza al pattern [[mcp-registry-package-pattern]], evitando la proliferazione di micro-repository contenenti solo un Dockerfile minimale. Ciascun wrapper è gestito da un workflow dedicato in `.github/workflows/docker-<app>.yml` filtrato su `paths`.
    - **Versioning di Packaging**: Adozione di un file `VERSION` per directory (es. `docker/<servizio>/VERSION`) o revisioni incrementali (`0.5.3-r1`) accompagnate dal commit short SHA per garantire l'immutabilità storica e la compatibilità con `check_truenas_docker_updates.sh`.
    - **Orchestrazione di Runtime (`k8s-lab/docker/mcp/docker-compose.yaml`)**: Cabina di regia dichiarativa che definisce Traefik, Socket Proxy, etichette di routing, volumi mTLS e secret SOPS.
 
@@ -136,7 +133,6 @@ flowchart TD
 | 3 | **`talos-mcp`** | `/talos` | `http://10.10.20.50:8100/talos/mcp` | `ghcr.io/pindaroli/talos-mcp:2.5.1-r1` | `8080` | 90s | Secret Mount `:ro` di `/etc/talos/talosconfig` |
 | 4 | **`gemini-deepsearch`**| `/gemini` | `http://10.10.20.50:8100/gemini/mcp` | `ghcr.io/pindaroli/gemini-deepsearch-mcp:0.2.0` | `8080` | 300s | Python urllib su `/mcp`, bind `0.0.0.0:8080` |
 | 5 | **`kubernetes-mcp`** | `/kubernetes` | `http://10.10.20.50:8100/kubernetes/mcp` | `ghcr.io/containers/kubernetes-mcp-server:v0.1.0` | `8080` | 60s | Secret Mount `:ro` del `kubeconfig` verso VIP K8s |
-| 6 | **`ollama-mcp`** | `/ollama` | `http://10.10.20.50:8100/ollama/mcp` | `ghcr.io/pindaroli/ollama-mcp:2.1.0-r1` | `8080` | 240s | BusyBox `wget` su `/healthz`, inferenza fino a 240s |
 | 7 | **`kef-mcp`** | `/kef` | `http://10.10.20.50:8100/kef/mcp` | `ghcr.io/pindaroli/kef-mcp:1.0.0` | `8080` | 15s | Python urllib su `/mcp`, Uvicorn `--proxy-headers` |
 | 9 | **`github-mcp`** | `/github` | `http://10.10.20.50:8100/github/mcp` | `ghcr.io/pindaroli/github-mcp-server:0.7.0-r1` | `8080` | 45s | BusyBox `wget` su `/healthz`, multi-stage Go |
 | 10| **`arrstack-mcp`** | `/arrstack` | `http://10.10.20.50:8100/arrstack/mcp` | `ghcr.io/pindaroli/arrstack-mcp:1.1.0` | `8080` | 45s | Python urllib su `/health` (non /healthz) |
@@ -246,7 +242,6 @@ services:
       start_period: 5s
 
   # ============================================================================
-  # ARCHETIPO 1: Server Node.js + Supergateway (opnsense, ollama)
   # ============================================================================
   opnsense-mcp:
     container_name: mcp-opnsense
@@ -357,7 +352,6 @@ services:
 
 ## 5. Specifiche dei Dockerfile Hardened & Version Pinning
 
-### A. Dockerfile per Pacchetti NPM (`docker/opnsense-mcp/Dockerfile`, `ollama-mcp`)
 ```dockerfile
 FROM node:22.14.0-alpine3.21
 
@@ -442,8 +436,6 @@ ENTRYPOINT [ \
     "kubernetes": {
       "serverUrl": "http://10.10.20.50:8100/kubernetes/mcp"
     },
-    "ollama": {
-      "serverUrl": "http://10.10.20.50:8100/ollama/mcp"
     },
     "kef": {
       "serverUrl": "http://10.10.20.50:8100/kef/mcp"
@@ -469,7 +461,6 @@ ENTRYPOINT [ \
 ## 7. Fasi Operative Dettagliate
 
 ### Fase 1: Standardizzazione Dockerfile Hardened nel Repository
-- [x] **Node.js Servers (`opnsense`, `ollama`)**:
   - Aggiornare `docker/<app>/Dockerfile` su base `node:22.14.0-alpine3.21` con `ARG SUPERGATEWAY_VERSION=4.1.0`.
   - Configurare l'`ENTRYPOINT` con flag `--stateful` e `--cors`.
 - [x] **Go/Rust Servers (`talos`, `github`, `truenas`)**:

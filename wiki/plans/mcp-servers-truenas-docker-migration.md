@@ -56,7 +56,6 @@ Questo piano definisce la transizione dell'intera suite di **Model Context Proto
 | **`talos-mcp`** | Go (v2.5.1) | **Stdio -> SSE `/mcp`** (Supergateway) | **`8103`** | `http://10.10.20.50:8103/mcp` | Talos gRPC API (`10.10.20.141/55:50000`) |
 | **`gemini-deepsearch-mcp`** | Python (FastMCP) | Nativo SSE `/sse` | **`8104`** | `http://10.10.20.50:8104/sse` | Google Gemini Cloud API |
 | **`kubernetes-mcp`** | Go (Containers K8s) | Nativo Streamable HTTP `/mcp` | **`8105`** | `http://10.10.20.50:8105/mcp` | K8s API Server VIP (`10.10.20.55:6443`) |
-| **`ollama-mcp`** | Node.js (v2.1.0) | **Stdio -> SSE `/mcp`** (Supergateway) | **`8106`** | `http://10.10.20.50:8106/mcp` | Mac Studio Ollama (`10.10.20.100:11434`) |
 | **`kef-mcp`** | Python (Uvicorn) | Nativo Streamable HTTP `/mcp` | **`8107`** | `http://10.10.20.50:8107/mcp` | KEF LSX II LT REST API (`10.10.20.210`) |
 | **`github-mcp-server`** | Go (Official) | **Stdio -> SSE `/mcp`** (Supergateway) | **`8109`** | `http://10.10.20.50:8109/mcp` | GitHub Cloud REST/GraphQL API (`api.github.com`) |
 
@@ -70,7 +69,6 @@ Questo piano definisce la transizione dell'intera suite di **Model Context Proto
 - [x] Copia read-only di `talosconfig` e `kubeconfig` nei percorsi montati (`chmod 644`).
 
 ### FASE 2: Build Immagini OCI AMD64
-- [x] Integrazione di `supergateway` nei Dockerfile stdio (`truenas`, `opnsense`, `talos`, `ollama`, `github`).
 - [x] Abilitazione flag SSE per `gemini-deepsearch-mcp` e Uvicorn per `kef-mcp`.
 - [x] Build e caricamento delle immagini nel runtime Docker di TrueNAS.
 

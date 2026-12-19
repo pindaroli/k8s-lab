@@ -8,7 +8,6 @@ tags:
   - "#benchmarking"
   - "#guidellm"
   - "#llm"
-  - "#ollama"
   - "#pve3"
   - "#automation"
 ---
@@ -23,7 +22,6 @@ Il presente piano operativo definisce l'evoluzione dello script shell `scripts/b
 - [[SCHEMA]] (Regole di governance e salvataggio del Wiki)
 - [[guidellm-report-naming-pattern]] (Standard di denominazione report `report-<nodo>-<modello>-<memoria>-<dataora>.<ext>`)
 - [[guidellm-benchmark-script]] (Piano originario dello script launcher)
-- [[Network_Registry]] (Censimento endpoint Ollama e nodi homelab)
 
 ---
 
@@ -72,7 +70,6 @@ Il presente piano operativo definisce l'evoluzione dello script shell `scripts/b
 - **Test 3.7**: Dry-run override esplicito (`-l 2 --max-seconds 10`): preserva il tetto manuale di 10s (esito: OK).
 
 ### Fase 4: Smoke Test Reale Rapido (Livello 1)
-- In attesa di autorizzazione per eseguire un test reale rapido (~1-2 minuti) su un modello installato su `lxc-ollama` (o localhost).
 
 ### Fase 5: Consolidamento Documentale Wiki
 - Aggiornamento di `todo.md` e script canonici:

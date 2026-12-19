@@ -27,10 +27,7 @@
   "Network_Registry": [
     "Ansible_Extreme_EXOS",
     "OPNsense",
-    "Ollama",
-    "PVE_FW",
-    "guidellm-benchmark-profile-levels",
-    "lab-mode-pve-fw-and-extreme-power-automation"
+    "PVE_FW"
   ],
   "Servarr": [
     "Custom_Docker_Images",
@@ -117,6 +114,29 @@
   "jellyfin-12-clean-slate-rdna35": [
     "Jellyfin"
   ],
+  "Bifrost": [
+    "LiteLLM"
+  ],
+  "Strata": [
+    "LiteLLM"
+  ],
+  "PVE_FW": [
+    "MCP_Platform",
+    "Network_Registry",
+    "OPNsense",
+    "TrueNAS"
+  ],
+  "OPNsense": [
+    "MCP_Platform",
+    "Network_Registry",
+    "PVE_FW",
+    "Talos_Cluster",
+    "Traefik",
+    "TrueNAS",
+    "cloudflare-static-ip-hybrid-ingress-migration",
+    "Certificate_Renewal",
+    "Power_Sequence"
+  ],
   "gemini#3.-security-&-operational-policies-(the-golden-rules)": [
     "MCP_Platform"
   ],
@@ -141,7 +161,6 @@
     "Tdarr",
     "ansible-smart-telemetry-integration",
     "homepage-upgrade-v2.4.0",
-    "lab-mode-pve-fw-and-extreme-power-automation",
     "out-of-band-automation-engine",
     "scripts-architecture-realignment",
     "Power_Sequence"
@@ -156,30 +175,11 @@
     "Network_Registry",
     "OPNsense",
     "PVE_FW",
-    "TrueNAS",
-    "lab-mode-pve-fw-and-extreme-power-automation"
-  ],
-  "OPNsense": [
-    "Network_Registry",
-    "PVE_FW",
-    "Talos_Cluster",
-    "Traefik",
-    "TrueNAS",
-    "cloudflare-static-ip-hybrid-ingress-migration",
-    "lab-mode-pve-fw-and-extreme-power-automation",
-    "Certificate_Renewal",
-    "Power_Sequence"
-  ],
-  "PVE_FW": [
-    "Network_Registry",
-    "OPNsense",
-    "TrueNAS",
-    "lab-mode-pve-fw-and-extreme-power-automation"
+    "TrueNAS"
   ],
   "Ansible_Extreme_EXOS": [
     "Network_Registry",
-    "OPNsense",
-    "lab-mode-pve-fw-and-extreme-power-automation"
+    "OPNsense"
   ],
   "exos-port10-sfp-boot-recovery": [
     "Network_Registry"
@@ -204,16 +204,17 @@
   "opnsense-i3-12100-nvme-migration": [
     "OPNsense"
   ],
-  "lxc-ollama-hardware-limit-optimization": [
-    "Ollama"
-  ],
-  "pve3-lxc-ollama-nfs-stripe-storage": [
-    "Ollama",
-    "guidellm-report-naming-pattern"
-  ],
-  "guidellm-benchmark-script": [
-    "Ollama",
-    "guidellm-benchmark-profile-levels"
+  "MCP_Platform": [
+    "PVE_FW",
+    "mcp-registry-package-pattern",
+    "mcp-secret-projection-pattern",
+    "mcp-upstream-tracking-pattern",
+    "zero-install-executable-package-pattern",
+    "homepage-mcp-servers-integration",
+    "meross-mcp-docker-validation",
+    "out-of-band-automation-engine",
+    "ragflow-mcp-truenas-docker-migration",
+    "scripts-architecture-realignment"
   ],
   "todo": [
     "Secret_Registry"
@@ -276,26 +277,13 @@
     "zero-install-executable-package-pattern",
     "cloudflare-static-ip-hybrid-ingress-migration",
     "guidellm-benchmark-profile-levels",
-    "lab-mode-pve-fw-and-extreme-power-automation",
     "meross-mcp-docker-validation"
   ],
   "Power_Sequence": [
-    "hierarchical-automation-alerting-pattern",
-    "lab-mode-pve-fw-and-extreme-power-automation"
+    "hierarchical-automation-alerting-pattern"
   ],
   "homelab-full-power-automation": [
     "hierarchical-automation-alerting-pattern"
-  ],
-  "MCP_Platform": [
-    "mcp-registry-package-pattern",
-    "mcp-secret-projection-pattern",
-    "mcp-upstream-tracking-pattern",
-    "zero-install-executable-package-pattern",
-    "homepage-mcp-servers-integration",
-    "meross-mcp-docker-validation",
-    "out-of-band-automation-engine",
-    "ragflow-mcp-truenas-docker-migration",
-    "scripts-architecture-realignment"
   ],
   "mcp-upstream-tracking-pattern": [
     "mcp-registry-package-pattern",
@@ -313,6 +301,9 @@
     "ansible-smart-telemetry-integration",
     "out-of-band-automation-engine"
   ],
+  "antigravity-headless-pve-fw-lxc": [
+    "bifrost-h24-mcp-gateway-mode-aware"
+  ],
   "cloudflare-static-ip-hybrid-ingress-migration": [
     "cloudflare-static-ip-hybrid-ingress-migration"
   ],
@@ -328,9 +319,11 @@
   "guidellm-report-naming-pattern": [
     "guidellm-benchmark-profile-levels"
   ],
+  "guidellm-benchmark-script": [
+    "guidellm-benchmark-profile-levels"
+  ],
   "hierarchical-automation-alerting-pattern": [
     "homelab-full-power-automation",
-    "lab-mode-pve-fw-and-extreme-power-automation",
     "Power_Sequence"
   ],
   "ensure_compute_on.yml": [
@@ -338,27 +331,6 @@
   ],
   "lab_mode_status.sh": [
     "infrastructure-error-handling-and-probe-hardening"
-  ],
-  "lab-mode-pve-fw-and-extreme-power-automation": [
-    "lab-mode-pve-fw-and-extreme-power-automation"
-  ],
-  "homelab-idempotent-mode-scripts": [
-    "lab-mode-pve-fw-and-extreme-power-automation",
-    "Power_Sequence"
-  ],
-  "lab-mode-status-procedure": [
-    "lab-mode-pve-fw-and-extreme-power-automation"
-  ],
-  "wol-vlan99-oob-standardization": [
-    "lab-mode-pve-fw-and-extreme-power-automation"
-  ],
-  "meross-mcp-docker-validation": [
-    "lab-mode-pve-fw-and-extreme-power-automation"
-  ],
-  "go-launcher-script-pattern": [
-    "lab-mode-pve-fw-and-extreme-power-automation",
-    "scripts-architecture-realignment",
-    "Power_Sequence"
   ],
   "meross-mcp-server-project": [
     "meross-mcp-docker-validation"
@@ -369,6 +341,10 @@
   "mcp-servers-truenas-docker-migration": [
     "ragflow-mcp-truenas-docker-migration"
   ],
+  "go-launcher-script-pattern": [
+    "scripts-architecture-realignment",
+    "Power_Sequence"
+  ],
   "truenas-docker-image-updates-checker": [
     "scripts-architecture-realignment",
     "truenas-docker-image-updates-checker"
@@ -378,6 +354,9 @@
   ],
   "nic-10g-triangle-swap-and-proxmox-lacp-bond": [
     "wol-vlan99-oob-standardization"
+  ],
+  "homelab-idempotent-mode-scripts": [
+    "Power_Sequence"
   ],
   "sops-secret-sovereignty": [
     "Power_Sequence"

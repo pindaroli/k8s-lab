@@ -23,7 +23,6 @@ L'infrastruttura iperconvergente del cluster homelab presenta una marcata asimme
 
 Attualmente, l'allocazione su PVE3 di un'istanza virtuale monolitica KVM (`talos-cp-03`, identificativo VM `3200`) configurata come nodo ibrido Control Plane e Worker da 8 vCPU e 24 GB di RAM vincola la macchina fisica. L'esecuzione di carichi applicativi generici e di volumi persistenti ancorati localmente impedisce l'accesso diretto bare-metal ai motori hardware integrati e induce un degrado dell'efficienza termica ed energetica.
 
-Il presente piano definisce la riprogettazione strutturale del nodo PVE3: il ridimensionamento della VM Talos Linux alla soglia dimensionale minima (2 vCPU, 4 GB RAM fissa, taint perenne `node-role.kubernetes.io/control-plane:NoSchedule`) preserverà il quorum etcd e l'alta disponibilità (HA) del piano di controllo Kubernetes, restituendo oltre il 90% della memoria volatile e la quasi totalità della potenza computazionale nativa a due container LXC non-K8s dedicati all'inferenza LLM (Ollama) e al gaming Direct-HDMI (Gamescope/Steam verso KVM IP Streamer su VLAN 40).
 
 ```mermaid
 graph TD
@@ -32,7 +31,6 @@ graph TD
             CT301["LXC 301: Gaming Direct-HDMI (8 vCPU, 16 GB RAM)"]
         end
         subgraph Zen5c_Cluster ["Zen 5c High-Density Cores (Threads 8-23)"]
-            CT300["LXC 300: Ollama LLM (12 vCPU, 38 GB RAM, Vulkan/ROCm)"]
             VM3200["VM 3200: talos-cp-03 (2 vCPU, 4 GB RAM, cpuunits 2048)"]
         end
         iGPU["AMD Radeon 890M (/dev/dri/renderD128)"]
@@ -117,7 +115,6 @@ L'operatore CloudNativePG gestisce autonomamente il ciclo di vita dei pod e dei 
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | **PVE1** (32 GB tot) | talos-cp-01 (VM 1300) | 32 GB | 10.7 GB (34%) | ~ 1.5 GB (Microservizi MCP) | 12.2 GB (38%) | **28 GB** (restituisce 4 GB a PVE1) | 4 GB fisici per Proxmox/ZFS |
 | **PVE2** (64 GB tot) | talos-cp-02 (VM 2300) | 24 GB | 7.7 GB (33%) | ~ 3.9 GB (Replica DB + Monitoring) | 11.6 GB (48%) | **36 GB** (espansione +12 GB) | 28 GB fisici per Proxmox/ARC |
-| **PVE3** (64 GB tot) | talos-cp-03 (VM 3200) | 24 GB | 5.4 GB (23%) | 0 GB (Nodo svuotato) | ~ 2.0 GB (Solo sistema e CP) | **4 GB** (riduzione -20 GB) | 60 GB fisici per LXC Ollama/Game |
 
 ### Anti-Affinità e PodDisruptionBudget (PDB)
 - **PodAntiAffinity**: Servizi ad alta disponibilità (CoreDNS, Cloudflared) scalati a 2 repliche fisse con anti-affinità distribuita su `talos-cp-01` e `talos-cp-02`.
@@ -139,7 +136,6 @@ Il SoC Ryzen AI 9 HX 370 possiede:
 | Workload Ospitato | Identificativo Entità | Core Fisici Assegnati | Thread Logici Mappati | Pesi Scheduler (cpuunits) | Obiettivo Architetturale |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **LXC Gaming Direct-HDMI** | CT 301 (Gaming) | 4 Core Zen 5 | 0, 1, 2, 3, 4, 5, 6, 7 | 1024 | Rendering nativo Gamescope/Steam su display fisico HDMI verso KVM IP Streamer (VLAN 40) a 120 fps |
-| **LXC Inferenza LLM** | CT 300 (Ollama) | 6 Core Zen 5c | 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 | 1024 | Calcolo parallelo multithreading per elaborazione tensoriale e BLAS |
 | **Talos Control Plane** | VM 3200 (talos-cp-03) | 2 Core Zen 5c | 20, 21, 22, 23 | 2048 (Priorità Doppia) | Totale isolamento per etcd e apiserver, immunità da latenze di lock |
 
 ---
@@ -152,7 +148,6 @@ Il SoC Ryzen AI 9 HX 370 possiede:
 - **Fase 4**: Evacuazione Controllata dei Microservizi Applicativi e della Flotta MCP da `talos-cp-03` via drain.
 - **Fase 5**: Riconfigurazione Hardware della VM 3200 (talos-cp-03) a 2 vCPU, 4 GB RAM fissa, distacco `/dev/sdb`.
 - **Fase 6**: Verifica etcd quorum, rimozione cordon con taint permanente `control-plane:NoSchedule`.
-- **Fase 7**: Provisioning e Deployment del Container LXC Ollama (CT 300).
 - **Fase 8**: Provisioning e Deployment del Container LXC Gaming Direct-HDMI (CT 301).
   > [!NOTE]
   > **Output Video Fisico & KVM IP Streamer (VLAN 40)**:

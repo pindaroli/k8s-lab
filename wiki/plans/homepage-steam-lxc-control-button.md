@@ -41,8 +41,6 @@ Il presente piano definisce l'architettura tecnica e l'implementazione per integ
    - Traefik applica gli header CORS (`Access-Control-Allow-Origin: *`) per permettere chiamate anche dalla Homepage di TrueNAS (`10.10.20.50:3000`).
 4. **Piena Convergenza con gli Hookscript Esistenti**:
    - L'avvio via API Proxmox innesca automaticamente `lxc-steam-hook.sh`:
-     - Su `pre-start`: spegnimento `lxc-ollama` (CT 300) e GPU a 2900 MHz (`gpu-turbo`).
-     - Su `post-stop`: ripristino GPU a 600 MHz (`gpu-eco`) e riavvio `lxc-ollama` (CT 300).
 
 ---
 
@@ -135,8 +133,6 @@ sequenceDiagram
 #### Azioni
 1. [x] **Verifica Layout e Posizionamento**: Controllo su Homepage (`home-internal.pindaroli.org`, `home.pindaroli.org` e TrueNAS `10.10.20.50:3000`) che la pillola risieda esattamente in basso a destra nella casella Steam Host (`.service-card`) senza alterare l'icona o i testi.
 2. [x] **Metafora UX ad Azione Diretta**: Pulsante verde con etichetta `Spegni` quando online; pulsante rosso con etichetta `Avvia` quando spento; nessuno swap di etichette/colori disorientante su hover.
-3. [x] **Test Avvio da Pulsante**: Avvio `lxc-steam` via API Proxmox (con arresto automatico di Ollama).
-4. [x] **Test Arresto da Pulsante**: Spegnimento `lxc-steam` (con riavvio automatico di Ollama).
 
 ---
 

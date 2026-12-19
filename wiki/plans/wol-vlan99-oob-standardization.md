@@ -75,6 +75,5 @@ Eseguire **un nodo alla volta** (arrestando prima la VM Talos locale mentre gli 
 
 ## 💾 Stato di Ripristino (AI Save-State)
 - **Fase Attiva**: Fase 2 (Allineamento BIOS) + Fase 3 (Test WoL reale e rollout CI/CD `homelab-executor`).
-- **Ultima Azione Completata**: Implementati e verificati `wake_node.py` (macOS `IP_BOUND_IF` su `vlan0` e SSH L2 relay via TrueNAS `192.168.100.50`), `configure_pve_wol.yml` (applicato su `pve1/2/3`, `Wake-on: g` verificato su `nic0`), `ensure_compute_on.yml`, `ensure_storage_on.yml` e helper `wol_wake_with_oob_diagnostic.yml`. Tutti e tre i nodi Proxmox (`pve1`, `pve2`, `pve3` incluso `lxc-ollama` `300`) sono spenti in sicurezza; `lab_mode_status.sh` conferma `🟡 STATO: ECO`.
 - **Prossimo Passo Operativo**: Verifica/allineamento manuale BIOS (`ErP=Disabled`, `Wake on LAN/PCIe=Enabled`, `Restore AC Power Loss=Power On`) su `pve2` (e check `pve1`/`pve3`), test reale di risveglio WoL su VLAN 99 (`wake_node.py` / `ensure_compute_on.yml`), quindi `git push` su `main` + `./scripts/infrastructure/update_homelab_executor.sh`.
 - **Blocchi/Decisioni Pendenti**: Intervento manuale BIOS a cura dell'utente; separazione alimentazione 10G `pve3` rimandata a follow-up hardware dedicato; scelta finale tra avvio `FULL` (`lab_mode_full.sh`) o permanenza in `ECO`.

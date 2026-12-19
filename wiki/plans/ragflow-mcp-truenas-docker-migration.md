@@ -35,7 +35,6 @@ Questo piano definisce la containerizzazione e il deployment permanente di **`ra
 | `8103` | `talos-mcp` | Talos K8s Nodes gRPC API |
 | `8104` | `gemini-deepsearch-mcp` | Google Gemini Cloud API |
 | `8105` | `kubernetes-mcp` | Talos Kubernetes API Server VIP |
-| `8106` | `ollama-mcp` | Ollama LLM su Mac Studio / PVE3 |
 | `8107` | `kef-mcp` | Casse KEF LSX II LT REST API |
 | `8109` | `github-mcp-server` | GitHub Cloud API |
 | `8110` | `arrstack-mcp` | Radarr, Lidarr, Prowlarr, qBittorrent |

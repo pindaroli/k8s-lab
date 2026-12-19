@@ -146,6 +146,20 @@
     "sources": []
   },
   {
+    "slug": "Bifrost",
+    "title": "Bifrost (AI Inference & MCP Gateway H24)",
+    "summary": "",
+    "tags": [
+      "bifrost",
+      "mcp",
+      "strata",
+      "hermes",
+      "docker",
+      "pve-fw"
+    ],
+    "sources": []
+  },
+  {
     "slug": "Custom_Docker_Images",
     "title": "Custom Docker Images Configuration",
     "summary": "",
@@ -204,7 +218,7 @@
     "summary": "",
     "tags": [
       "litellm",
-      "ollama",
+      "strata",
       "hermes",
       "docker",
       "truenas"
@@ -284,22 +298,6 @@
     "sources": []
   },
   {
-    "slug": "Ollama",
-    "title": "Ollama LLM Fleet",
-    "summary": "",
-    "tags": [
-      "llm",
-      "ollama",
-      "ai",
-      "vulkan",
-      "metal",
-      "pve3",
-      "mac",
-      "ansible"
-    ],
-    "sources": []
-  },
-  {
     "slug": "PVE_FW",
     "title": "PVE-FW (Proxmox Stand-Alone Firewall Host)",
     "summary": "",
@@ -342,6 +340,23 @@
       "storage",
       "core",
       "nfs"
+    ],
+    "sources": []
+  },
+  {
+    "slug": "Strata",
+    "title": "Strata LLM Fleet",
+    "summary": "",
+    "tags": [
+      "llm",
+      "strata",
+      "ai",
+      "rocm",
+      "hip",
+      "metal",
+      "pve3",
+      "mac",
+      "ansible"
     ],
     "sources": []
   },
@@ -454,7 +469,6 @@
       "benchmarking",
       "llm",
       "naming-convention",
-      "ollama",
       "vllm"
     ],
     "sources": []
@@ -582,6 +596,36 @@
     "sources": []
   },
   {
+    "slug": "antigravity-headless-pve-fw-lxc",
+    "title": "Piano: Antigravity Headless su pve-fw (LXC 102)",
+    "summary": "",
+    "tags": [
+      "plan",
+      "antigravity",
+      "pve-fw",
+      "lxc",
+      "proxmox",
+      "remote-control"
+    ],
+    "sources": []
+  },
+  {
+    "slug": "bifrost-h24-mcp-gateway-mode-aware",
+    "title": "Bifrost H24 su mcp-host + MCP Gateway Mode-Aware (FULL / ECO / OFF)",
+    "summary": "",
+    "tags": [
+      "plan",
+      "bifrost",
+      "mcp",
+      "pve-fw",
+      "hermes",
+      "orbstack",
+      "truenas",
+      "power"
+    ],
+    "sources": []
+  },
+  {
     "slug": "classical-music-curator-skill",
     "title": "Piano: Sviluppo Skill Classical Music Curator per Ricerca Critica e Download Assistito",
     "summary": "",
@@ -628,7 +672,6 @@
       "benchmarking",
       "guidellm",
       "llm",
-      "ollama",
       "pve3",
       "automation"
     ],
@@ -694,22 +737,6 @@
       "automation",
       "hardening",
       "orbstack"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "lab-mode-pve-fw-and-extreme-power-automation",
-    "title": "Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross",
-    "summary": "",
-    "tags": [
-      "plan",
-      "automation",
-      "power",
-      "proxmox",
-      "extreme",
-      "meross",
-      "ansible",
-      "network"
     ],
     "sources": []
   },
@@ -800,22 +827,6 @@
     "sources": []
   },
   {
-    "slug": "pve3-lxc-steam-ollama-gpu-orchestration",
-    "title": "Piano: Orchestrazione Energetica GPU e Alternanza LXC Steam/Ollama su PVE3",
-    "summary": "",
-    "tags": [
-      "pve3",
-      "gpu",
-      "power-management",
-      "lxc",
-      "steam",
-      "ollama",
-      "automation",
-      "notifications"
-    ],
-    "sources": []
-  },
-  {
     "slug": "qbittorrent-exporter-sidecar-integration",
     "title": "Piano: Integrazione Sidecar qBittorrent Exporter & Monitoring",
     "summary": "",
@@ -899,6 +910,18 @@
       "postgres",
       "ansible",
       "vlan20"
+    ],
+    "sources": []
+  },
+  {
+    "slug": "truenas-27-migration",
+    "title": "Piano di Migrazione TrueNAS SCALE: 25.10.7 → 27.0.0",
+    "summary": "",
+    "tags": [
+      "plan",
+      "storage",
+      "truenas",
+      "upgrade"
     ],
     "sources": []
   },

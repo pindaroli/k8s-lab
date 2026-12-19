@@ -20,7 +20,6 @@ Questo piano governa la pulizia degli script obsoleti/one-off in `scripts/` e il
 - **TrueNAS SCALE Bare-Metal** (`10.10.20.50`) con pool ZFS `oliraid` e `stripe`.
 - **Proxmox Backup Server (PBS)** su VM KVM TrueNAS (`10.10.10.100:8007`).
 - **Stack Servarr, Normalizer e Flotta MCP** migrati definitivamente su Docker TrueNAS (`10.10.20.50`).
-- **PVE1** rinominato da `pve` a `pve1` (`10.10.10.11`) e **PVE3** (`10.10.10.31`) con LXC `lxc-ollama` (CT 300) e `lxc-steam` (CT 301).
 
 ---
 
@@ -65,7 +64,6 @@ Aggiornare lo script di diagnostica globale del Data Center (`check_lab.py`) aff
    - Rimuovere la ricerca su Proxmox di `vmid == 1100` (TrueNAS non è più una VM su PVE1) e `vmid == 1400` (PBS non è più un LXC su PVE1).
    - Verificare **TrueNAS Bare Metal (`10.10.20.50`)** tramite Ping + controllo stato pool ZFS (`oliraid`, `stripe`) via SSH passwordless (`ssh -o BatchMode=yes olindo@10.10.20.50 "/sbin/zpool status -x"`).
    - Verificare **Proxmox Backup Server (`10.10.10.100`)** tramite Ping + verifica raggiungibilità porta TCP `8007` (Web UI/API PBS).
-   - Aggiungere verifica stato dei workload LXC su `pve3` dalle risorse cluster Proxmox: `CT 300 (lxc-ollama)` e `CT 301 (lxc-steam)` (considerando regolare che uno dei due sia `running` e l'altro `stopped` per mutua esclusione GPU Radeon 890M).
 
 #### 🛑 Checkpoint & Test di Verifica FASE 2
 - [ ] Esecuzione `./scripts/infrastructure/check_lab.sh` con segnalazione `ONLINE` per TrueNAS Bare Metal (`10.10.20.50`) e PBS (`10.10.10.100`), senza falsi errori su `VM 1100` o `LXC 1400`.

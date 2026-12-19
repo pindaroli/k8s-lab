@@ -81,7 +81,6 @@ Nel repository GitHub dedicato al fork di `llmwiki` (`https://github.com/pindaro
 | `wiki/patterns/script-to-mcp-tool-schema-pattern.md` | **Modifica** | Aggiunta `id: script-to-mcp-tool-schema-pattern`, `created_at`, `last_updated`, `in_use_by` strutturato e allineamento specifica `cli_mapping` / `ansible_mapping`. |
 | `GEMINI.md` | **Modifica** | Registrazione di `[[script-to-mcp-tool-schema-pattern]]` nella mappa concettuale dei Pattern. |
 | `scripts/wiki/build_wiki_context.py` | **Modifica** | Inclusione di `("concepts", "🧠 Concetti Compilati (LLM Wiki)")` e `("procedures", "🛠️ Procedure Operative")` in `SECTION_ORDER` (senza alcuna duplicazione) e validazione dei path di `scripts/mcp_tools.yaml`. |
-| `scripts/llmwiki/launcher.py` | **Modifica** | Avvio locale `stdio` conforme a `[[go-launcher-script-pattern]]` (`os.chdir(ROOT_DIR)`), configurazione `LLMWIKI_CONFIG` e variabili d'ambiente LLM (`LiteLLM` / `Ollama`). |
 | `schemas/mcp-tools.schema.json` | **Creazione** | JSON Schema Draft 2020-12 formale per validare la struttura e i vincoli di `scripts/mcp_tools.yaml`. |
 | `scripts/mcp_tools.yaml` | **Modifica** | Correzione dei 3 path errati (`audit_proxmox_smart_disks`, `audit_movie_duplicates`, `exos_bounce_sfp_port10`) e allineamento dei tool di `go.py`. |
 | `scripts/network/test_dhcp.sh` | **Modifica** | Fallback automatico a `sops -d` su `secrets-sops/opnsense-mcp-credentials.enc.yaml`, interrogazione primaria API REST OPNsense e supporto `ip neigh` su Linux. |

@@ -32,7 +32,6 @@ Il piano risolve il problema critico del **disallineamento di carico (thundering
 3. **Uncordon Atomico e Simultaneo**:
    - Eseguire l'apertura dello scheduling (`kubectl uncordon`) in un unico comando atomico su tutti i nodi contemporaneamente dopo una finestra di grazia di stabilizzazione CNI (Flannel/vxlan).
 4. **Preservazione Ruolo Control Plane Puro (`talos-cp-03`)**:
-   - Garantire che l'uncordon di `talos-cp-03` rispetti il taint permanente `node-role.kubernetes.io/control-plane:NoSchedule`, lasciando il nodo libero da carichi generici per preservare la convergenza bare-metal su PVE3 (LXC Ollama e LXC Steam).
 5. **Riallineamento Immediato di `talos-cp-03`**:
    - Ripristinare lo stato di `talos-cp-03`, attualmente fermo in `SchedulingDisabled`.
 

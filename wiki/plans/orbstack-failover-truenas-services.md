@@ -34,10 +34,8 @@ L'obiettivo di questo piano è garantire che i **4 servizi critici di sviluppo e
 | # | Ambito | Scelta Approvata | Specifica Tecnica Vincolante |
 | :- | :--- | :--- | :--- |
 | **1** | **DNS & Governance `rete.json`** | **1A (Rimuovere `mcp` da `traefik-lb` e assegnarlo a `truenas`)** | In `rete.json` l'alias `"mcp"` viene rimosso da `traefik-lb` (`10.10.20.56`) — dove restano `"mcp-internal"`, `"mcp-ui"`, `"mcp-ui-internal"` — e aggiunto a `truenas` (`10.10.20.50`) insieme a `"hermes"`, `"litellm"`, `"dozzle"`. In modalità `ECO`/`FULL` i 4 FQDN (`mcp.pindaroli.org`, `hermes.pindaroli.org`, `litellm.pindaroli.org`, `dozzle.pindaroli.org`) puntano a `10.10.20.50`; in modalità `OFF` vengono commutati atomicamente via API REST Unbound su `10.10.20.100` (Mac Studio). |
-| **2** | **Profilo Flotta MCP su OrbStack** | **2A (Profilo Lean: solo i 7 MCP attivi a rack spento)** | Nello stack OrbStack (`docker-compose.orbstack.yaml`) vengono avviati `socket-proxy`, `traefik` (`:8100`) e **solo i 7 server MCP operativi a rack spento**: `opnsense-mcp`, `ollama-mcp` (connesso a Ollama Metal locale su Mac Studio `:11434`), `kef-mcp`, `github-mcp`, `gemini-deepsearch-mcp`, `meross-mcp`. I **5 server MCP con backend spenti in stato OFF** (`truenas-mcp`, `talos-mcp`, `kubernetes-mcp`, `arrstack-mcp`, `ragflow-mcp`) vengono **esplicitamente omessi** dallo stack OrbStack per evitare crash-loop, falsi allarmi in Dozzle e spreco di RAM su Mac Studio. |
 | **3** | **Sincronizzazione Stato Hermes Agent** | **3A + Fix KISS (Sync bidirezionale `rsync -auz` sicuro senza Data Loss né rottura `unless-stopped`)** | **Pre-Shutdown (`lab_mode_off.sh`)**: prima di spegnere TrueNAS, se `10.10.20.50:22` è raggiungibile, si esegue `rsync -auz` da `/mnt/stripe/hermes-agent/` verso `~/.homelab-failover/hermes-data/` **senza** eseguire `docker compose stop hermes-agent` (così che Docker su TrueNAS non marchi il container come `Exited by user` e lo riavvii da solo al successivo boot). **Pre-Failback (`lab_mode_eco.sh` / `lab_mode_full.sh`)**: dopo `ensure_storage_on.yml`, **solo se** `hermes-agent` era effettivamente in esecuzione su OrbStack e la cartella `~/.homelab-failover/hermes-data/` non è vuota, si ferma `hermes-agent` su OrbStack, si esegue `rsync -auz` (senza `--delete` distruttivo) verso `/mnt/stripe/hermes-agent/` e si fa `docker restart hermes-agent` su TrueNAS. |
 | **4** | **Gestione Segreti Runtime su Mac Studio** | **4A + Fix KISS (Due file `.env.ai` e `.env.mcp` separati, zero parser `awk`)** | Nessun merge `awk` né filtri `yq` complessi che rischiano di fallire su spazi o nomi di chiavi: in `~/.homelab-failover/` vengono mantenuti **due file distinti** (`.env.ai` per LiteLLM/Hermes e `.env.mcp` per i 7 server MCP), sincronizzati 1:1 da `/mnt/stripe/truenas-docker/.env` e `/mnt/stripe/truenas-docker/mcp/.env` quando TrueNAS è online, con fallback SOPS minimale solo se `.env.ai` è assente a freddo. |
-| **5** | **Architettura LiteLLM su OrbStack** | **Soluzione 1 (LiteLLM Stateless Zero-DB su OrbStack)** | Su OrbStack **non** viene avviato `litellm-postgres` (esplicitamente rimosso perché ridondante per modelli Ollama locali a costo $0). `litellm` gira in modalità **Stateless** leggendo `servarr/truenas-docker/litellm/config.yaml` e impostando `LITELLM_MASTER_KEY: ${HERMES_LITELLM_KEY}`: in questo modo Hermes Agent e i client usano la medesima chiave `HERMES_LITELLM_KEY` sia su TrueNAS sia su OrbStack, con avvio istantaneo in 3 secondi. |
 | **6** | **Struttura File Docker Compose** | **6A (File unico autonomo)** | Un singolo file dichiarativo autoconsistente in `docker/orbstack-failover/docker-compose.orbstack.yaml` che governa l'intero stack di failover su Mac Studio (`name: orbstack-failover`, 11 container totali: `socket-proxy`, `traefik`, 7 MCP, `litellm`, `hermes-agent`, `dozzle`). |
 
 ---
@@ -66,7 +64,6 @@ Con 3 modalità dichiarative (`FULL`, `ECO`, `OFF`) esistono **9 transizioni pos
 | Azione | Percorso File | Descrizione Sintetica |
 | :--- | :--- | :--- |
 | **MODIFICA** | `rete.json` | Rimozione di `"mcp"` da `traefik-lb.aliases`; aggiunta di `"mcp"`, `"hermes"`, `"litellm"`, `"dozzle"` a `truenas.aliases`. |
-| **MODIFICA** | `servarr/truenas-docker/litellm/config.yaml` | Aggiunta dell'endpoint primario `http://olindo-macstudio.pindaroli.org:11434` (`order: 1`) al modello `embed` (`bge-m3:latest`), mantenendo `lxc-ollama` come `order: 2`. Tutti gli altri 4 modelli (`big-chat`, `big-alt`, `vision`, `vision-light`) restano identici. |
 | **CREAZIONE** | `docker/orbstack-failover/docker-compose.orbstack.yaml` | Compose file completo per OrbStack su Mac Studio M2 Ultra (11 servizi: `socket-proxy`, `traefik`, 7 MCP attivi con `env_file: .env.mcp`, `litellm` stateless e `hermes-agent` con `env_file: .env.ai`, `dozzle`). |
 | **CREAZIONE** | `scripts/network/switch_failover_dns.py` | Script Python 3 idempotente che interroga e aggiorna gli Host Overrides Unbound su OPNsense (`mcp`, `hermes`, `litellm`, `dozzle` `.pindaroli.org`) verso `10.10.20.50` (`--target truenas`) o `10.10.20.100` (`--target orbstack`), elimina eventuali duplicati, esegue `/api/unbound/service/reconfigure` solo in caso di modifica reale e svuota la cache DNS di macOS. |
 | **CREAZIONE** | `scripts/infrastructure/orbstack_failover.sh` | Libreria Bash KISS idempotente richiamata da `lab_mode_off.sh`, `lab_mode_eco.sh` e `lab_mode_full.sh` che gestisce tutte le 9+1 transizioni di stato. |
@@ -115,71 +112,55 @@ model_list:
   # 1. big-chat (qwen2.5:32b-instruct-q5_K_M)
   - model_name: big-chat
     litellm_params:
-      model: ollama_chat/qwen2.5:32b-instruct-q5_K_M
       api_base: http://olindo-macstudio.pindaroli.org:11434
       order: 1
       timeout: 5
       stream_timeout: 10
   - model_name: big-chat
     litellm_params:
-      model: ollama_chat/qwen2.5:32b-instruct-q5_K_M
-      api_base: http://lxc-ollama.pindaroli.org:11434
       order: 2
 
   # 2. big-alt (gemma4:31b)
   - model_name: big-alt
     litellm_params:
-      model: ollama_chat/gemma4:31b
       api_base: http://olindo-macstudio.pindaroli.org:11434
       order: 1
       timeout: 5
       stream_timeout: 10
   - model_name: big-alt
     litellm_params:
-      model: ollama_chat/gemma4:31b
-      api_base: http://lxc-ollama.pindaroli.org:11434
       order: 2
 
   # 3. vision (qwen3-vl:32b)
   - model_name: vision
     litellm_params:
-      model: ollama_chat/qwen3-vl:32b
       api_base: http://olindo-macstudio.pindaroli.org:11434
       order: 1
       timeout: 5
       stream_timeout: 10
   - model_name: vision
     litellm_params:
-      model: ollama_chat/qwen3-vl:32b
-      api_base: http://lxc-ollama.pindaroli.org:11434
       order: 2
 
   # 4. vision-light (qwen2.5vl:7b-q4_K_M)
   - model_name: vision-light
     litellm_params:
-      model: ollama_chat/qwen2.5vl:7b-q4_K_M
       api_base: http://olindo-macstudio.pindaroli.org:11434
       order: 1
       timeout: 5
       stream_timeout: 10
   - model_name: vision-light
     litellm_params:
-      model: ollama_chat/qwen2.5vl:7b-q4_K_M
-      api_base: http://lxc-ollama.pindaroli.org:11434
       order: 2
 
-  # 5. embed (bge-m3:latest) — Mac Studio order 1 (attivo anche in lab_mode_off) + lxc-ollama order 2
   - model_name: embed
     litellm_params:
-      model: ollama/bge-m3:latest
       api_base: http://olindo-macstudio.pindaroli.org:11434
       order: 1
       timeout: 5
       stream_timeout: 10
   - model_name: embed
     litellm_params:
-      model: ollama/bge-m3:latest
-      api_base: http://lxc-ollama.pindaroli.org:11434
       order: 2
 
 router_settings:
@@ -212,7 +193,6 @@ Creare la cartella `docker/orbstack-failover/` e scrivere il file `docker/orbsta
 #              - socket-proxy (L7 Read-Only Docker Socket Proxy per Traefik e Dozzle)
 #              - traefik (:8100 Umbrella Gateway MCP)
 #              - I 7 Server MCP attivi a rack spento: opnsense, gemini-deepsearch,
-#                ollama (connesso a Ollama Metal locale :11434), kef, github, meross
 #              - litellm (:4000 Stateless Zero-DB con LITELLM_MASTER_KEY=${HERMES_LITELLM_KEY})
 #              - hermes-agent (:9119 con stato sincronizzato via rsync in ~/.homelab-failover/hermes-data)
 #              - dozzle (:8888 Log Viewer connesso via socket-proxy)
@@ -373,15 +353,10 @@ services:
       start_period: 10s
 
   # ============================================================================
-  # 3. OLLAMA MCP — Ollama REST API (Punta a Ollama Metal su Mac Studio :11434)
   # ============================================================================
-  ollama-mcp:
-    container_name: mcp-ollama
-    image: ghcr.io/pindaroli/ollama-mcp:2.1.0-r1
     restart: unless-stopped
     env_file: ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/.env.mcp
     environment:
-      - OLLAMA_HOST=http://host.docker.internal:11434
     extra_hosts:
       - "host.docker.internal:host-gateway"
       - "olindo-macstudio.pindaroli.org:host-gateway"
@@ -389,12 +364,6 @@ services:
       - mcp-network
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.mcp-ollama.entrypoints=mcp"
-      - "traefik.http.routers.mcp-ollama.rule=PathPrefix(`/ollama`)"
-      - "traefik.http.middlewares.strip-ollama.stripprefix.prefixes=/ollama"
-      - "traefik.http.routers.mcp-ollama.middlewares=strip-ollama"
-      - "traefik.http.services.mcp-ollama.loadbalancer.server.port=8080"
-      - "traefik.http.services.mcp-ollama.loadbalancer.responseforwarding.flushinterval=-1ms"
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/healthz || exit 1"]
       interval: 30s
@@ -586,7 +555,6 @@ services:
 mkdir -p ~/.homelab-failover && touch ~/.homelab-failover/.env.ai ~/.homelab-failover/.env.mcp
 docker compose -f docker/orbstack-failover/docker-compose.orbstack.yaml config --services
 ```
-- **Criterio di superamento**: Il comando elenca esattamente gli 11 servizi (`socket-proxy`, `traefik`, `opnsense-mcp`, `gemini-deepsearch-mcp`, `ollama-mcp`, `kef-mcp`, `github-mcp`, `meross-mcp`, `litellm`, `hermes-agent`, `dozzle`) senza errori di interpolazione YAML.
 
 ---
 
@@ -1332,8 +1300,6 @@ Sovrascrivere `~/.gemini/antigravity/mcp_config.json` sostituendo `10.10.20.50` 
     "kef": {
       "serverUrl": "http://mcp.pindaroli.org:8100/kef/mcp"
     },
-    "ollama": {
-      "serverUrl": "http://mcp.pindaroli.org:8100/ollama/mcp"
     },
     "github-mcp-server": {
       "serverUrl": "http://mcp.pindaroli.org:8100/github/mcp"

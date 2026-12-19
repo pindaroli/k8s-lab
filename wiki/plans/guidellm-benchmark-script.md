@@ -9,7 +9,6 @@ tags:
   - "#benchmarking"
   - "#guidellm"
   - "#llm"
-  - "#ollama"
   - "#pve3"
   - "#automation"
 ---
@@ -24,7 +23,6 @@ Il presente piano operativo definisce l'architettura, la progettazione e la real
 - [[SCHEMA]] (Regole di governance e salvataggio del Wiki)
 - [[guidellm-report-naming-pattern]] (Standard di denominazione dei report: `report-<nodo>-<modello>-<memoria>-<dataora>.<ext>`)
 - [[zero-install-executable-package-pattern]] (Esecuzione effimera on-demand via `uvx` in assenza di binario locale)
-- [[pve3-lxc-ollama-nfs-stripe-storage]] (Endpoint di inferenza Ollama su `lxc-ollama` `10.10.20.33:11434`)
 - [[Network_Registry]] (Censimento IP e nodi homelab da `rete.json`)
 
 ---
@@ -37,7 +35,6 @@ Lo script deve accettare i parametri sia posizionali/tramite flag da CLI, sia vi
 1. **Nodo / Macchina Host (`--node` / `$1`)**:
    - Identificativo dell'host censito in `rete.json` o macchina fisica che ospita il motore LLM.
    - Nodi preconfigurati nel lab:
-     - `lxc-ollama`: Container LXC 300 su PVE3 (`10.10.20.33`), GPU Radeon 890M / Vulkan RADV, memoria default `38gb`.
      - `pve3`: Host Proxmox VE 9.2 (`10.10.10.31`), APU AMD Strix, memoria default `64gb`.
      - `olilab-worker`: VM Ubuntu 24.04 (`10.10.20.70`), memoria default `2gb`.
      - `macbook-pro` / `localhost`: Macchina locale client, memoria rilevabile tramite `sysctl hw.memsize`.
@@ -45,7 +42,6 @@ Lo script deve accettare i parametri sia posizionali/tramite flag da CLI, sia vi
 
 2. **Modello LLM (`--model` / `$2`)**:
    - Nome del modello da sottoporre a benchmark (es. `llama-3.2-3b-instruct`, `qwen2.5-coder-7b`, `gemma4:31b`).
-   - Se in modalità interattiva e l'endpoint Ollama è raggiungibile, lo script effettua una query a `http://<target>:11434/api/tags` e visualizza l'elenco dei modelli installati per selezione immediata tramite numero, oltre a consentire l'inserimento manuale.
    - Normalizzazione automatica del nome per il filesystem (sostituzione di `:` o `/` con trattini o underscore, per conformità al pattern).
 
 3. **Dotazione di Memoria (`--mem` / `$3`)**:
@@ -54,7 +50,6 @@ Lo script deve accettare i parametri sia posizionali/tramite flag da CLI, sia vi
 
 4. **Backend URL (`--backend` / `$4`)**:
    - Endpoint OpenAI-compatibile per GuideLLM (`kind=openai_http,target=...`).
-   - Default per `lxc-ollama` / `pve3`: `http://10.10.20.33:11434/v1`.
    - Default per `localhost`: `http://localhost:11434/v1`.
 
 5. **Opzioni Aggiuntive e Runner**:
@@ -76,9 +71,6 @@ report-<nome macchina>-<nome llm>-<memoria macchina>-<dataora>.<estensione>
 - Timestamp: `date +"%Y%m%d-%H%M%S"`
 
 Esempio generato:
-- `reports/report-lxc-ollama-llama-3.2-3b-instruct-38gb-20261011-203500.json`
-- `reports/report-lxc-ollama-llama-3.2-3b-instruct-38gb-20261011-203500.csv`
-- `reports/report-lxc-ollama-llama-3.2-3b-instruct-38gb-20261011-203500.html`
 
 ---
 
@@ -91,12 +83,9 @@ Esempio generato:
 - **Esito**: Completata. Verificato `--dry-run` sia con flag che posizionale, normalizzazione nomi modelli (`gemma4:31b` -> `gemma4-31b`) e regex POSIX conforme al 100%.
 
 ### Fase 3: Validazione Connettività e Test Interattivo ✅
-- **Esito**: Completata. Discovery automatica modelli via API Ollama (`/api/tags`) su `10.10.20.33:11434` testata e funzionante con successo.
 
 ### Fase 4: Esecuzione di Benchmark Reale di Prova ✅
 - **Esito**: Completata. Eseguito benchmark reale di smoke test con `gemma4:31b` e generazione con successo di:
-  - `reports/report-lxc-ollama-gemma4-31b-38gb-20261011-210320.json` (48 KB)
-  - `reports/report-lxc-ollama-gemma4-31b-38gb-20261011-210320.csv` (14 KB)
   I nomi file generati soddisfano al 100% la regex di [[guidellm-report-naming-pattern]].
 
 ### Fase 5: Consolidamento Documentale e Allineamento Pattern ✅

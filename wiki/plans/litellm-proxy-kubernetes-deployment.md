@@ -1,5 +1,4 @@
 ---
-title: "Piano: Installazione LiteLLM Proxy su Kubernetes con Routing Mac Studio / lxc-ollama e Integrazione Hermes"
 type: plan
 status: archived
 certified_for_ai: false
@@ -8,22 +7,15 @@ created_at: 2026-10-21
 completed_at: 2026-10-21
 tags:
   - "#litellm"
-  - "#ollama"
   - "#kubernetes"
   - "#helm"
   - "#hermes"
 ---
 
-# Piano: Installazione LiteLLM Proxy su Kubernetes con Routing Mac Studio / lxc-ollama e Integrazione Hermes
 
-Installazione dichiarativa (Helm) di un **LiteLLM Proxy** come gateway di inferenza LLM del lab, con routing tra Ollama su Mac Studio (`olindo-macstudio`, Metal, 64 GB unified) e `lxc-ollama` (PVE3, Radeon 890M), e integrazione dell'istanza Hermes Agent. **RAGFlow resta invariato** (decisione utente).
 
 ## 🗺️ Mappe Concettuali e Relazioni
 - [[SCHEMA]] (Regole di governance del Wiki)
-- [[Network_Registry]] (`rete.json`: Mac Studio `10.10.20.100:11434`, `lxc-ollama` `10.10.20.33:11434`)
-- [[Ollama]] (Servizi di inferenza)
-- [[ollama-rete-registry-integration]] (Registrazione servizi Ollama in `rete.json`)
-- [[lxc-ollama-llama-ocr-qwen25-sidecar]] (sidecar `llama-server` Qwen2.5-VL su `:8081`, fuori dal routing)
 - [[mcp-secret-projection-pattern]] (Proiezione segreti)
 
 ---
@@ -35,29 +27,22 @@ Installazione dichiarativa (Helm) di un **LiteLLM Proxy** come gateway di infere
 | Deploy | Namespace `litellm`; chart upstream `oci://ghcr.io/berriai/litellm-helm` (confermato; Project Chart solo se `extraResources` non basta); values in `litellm/litellm-values.yaml`; pod fissato su `talos-cp-01` o `talos-cp-02` via `affinity` (`talos-cp-03` escluso: 4 GB RAM, 66% usata) |
 | Esposizione | Traefik IngressRoute su `litellm-internal.pindaroli.org` (trusted, no OAuth2); traffico intra-cluster via K8s DNS |
 | Database | Database e ruolo dedicati `litellm` su `postgres-main` (CNPG, `postgres-main-rw.cnpg-system.svc.cluster.local`); credenziali e master key in SOPS |
-| Routing >12B | Mac primario, `lxc-ollama` in subordine; fallback solo se il modello esiste sull'altro backend, altrimenti errore esplicito |
 | Mac spento | Health check attivo con cooldown per escludere il Mac ed evitare timeout ripetuti |
-| Embedding | Alias `embed` (`bge-m3`) instradato solo su `lxc-ollama` (mantenuto disponibile per usi futuri; RAGFlow invariato) |
-| Vision | Mac primario; fallback sullo stesso modello Ollama di `lxc-ollama`; il sidecar `llama-server` `:8081` non è nel routing |
 | Backend | Hostname DNS (Unbound/OPNsense), niente IP hardcoded |
 | Hermes | Usa **esclusivamente** LiteLLM (provider `litellm` via K8s DNS; DeepSeek rimosso da Hermes); virtual key riproducibile (valore in SOPS + Job idempotente); values dichiarativi |
-| RAGFlow | **Nessuna modifica**: resta su Ollama/Mac (DB `rag_flow`) e DeepSeek; i modelli che usa non vanno cancellati |
 | Console | Admin UI su `/ui` solo per consumi/log e chiavi non critiche; `model_list`, alias e fallback solo nei `values` Helm; nessuna protezione extra (dominio `-internal`, credenziale in SOPS) |
 
 ## 🔀 Alias (validati dall'utente)
 
 Insieme di modelli identico su entrambi i backend: `qwen2.5:32b-instruct-q5_K_M`, `gemma4:31b`, `qwen3-vl:32b`, `qwen2.5vl:7b-q4_K_M`, `bge-m3`.
 
-| Alias | Primario (Mac) | Fallback (`lxc-ollama`) |
 |---|---|---|
 | `big-chat` | `qwen2.5:32b-instruct-q5_K_M` | `qwen2.5:32b-instruct-q5_K_M` |
 | `big-alt` | `gemma4:31b` | `gemma4:31b` |
 | `vision` | `qwen3-vl:32b` | `qwen3-vl:32b` |
 | `vision-light` | `qwen2.5vl:7b-q4_K_M` | `qwen2.5vl:7b-q4_K_M` |
-| `embed` | – | `bge-m3` (routing solo `lxc-ollama`) |
 
 > [!NOTE]
-> Stato rilevato il 2026-10-21 (da ri-verificare in Fase 1): sul Mac manca `gemma4:31b`; su `lxc-ollama` manca il tag Ollama `qwen2.5vl:7b-q4_K_M` (esiste solo il sidecar `llama-server` su `:8081`). Entrambi vanno scaricati in Fase 1b.
 
 > [!NOTE]
 > L'alias `big-chat-xl` (`qwen2.5:72b-instruct-q4_K_M`, solo Mac, senza fallback) è stato **eliminato** per decisione dell'utente; il modello viene rimosso dal Mac in Fase 9.
@@ -67,9 +52,6 @@ RAGFlow `v0.27.1` salva provider/istanze/modelli nel DB `rag_flow` (`tenant_mode
 
 | Provider / istanza | Modello | Tipo | Note |
 |---|---|---|---|
-| Ollama / `mac` (`http://10.10.20.100:11434`) | `bge-m3:latest` | embedding | usato da 5 knowledge base |
-| Ollama / `mac` | `gpt-4o:latest` | chat | **in uso: da NON cancellare** |
-| Ollama / `mac` | `qwen2.5vl:32b` | img2txt | tag già assente sul Mac (problema preesistente, fuori scope) |
 | DeepSeek / `deepserach` | `deepseek-v4-flash`, `deepseek-v4-pro`, `deepseek-v4-flash-vision-exp` | chat / img2txt | cloud |
 
 > [!IMPORTANT]
@@ -80,18 +62,14 @@ RAGFlow `v0.27.1` salva provider/istanze/modelli nel DB `rag_flow` (`tenant_mode
 Per evitare errori di esecuzione, ogni fase DEVE attenersi tassativamente a queste specifiche verificate sul cluster:
 
 1. **Indirizzi DNS e VIP Traefik (NON confondere con il VIP API K8s)**:
-   - Dai pod K8s i due backend risolvono già via FQDN: `olindo-macstudio.pindaroli.org` (`10.10.20.100`) e `lxc-ollama.pindaroli.org` (`10.10.20.33`). Usare sempre i FQDN nelle URL (`http://olindo-macstudio.pindaroli.org:11434` e `http://lxc-ollama.pindaroli.org:11434`).
    - Il VIP LoadBalancer di Traefik per tutti i domini `*-internal.pindaroli.org` su Unbound OPNsense è **`10.10.20.56`** (NON `10.10.20.55`, che è il VIP del control plane K8s).
 
 2. **Tag Immagine e Chart Upstream (`berriai/litellm-helm`)**:
    - Chart: `oci://ghcr.io/berriai/litellm-helm` versione **`1.106.2`**.
    - Immagine: `ghcr.io/berriai/litellm:1.106.2` (verificata esistente su GHCR con `appVersion: 1.106.2`; impostare `image.tag: "1.106.2"` e `image.pullPolicy: IfNotPresent`). Non usare tag inesistenti come `main-v1.106.2-stable`.
 
-3. **Sintassi Esatta LiteLLM (`ollama_chat/` + Priorità `order` + Cooldown)**:
-   - **Prefisso provider**: per i modelli di chat, tool-calling e vision (`big-chat`, `big-alt`, `vision`, `vision-light`) usare **tassativamente** `ollama_chat/<modello>` (NON `ollama/<modello>`, che usa l'endpoint legacy `/api/generate` e rompe tool calling e immagini). Per l'embedding (`embed`) usare `ollama/bge-m3:latest`.
    - **Priorità primario/fallback**: nel `model_list` di LiteLLM, definire per ciascuno dei 4 alias due voci con lo **stesso** `model_name` (così `/v1/models` espone un solo nome pulito per `discover_models: true` di Hermes), impostando dentro `litellm_params`:
      - `order: 1` (e `timeout: 5`, `stream_timeout: 10`) sulla voce del **Mac Studio** (`http://olindo-macstudio.pindaroli.org:11434`);
-     - `order: 2` sulla voce di **`lxc-ollama`** (`http://lxc-ollama.pindaroli.org:11434`).
    - Abilitare obbligatoriamente in `proxy_config.router_settings`:
      ```yaml
      router_settings:
@@ -101,7 +79,6 @@ Per evitare errori di esecuzione, ogni fase DEVE attenersi tassativamente a ques
        allowed_fails: 1
        cooldown_time: 60
      ```
-     *(Senza `enable_pre_call_checks: true`, LiteLLM ignora `order: 1 / 2` e bilancia 50/50 tra Mac e `lxc-ollama`!)*
 
 4. **Separazione Segreti per Namespace (`cnpg-system` vs `litellm` vs `hermes`)**:
    - In **`cnpg-system`**: Secret `litellm-db-password` (`type: Opaque`, con chiavi `username: litellm` e `password: <DB_PASSWORD>`) richiesto da `postgres-main` (`spec.managed.roles`).
@@ -129,13 +106,9 @@ Per evitare errori di esecuzione, ogni fase DEVE attenersi tassativamente a ques
 
 ### Fase 1: Raccolta dati e prerequisiti
 - Verificare risorse libere su `talos-cp-01`/`cp-02` e modelli presenti sui due backend.
-- Verificare i record DNS Unbound per `olindo-macstudio` e `lxc-ollama` raggiungibili dal cluster.
 - Chart upstream confermato: fissare la versione (rilevata `1.106.2`) e verificare con `helm template` che IngressRoute, `Database` e Job chiavi entrino in `extraResources`, altrimenti ripiegare su Project Chart.
 
 ### Fase 1b: Allineamento modelli sui due backend
-- **Obiettivo**: lo stesso insieme di 5 modelli (vedi Alias) su Mac Studio (`10.10.20.100:11434`) e `lxc-ollama` (`10.10.20.33:11434`).
-- **Pre-check**: confrontare `/api/tags` dei due backend con la lista attesa e calcolare i mancanti per nodo; verificare spazio libero (Mac: disco; `lxc-ollama`: NFS `stripe/ollama`).
-- **Download solo dei mancanti** (un comando alla volta, dopo approvazione). Mancanti attesi: `gemma4:31b` sul Mac, `qwen2.5vl:7b-q4_K_M` su `lxc-ollama`:
   ```bash
   curl -s http://10.10.20.100:11434/api/pull -d '{"model":"gemma4:31b","stream":false}'
   ```
@@ -143,8 +116,6 @@ Per evitare errori di esecuzione, ogni fase DEVE attenersi tassativamente a ques
   curl -s http://10.10.20.33:11434/api/pull -d '{"model":"qwen2.5vl:7b-q4_K_M","stream":false}'
   ```
 - **Verifica**: `/api/tags` di entrambi elenca i 5 modelli; digest coincidenti tra i nodi; test di generazione/embedding per ciascun modello scaricato.
-- **Nota**: per `gemma4:31b` il riferimento su `lxc-ollama` è `dhiltgen/gemma4:31b-it-mtp-q4_K_M-llamacpp`; verificare lo stesso digest sul Mac.
-- **Nota**: `lxc-ollama` ha `OLLAMA_MAX_LOADED_MODELS=1` e `KEEP_ALIVE=-1`: il fallback tra modelli diversi provoca scaricamento/ricaricamento (latenza).
 
 ### Fase 2: Segreti (SOPS)
 - Creare in `secrets-sops/` il segreto con master key LiteLLM, salt key, password DB e il valore pre-generato della virtual key `hermes`.
@@ -170,7 +141,6 @@ Per evitare errori di esecuzione, ogni fase DEVE attenersi tassativamente a ques
 - **Principio**: la chiave `hermes` NON si crea a mano dalla UI. Il valore (`sk-hermes-...`) è generato in anticipo e conservato in SOPS, ricostruibile anche ricreando il database.
 - **Meccanismo**: Helm hook `post-install,post-upgrade` (Job idempotente in `extraResources`) che attende `/health/liveliness` e chiama `POST http://litellm.litellm.svc.cluster.local:4000/key/generate` con header `Authorization: Bearer $PROXY_MASTER_KEY` e payload `{"key": "$HERMES_VIRTUAL_KEY", "key_alias": "hermes", "models": ["big-chat", "big-alt", "vision", "vision-light", "embed"]}` (se l'alias esiste già, chiama `/key/update` o ignora).
 - **Gestione UI**: modelli, alias e fallback solo nei `values`; la UI per consumi/log.
-- **Verifica**: ricreando il Job la chiave resta valida; test di routing su `big-chat` (Mac acceso → Mac; Mac spento → `lxc-ollama` senza timeout ripetuti), `big-alt`, `vision`, `vision-light`, `embed` (solo `lxc-ollama`).
 
 ### Fase 7: Integrazione Hermes (esclusivamente su LiteLLM, rimozione DeepSeek)
 - **Stato rilevato**: Hermes è deployato via Kustomize `helmCharts` (`hermes-agent/kustomization.yaml`, chart `jyje/hermes-agent-helm` 1.0.0, release `hermes`, ns `hermes`) con `hermes-agent/values.yaml`; segreti dal Secret `hermes-secrets` (SOPS). L'initContainer `seed-config` ha `bootstrap.overwrite: true` e copia la ConfigMap in `/opt/data/config.yaml` ad ogni avvio.
@@ -195,7 +165,6 @@ Per evitare errori di esecuzione, ogni fase DEVE attenersi tassativamente a ques
 - **Verifica**: rollout completato, `/opt/data/config.yaml` aggiornato nel pod, chiamata di test dall'agente.
 
 ### Fase 8: RAGFlow — nessuna modifica
-- **Decisione utente**: RAGFlow resta com'è (Ollama/`mac` + DeepSeek, config nel DB `rag_flow`). Nessun intervento, nessuna virtual key `ragflow`.
 - **Verifica di non regressione**: dopo ogni fase che tocca i modelli del Mac, controllare che `bge-m3:latest` e `gpt-4o:latest` siano ancora presenti e che un retrieval su una knowledge base esistente funzioni.
 - Fuori scope (segnalato): `qwen2.5vl:32b` registrato in RAGFlow ma assente sul Mac.
 
@@ -242,6 +211,5 @@ Per evitare errori di esecuzione, ogni fase DEVE attenersi tassativamente a ques
 
 ## 💾 Stato di Ripristino (AI Save-State)
 - **Fase Attiva**: Piano Completato con Successo ✅
-- **Ultima Azione Completata**: Fasi 10 & 11 completate: rimozione di `qwen2.5:72b-instruct-q4_K_M` (~44 GB liberati su Mac Studio) e rimozione dei tag obsoleti `deepseek-r1:32b` e `gpt-4o-mini:latest`. Verifica non-regressione di `gpt-4o:latest` (PONG) e `bge-m3:latest` (dimensione 1024) su Ollama Mac Studio con esito positivo.
 - **Prossimo Passo Operativo**: Nessuno, piano concluso e archiviato.
 - **Blocchi/Decisioni Pendenti**: Nessuno.

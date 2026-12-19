@@ -36,7 +36,6 @@ During diagnostics of the Google Antigravity local MCP setup:
 ## 🧪 Verification Results
 * **GitHub Integration**: Tested `github-mcp-server` using the `search_repositories` tool; it successfully queried GitHub's API and returned matching repositories.
 * **Token Validation**: Verified token authenticity using `curl -H "Authorization: token ..."` which returned correct user metadata for `pindaroli`.
-* **Ollama & GMP Assist**: Verified that `ollama` and `gmp-code-assist` MCP servers are fully active and responding.
 
 ## 🔗 References
 * [[Talos_Cluster]]

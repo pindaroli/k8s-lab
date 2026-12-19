@@ -15,7 +15,6 @@ provenance:
   - "docker/truenas/docker-compose.yaml"
   - "docker/truenas/litellm/config.yaml"
   - "docker/orbstack/docker-compose.yaml"
-  - "wiki/plans/ollama-to-strata-fleet-migration.md"
 ---
 
 > [!NOTE] Entità archiviata: **LiteLLM** (+ `litellm-postgres`) è stato sostituito da **[[Bifrost]]** (`maximhq/bifrost:latest`, v2.9.2) su TrueNAS e OrbStack il 2026-12-19. Le directory dati su TrueNAS sono conservate su disco per eventuale rollback.

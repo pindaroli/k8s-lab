@@ -53,7 +53,6 @@ flowchart TD
         subgraph VM101["VM 101: mcp-host (Debian 13 - 10.10.20.10 - 4 vCPU, 4 GB RAM, order=2)"]
             SP["mcp-socket-proxy (read-only)"]
             TR_MCP["mcp-traefik\n:8100 (MCP Gateway)\n:443 (mcp/executor HTTPS)"]
-            MCPS["13 Server MCP (GHCR)\ntruenas, opnsense, talos, gemini, k8s,\nollama, kef, github, arrstack,\nragflow, meross, tuya, google-contacts"]
             EXEC["homelab-executor\n:2222 (SSH) + /executor"]
         end
     end
@@ -189,7 +188,6 @@ Obiettivo: liberare RAM e porte (`:8100`, `:2222`) su TrueNAS mantenendo intatto
 ### Fase 6 — Pulizia OrbStack Failover & Riallineamento Script/Ansible
 Obiettivo: rimuovere la duplicazione MCP da OrbStack e aggiornare tutti gli script che ancora puntavano a `10.10.20.50:8100` o switchavano `mcp.pindaroli.org`.
 1. **`docker/orbstack/docker-compose.yaml`**:
-   - Rimuovere gli 8 servizi MCP (`opnsense-mcp`, `gemini-deepsearch-mcp`, `ollama-mcp`, `kef-mcp`, `github-mcp`, `meross-mcp`, `tuya-mcp`, `google-contacts-mcp`) e la porta `8100:8100` / entrypoint `mcp` da `traefik`.
    - Mantenere intatti: `socket-proxy`, `traefik` (`:80/:443`), `litellm`, `hermes-agent`, `dozzle`, `homepage`.
 2. **`scripts/network/switch_failover_dns.py`**:
    - Rimuovere `"mcp"` dai 3 dizionari `TARGETS["full"/"eco"/"off"]["hosts"]` (così `mcp.pindaroli.org` non viene mai più toccato dallo switch DNS e resta ancorato a `10.10.20.10`).

@@ -63,7 +63,6 @@ Su ciascuno dei tre nodi Proxmox (`pve1`, `pve2`, `pve3`), lo stack di rete vien
    - `bond0.20` estrae la VLAN 20 (`client`).
 3. **Livello 3 — Bridge Proxmox Invariati (`vmbr10` e `vmbr20`)**:
    - **`vmbr10`** (`bridge-ports bond0.10`): mantiene l'IP statico del nodo (`10.10.10.11/24`, `10.10.10.21/24`, `10.10.10.31/24`) e il gateway `10.10.10.1`. Corosync e PBS continuano a operare senza modifiche.
-   - **`vmbr20`** (`bridge-ports bond0.20`): resta un bridge untagged puro dedicato alla VLAN 20. **Nessuna VM (`talos-cp-01/02/03`, `olilab-worker`) e nessun LXC (`lxc-ollama`, `lxc-steam`) deve essere riconfigurato.**
 
 ```mermaid
 flowchart TD

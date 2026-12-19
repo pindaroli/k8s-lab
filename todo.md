@@ -1,5 +1,17 @@
 # 🚨 ACTIVE INCIDENTS (High Priority)
 
+## 📌 [ ] pve-fw nel cluster al posto di pve3 (quorum 3/5, cp-03 su pve2, dismissione pve3) [[pve-fw-cluster-join-replace-pve3]]
+- [ ] Fase 1: Pre-flight (vzdump VM 100/101 + LXC 102 su PBS, export config.xml OPNsense, restore di prova)
+- [ ] Fase 2: Migrazione `talos-cp-03` su `pve2` (etcd 3 membri)
+- [ ] Fase 3: Dismissione `pve3` (`pvecm delnode`)
+- [ ] Fase 4: Cablaggio `nic4` → Extreme Port 1 (`10.10.10.31`) + reinstall `pve-fw` + join (CONFERMA ESPLICITA)
+- [ ] Fase 5: `quorum_votes=3` su `pve-fw` (Expected 5, Quorum 3)
+- [ ] Fase 6: Restore VM 100/101 + LXC 102 da PBS e job backup
+- [ ] Fase 7: Aggiornamento script `lab_mode_*` / `ensure_compute_*` (rimozione pve3)
+- [ ] Fase 8: Test full → eco → off → reboot pve-fw con pve1/2 spenti
+- [ ] Fase 9: Documentazione SSoT (`rete.json`, wiki) e pulizia riferimenti `pve3`/Strata
+- [x] Pulizia riferimenti Ollama ✅
+
 ## 📌 [ ] Bifrost H24 su `mcp-host` (`10.10.20.10`) + MCP Gateway Mode-Aware (`FULL` / `ECO` / `OFF`) [[bifrost-h24-mcp-gateway-mode-aware]]
 - [ ] Fase 0: Adeguamento RAM `VM 101` (`mcp-host`: `3 GiB` → `5 GiB` / `6 GiB` in coordinamento con `LXC 102`) e preparazione `/opt/mcp-fleet/{bifrost,bge-m3-models}`
 - [ ] Fase 1: Deploy parallelo `bifrost` + `bge-m3-embed` (`cpus: "2.0"`) su `mcp-host`, router HTTPS `mcp-traefik` e test API `/mcp` + `PUT /api/mcp/client/{id}`
@@ -42,7 +54,6 @@
 ## 📌 [ ] Rivalutazione Metriche Memoria Dozzle e Dimensionamento Limiti Container (OrbStack Failover)
 - [ ] Analizzare e verificare nel dettaglio i dati forniti sull'occupazione di memoria Dozzle (`AVG. MEMORY`):
   - Verifica delle soglie di colorazione native di Dozzle (giallo/verde) per il consumo RAM rispetto al `mem_limit`.
-  - Verifica puntuale dei limiti impostati in `docker/orbstack/docker-compose.yaml` per `litellm` (768m), `mcp-opnsense` (256m) e `mcp-ollama` (256m).
   - Valutare l'opportunità di impostare un `mem_limit` anche per `hermes-agent` o di ricalibrare i limiti esistenti per evitare falsi positivi visivi o OOM risk durante carichi elevati.
 
 ## 🚀 [x] ✅ COMPLETATO: Hardening Gestione Errori, Health Gate CNPG e Probe Cross-Platform [[infrastructure-error-handling-and-probe-hardening]]
@@ -143,7 +154,6 @@
 - [x] Fase 6: Test di Collaudo E2E, Validazione e Refresh Wiki (§12 & §13) ✅
 
 ## 🚀 [x] ✅ COMPLETATO: Migrazione Hermes Agent e LiteLLM da Kubernetes a Docker su TrueNAS SCALE [[hermes-agent-truenas-docker-migration]]
-- [x] Fase 0: Raccolta dati e pre-check (sola lettura: immagine, mount, kubeconfig statico, porte 4000/9119, Ollama) ✅
 - [x] Fase 1: Backup ZFS (snapshot hermes-agent), creazione dataset dedicato `stripe/truenas-docker/litellm-postgres` (8k, 999:999) ed estrazione segreti SOPS -> runtime (.env 600) ✅
 - [x] Fase 2: Deploy LiteLLM e Postgres su Docker TrueNAS, test migrazioni Prisma (98 tabelle), bootstrap deterministico virtual key Hermes e test inferenza su big-chat ✅
 - [x] Fase 3: Cutover dichiarativo Hermes (scale down K8s `replicaCount: 0`, avvio su Docker Compose v2026.7.20, binari statici kubectl/talosctl, test dashboard 9119 e bridge LiteLLM) ✅
@@ -164,9 +174,7 @@
 - [x] Fase 3: Rollout GitOps su TrueNAS SCALE (`10.10.20.50`) e validazione E2E JSON-RPC su Traefik (`http://10.10.20.50:8100/arrstack/mcp`) ✅
 - [x] Fase 4: Consolidamento documentale ([[MCP_Platform]], [[Servarr]]), chiusura piano e rigenerazione contesto wiki (`build_wiki_context.py`) ✅
 
-## 🚀 [x] ✅ COMPLETATO: Installazione LiteLLM Proxy su K8s con Routing Mac Studio / lxc-ollama e Integrazione Hermes [[litellm-proxy-kubernetes-deployment]]
 - [x] Fase 1: Raccolta dati (risorse nodi, DNS Unbound, versione chart upstream) ✅
-- [x] Fase 1b: Allineamento dei 5 modelli sui due backend (pull `gemma4:31b` su Mac, `qwen2.5vl:7b-q4_K_M` su lxc-ollama) ✅
 - [x] Fase 2: Segreti SOPS (master key, DB, virtual key Hermes) ✅
 - [x] Fase 3: Ruolo `litellm` in `postgres-main` + risorsa `Database` ✅
 - [x] Fase 4: `litellm/litellm-values.yaml` e validazione `helm template` ✅
@@ -179,11 +187,6 @@
 - [x] Fase 10: Rimozione `qwen2.5:72b-instruct-q4_K_M` dal Mac (~44 GB liberati) ✅
 - [x] Fase 11: Rimozione tag `deepseek-r1:32b` e `gpt-4o-mini:latest` dal Mac (`gpt-4o:latest` preservato per RAGFlow) ✅
 
-## 🚀 [x] ✅ COMPLETATO: Ottimizzazione 100% GPU Offload per Modelli 32B su LXC Ollama e Persistenza Kernel VRAM GTT/TTM su PVE3 [[lxc-ollama-gpu-offload-and-gtt-persistence]]
-- [x] Fase 1: Aggiornamento Dichiarativo di `rete.json` (`OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_CONTEXT_LENGTH=32768`) e validazione schema ✅
-- [x] Fase 2: Estensione del Playbook Ansible `configure_ollama_fleet.yml` con persistenza Kernel GTT/TTM (54 GiB) su `pve3` (`/etc/modprobe.d/amdgpu.conf`, `/etc/kernel/cmdline`, `proxmox-boot-tool refresh`) ✅
-- [x] Fase 3: Esecuzione Playbook Ansible e Convergenza Live su `pve3` (senza reboot) e `lxc-ollama` (verifica `ollama ps` 100% GPU) ✅
-- [x] Fase 4: Benchmark GuideLLM di Certificazione (`qwen2.5:32b-instruct-q5_K_M`) e Consolidamento Documentale (`Ollama.md`, `build_wiki_context.py`) ✅
 
 ## 🚀 [x] ✅ COMPLETATO: Riorganizzazione Tassonomica della Directory docker/mcp per Pattern di Packaging [[docker-mcp-taxonomy-refactoring]]
 - [x] Fase 1: Creazione della Struttura di Directory Tassonomica (`registry-package`, `upstream-tracking`, `in-house`) ✅
@@ -335,7 +338,6 @@
 
 ## 🚀 [x] ✅ COMPLETATO: Script Shell Interattivo per Benchmark OCR con Promptfoo [[promptfoo-ocr-benchmark-script]]
 - [x] Fase 1: Progettazione Architettura e Scaffolding dello Script (`scripts/benchmarks/run_promptfoo_ocr.sh`) con Naming Standard ([[guidellm-report-naming-pattern]])
-- [x] Fase 2: Discovery Dinamica Modelli OCR ed Endpoint da `rete.json` (`llama-server` Vulkan porta 8081 vs `ollama` porta 11434)
 - [x] Fase 3: Supporto Modalità Interattiva, CLI Flags, Fixture Picker e Dry-Run
 - [x] Fase 4: Validazione Test-Driven End-to-End ed Esportazione Report Multi-Formato JSON/HTML in `reports/` (100% PASS in 6s)
 - [x] Fase 5: Consolidamento Documentale, Allineamento Wiki e Sincronizzazione Contesto
@@ -351,16 +353,13 @@
 - [x] Fase 1: Verifica Prerequisiti e Installazione Promptfoo su Mac (`brew install promptfoo` v0.123.1)
 - [x] Fase 2: Creazione Scaffolding e Predisposizione Fixture di Test (`benchmarks/promptfoo-ocr/fixtures/`)
 - [x] Fase 3: Stesura Configurazione Dichiarativa (`promptfooconfig.yaml`, `prompts/image_prompt.json`)
-- [x] Fase 4: Validazione Connettività e Configurazione Vision Multimodale Nativa (Ollama Locale / Remoto)
 - [x] Fase 5: Esecuzione Benchmark di Prova ed Esportazione Report in `reports/` (100% PASS in 8s)
 - [x] Fase 6: Avvio Dashboard Web Interattiva (`promptfoo view`) e Allineamento Wiki
 
-## 🚀 [x] ✅ COMPLETATO: Integrazione Sidecar llama-server Vulkan (Qwen2.5-VL-7B OCR) su LXC Ollama [[lxc-ollama-llama-ocr-qwen25-sidecar]]
 - [x] Fase 1: Verifica Prerequisiti Vulkan e Preparazione Directory su CT 300
 - [x] Fase 2: Installazione Binari Ufficiali Precompilati Vulkan (`llama-server`, `llama-cli`)
 - [x] Fase 3: Download Modelli GGUF su TrueNAS NFS (`Qwen_Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf`, `mmproj-f16`)
 - [x] Fase 4: Configurazione Servizio systemd (`llama-ocr.service` su porta 8081 con `/etc/default/llama-ocr`)
-- [x] Fase 5: Validazione End-to-End, Test Vision OpenAI API e Coesistenza con Ollama
 - [x] Fase 6: Allineamento Registri (`rete.json`) e Rigenerazione Wiki Context
 
 ## 🚀 Pianificato: Automazione Wake-on-LAN (WoL) e Accensione Remota dell'Homelab [[wake-on-lan-homelab-automation]]
@@ -383,15 +382,11 @@
 - [x] Fase 4: Deployment e Validazione End-to-End su TrueNAS (Completato: fix telemetria `async_get_instant_metrics`, lifespan ASGI FastMCP, rilascio `v0.1.2`, test Streamable HTTP 200 OK e configurazione `serverUrl` in `mcp_config.json`) ✅
 - [ ] Fase 5: Integrazione Widget Consumi su Dashboard Homepage (K8s & TrueNAS)
 
-## 🚀 [x] ✅ COMPLETATO: Ottimizzazione e Dimensionamento al Limite Fisico di LXC Ollama su PVE3 [[lxc-ollama-hardware-limit-optimization]]
-- [x] Fase 1: Ispezione e Baseline Benchmark GuideLLM su `lxc-ollama`
 - [x] Fase 2: Configurazione Parametri Kernel AMDGPU su Host PVE3 (`gttsize: -1` dinamico)
 - [x] Fase 3: Riconfigurazione Parametri Dimensionali di Allocazione (54 GB RAM, 20 vCPU pinned 0-19)
-- [x] Fase 4: Applicazione Ottimizzazioni di Runtime Ollama (Flash Attention, KV Cache Q8, Keep Alive)
 - [x] Fase 5: Validazione Empirica con GuideLLM Benchmark Post-Tuning e Ripristino GPU Eco
 - [x] Fase 6: Allineamento Registri di Rete (`rete.json`) e Documentazione Wiki
 
-## 🚀 [x] ✅ COMPLETATO: Registrazione Canonica dei Servizi Ollama in rete.json e Discovery Dinamica nei Benchmark [[ollama-rete-registry-integration]]
 - [x] Fase 1: Aggiornamento Dichiarativo di `rete.json` (`services` in `nodi` e `applicazioni`)
 - [x] Fase 2: Validazione Parsing Dinamico da CLI (`jq` / python)
 - [x] Fase 3: Refactoring di `scripts/benchmarks/run_guidellm_benchmark.sh` (Lettura dinamica da `rete.json`)
@@ -420,11 +415,7 @@
 - [x] Fase 6: Integrazione in Antigravity (`~/.gemini/antigravity/mcp_config.json`) e Deployment
 - [x] Fase 7: Consolidamento Documentale & Knowledge Base Wiki
 
-## 🚀 [x] ✅ COMPLETATO: Storage NFS per Modelli Ollama su TrueNAS Stripe per LXC Ollama su PVE3 [[pve3-lxc-ollama-nfs-stripe-storage]]
-- [x] Fase 1: Creazione Dataset ZFS (`stripe/ollama`) ed Export NFS su TrueNAS SCALE (`10.10.20.50`)
-- [x] Fase 2: Configurazione Storage NFS (`truenas-ollama`) su Proxmox VE PVE3 (`10.10.10.31`)
 - [x] Fase 3: Migrazione Dati Modelli (40 GB) e Configurazione Mount Point in `300.conf`
-- [x] Fase 4: Avvio e Validazione End-to-End (`ollama list`, inferenza e recupero spazio 40 GB)
 - [x] Fase 5: Consolidamento Documentale (`storage.json`, `todo.md`, sync wiki)
 
 ## 🚀 [x] ✅ COMPLETATO: Startup Homelab e Sincronizzazione Uncordon Nodi Talos [[talos-startup-sync-uncordon]]
@@ -487,7 +478,6 @@
 
 ## 🚀 [x] ✅ COMPLETATO: Migrazione Server MCP su Docker TrueNAS SCALE [[mcp-servers-truenas-docker-migration]]
 - [x] Fase 1: Creazione directory `/mnt/stripe/truenas-docker/mcp/{talos,kubernetes}`, secret projection SOPS in `.env` e copia read-only config Talos/Kube (`chmod 644`).
-- [x] Fase 2: Preparazione e build immagini OCI AMD64 con wrapper di rete supergateway (`truenas`, `opnsense`, `talos`, `ollama`, `github`), SSE FastMCP (`gemini-deepsearch`), Streamable HTTP Uvicorn (`kef`) e Streamable HTTP (`kubernetes`).
 - [x] Fase 3: Deployment Docker Compose dello stack di 9 container in `/mnt/stripe/truenas-docker/mcp/docker-compose.yaml` su TrueNAS (`10.10.20.50`).
 - [x] Fase 4: Collaudo LAN HTTP porte 8101-8109 (100% responsive) e aggiornamento configurazione client `~/.gemini/antigravity/mcp_config.json`.
 - [x] Fase 5: Disabilitazione dichiarativa e non distruttiva dei pod in K8s `mcp-gateway-values.yaml` (`replicas: 0`, `enabled: false`) e consolidamento [[MCP_Platform]].
@@ -524,7 +514,6 @@
 - [x] Fase 4: Evacuazione controllata dei microservizi rimanenti e flotta MCP da talos-cp-03 via drain.
 - [x] Fase 5: Riconfigurazione hardware VM 3200 (talos-cp-03): downscale 2 vCPU, 4 GB RAM fissa, distacco /dev/sdb.
 - [x] Fase 6: Verifica e riallineamento etcd quorum e uncordon talos-cp-03 con taint permanente Control Plane Puro.
-- [x] Fase 7: Provisioning CT 300 (Ollama) su PVE3 con pinning CPU Zen 5c (8-19) e pass-through iGPU Radeon 890M.
 - [x] Fase 8: Provisioning CT 301 (Gaming Direct-HDMI) su PVE3 con pinning CPU Zen 5 (0-7), Gamescope/Steam e KVM IP Streamer HDMI (VLAN 40).
 - [x] Fase 9: Validazione end-to-end e consolidamento documentale su wiki/entities/Talos_Cluster.md.
 
@@ -595,10 +584,6 @@
 - [x] Fase 5: Validazione Test-Driven end-to-end e non-regressione su tutta la flotta MCP.
 - [x] Fase 6: Aggiornamento `MCP_Platform.md` e consolidamento Wiki.
 
-## 🚀 [x] ✅ COMPLETATO: Migrazione Kubernetes di Ollama MCP Server [[ollama-mcp-kubernetes-migration]]
-- [x] Fase 1: Creazione packaging Monorepo (`docker/ollama-mcp/Dockerfile`) e workflow CI/CD GitHub Actions.
-- [x] Fase 2: Configurazione ascolto di rete del demone Ollama su Mac Studio (VLAN 20: `0.0.0.0:11434`).
-- [x] Fase 3: Integrazione server `ollama` nella Project Chart Helm `mcp-gateway` (bump `Chart.yaml` v0.2.8 e valori).
 - [x] Fase 4: Routing Traefik IngressRoute, censimento in `rete.json` e registrazione DNS Unbound OPNsense.
 - [x] Fase 5: Aggiornamento endpoint remoto `serverUrl` in `~/.gemini/antigravity/mcp_config.json`.
 - [x] Fase 6: Validazione Test-Driven end-to-end e consolidamento Wiki (`MCP_Platform.md`).

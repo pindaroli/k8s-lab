@@ -31,8 +31,6 @@ L'obiettivo di questo piano è dotare Mac Studio di un'interfaccia visiva unific
 - **Dozzle Log Viewer** (`:8888`)
 - **Traefik Web Console** (`:8180`)
 - **OPNsense WebGUI** (`https://192.168.2.254`)
-- **Ollama Metal locale** (`:11434`)
-- **I 6 Server MCP attivi** (OPNsense, Ollama, KEF, Meross, Gemini DeepSearch, GitHub).
 
 ---
 
@@ -42,7 +40,6 @@ L'obiettivo di questo piano è dotare Mac Studio di un'interfaccia visiva unific
 | :- | :--- | :--- | :--- |
 | **1** | **Indirizzamento Homepage** | **Porta host standard `:3000`** | Raggiungibile direttamente su `http://10.10.20.100:3000` (e `http://localhost:3000`) senza modifiche ai record DNS Unbound di OPNsense. |
 | **2** | **Console Web Traefik** | **Porta host dedicata `:8180`** | Abilitazione in Traefik di `--api.insecure=true` e `--api.dashboard=true` esponendo `8180:8080`, accessibile su `http://10.10.20.100:8180`. |
-| **3** | **Perimetro Servizi** | **Suite Completa Failover** | Hermes Agent, LiteLLM, Ollama Metal, Dozzle, Traefik Console, OPNsense e i 7 server MCP attivi con relativi controlli di salute (ping). |
 | **4** | **Ciclo di Vita** | **Integrata in OrbStack Failover** | Gestita direttamente da `docker-compose.orbstack.yaml`: si avvia atomicamente con `lab_mode_off.sh` e si spegne in standby con `lab_mode_eco.sh` / `lab_mode_full.sh`. |
 | **5** | **Isolamento K8s** | **Esclusiva Mac Studio** | Nessun link/modifica alle dashboard Kubernetes (`homepage.yaml` e `homepage-local.yaml`), rimanendo dedicata al contesto RACK DARK. |
 

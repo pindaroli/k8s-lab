@@ -41,7 +41,6 @@ tags:
 | 9 | Strategia `kubeconfig` fuori dal cluster | **Verifica in FASE 0 e passaggio a certificato client X.509 / admin statico su VIP `10.10.20.55` se necessario** | Evita che la cancellazione del namespace `hermes` e del relativo ServiceAccount in FASE 5 invalidi il token usato da Hermes su TrueNAS. |
 | 10 | Rete Docker Compose | **Rete di default condivisa** dello stack `servarr/truenas-docker/docker-compose.yaml` (`litellm-postgres` senza `ports:` sull'host) | Si integra nel file Compose esistente con il minimo overhead; Hermes contatta `http://litellm:4000/v1` e LiteLLM contatta `litellm-postgres:5432` via DNS interno Docker. |
 | 11 | Cutover Hermes e Decommissioning | **Scale-down dichiarativo (`replicas: 0`) in FASE 3 e rimozione completa in FASE 5** | Rispetta le Golden Rules (vietati `kubectl scale/patch` manuali non tracciati), evita il doppio gateway concorrente sullo stesso dataset e preserva i manifest K8s + DB CNPG come paracadute fino alla validazione finale. |
-| 12 | Miglioramenti operativi inclusi | **Matrice di Rollback esplicita**, **estrazione SOPS → file runtime (`600`)**, **integrazione `Power_Sequence`/NUT e test con Ollama spenti** | Garantisce reversibilità immediata in ogni fase, protezione delle credenziali su disco e resilienza all'avvio a freddo dell'homelab. |
 
 ## 2. Stato attuale (verificato nel repo)
 
@@ -63,10 +62,8 @@ tags:
 | Immagine | `ghcr.io/berriai/litellm:1.106.2` (già pinnata) |
 | Database | CNPG `postgres-main-rw.cnpg-system.svc.cluster.local:5432`, DB e ruolo `litellm` |
 | Segreti | `secrets-sops/litellm-secrets.enc.yaml` (master key, salt, UI password, virtual key Hermes), `litellm-db-password.enc.yaml` |
-| Config | 5 modelli (`big-chat`, `big-alt`, `vision`, `vision-light`, `embed`), Mac Studio order 1 e `lxc-ollama` order 2; `router_settings` con cooldown 60 s |
 | Esposizione | IngressRoute `litellm-internal.pindaroli.org` (Traefik VIP `10.10.20.56`) |
 | Job | `litellm-sync-hermes-key` (post-install/upgrade), sostituito da chiamata API one-shot in FASE 2 |
-| Consumer noti | Solo Hermes. RAGFlow è escluso (diretto su Ollama). Da riverificare in FASE 0 |
 
 ### Homepage
 - `homepage/homepage.yaml` r.433-437 e `homepage/homepage-local.yaml` r.409-413: card Hermes (`href` esterno/interno, `siteMonitor` su DNS K8s).
@@ -83,8 +80,6 @@ flowchart LR
   U -->|"http 10.10.20.50:4000/ui"| L[litellm]
   H -->|"http://litellm:4000/v1 (rete compose default)"| L
   L -->|"5432 (rete compose default)"| P[(litellm-postgres)]
-  L -->|"11434"| M[Mac Studio Ollama]
-  L -->|"11434"| X[lxc-ollama]
   H -->|"kubeconfig / talosconfig (:ro)"| K[Talos K8s API 10.10.20.55:6443]
 ```
 
@@ -194,10 +189,7 @@ Frammento da integrare nella sezione `services:` del file `servarr/truenas-docke
 - La virtual key di Hermes (`HERMES_LITELLM_KEY`, già presente in SOPS) viene ricreata in modo deterministico in FASE 2 tramite chiamata API `POST /key/generate` autenticata con `LITELLM_MASTER_KEY`.
 - Il database `litellm` su CNPG resta intatto fino alla FASE 5 come via di ritorno immediata.
 
-### 4.4 Ordine di avvio (`Power_Sequence`), NUT e comportamento con Ollama spenti
 - Con lo spostamento su TrueNAS (`10.10.20.50`), LiteLLM e Hermes si avviano automaticamente con il demone Docker di TrueNAS (`restart: unless-stopped`), prima ancora che il cluster Kubernetes Talos sia operativo.
-- Se TrueNAS completa il boot prima di Mac Studio (`olindo-macstudio.pindaroli.org:11434`) o di `lxc-ollama` (`lxc-ollama.pindaroli.org:11434` su `pve3`), LiteLLM deve restare `healthy` (l'endpoint `/health/liveliness` verifica il proxy, non i modelli upstream) e mettere in cooldown temporaneo (`60 s`) i backend non raggiungibili finché non tornano online. Questo comportamento viene verificato esplicitamente in FASE 2.
-- Nella documentazione `[[Power_Sequence]]` verrà registrato che la disponibilità dell'inferenza AI dipende da TrueNAS (gateway + agente) + almeno uno tra Mac Studio e `pve3`/`lxc-ollama`.
 ""
 ## 5. Modifiche Homepage (Homepage Operations Mandate)
 
@@ -247,12 +239,10 @@ Ogni singolo passo prevede spiegazione preventiva, approvazione esplicita dell'u
    ssh root@10.10.20.50 "ls -ld /mnt/stripe/hermes-agent && ls -la /mnt/stripe/hermes-agent"
    ```
 
-4. **Verifica raggiungibilità DNS e HTTP degli endpoint Ollama da TrueNAS (VLAN 20)**:
    ```bash
    ssh root@10.10.20.50 "curl -sf -m 5 http://olindo-macstudio.pindaroli.org:11434/api/version && echo ' - Mac Studio OK'"
    ```
    ```bash
-   ssh root@10.10.20.50 "curl -sf -m 5 http://lxc-ollama.pindaroli.org:11434/api/version && echo ' - lxc-ollama OK'"
    ```
 
 5. **Verifica assenza di altri consumer di LiteLLM e riferimenti DNS residui**:
@@ -350,8 +340,6 @@ Ogni singolo passo prevede spiegazione preventiva, approvazione esplicita dell'u
      -d "{\"model\": \"big-chat\", \"messages\": [{\"role\": \"user\", \"content\": \"Rispondi solo OK\"}], \"max_tokens\": 10}"'
    ```
 
-5. **Test di resilienza / fallback verso `lxc-ollama` e comportamento con backend non raggiungibile**:
-   - Verifica che LiteLLM risponda sempre `200 OK` su `/health/liveliness` anche in caso di indisponibilità temporanea di un backend Ollama e che il router passi correttamente da Mac Studio (order 1) a `lxc-ollama` (order 2).
 
 ---
 
@@ -441,7 +429,6 @@ Ogni singolo passo prevede spiegazione preventiva, approvazione esplicita dell'u
    - `[[LiteLLM]]` e `[[MCP_Platform]]` (architettura Docker su TrueNAS `10.10.20.50`, porte `4000` e `9119`, DB dedicato `litellm-postgres`).
    - `[[Secret_Registry]]` (mappatura da SOPS a `/mnt/stripe/truenas-docker/.env` e `/mnt/stripe/truenas-docker/hermes/`).
    - `[[Homepage]]` (rimozione da istanza esterna, puntamento IP:porta su istanze interne).
-   - `[[Power_Sequence]]` (avvio automatico di LiteLLM e Hermes con TrueNAS; dipendenza funzionale da Mac Studio / `lxc-ollama` per l'inferenza; consapevolezza della dipendenza circolare Hermes su TrueNAS ↔ K8s con storage NFS su TrueNAS).
    - `rete.json`, `storage.json` (nuovo dataset `stripe/truenas-docker/litellm-postgres`), `todo.md`, `GEMINI.md`.
 2. Archiviazione dei due piani sostituiti (`[[hermes-agent-deployment]]`, `[[litellm-proxy-kubernetes-deployment]]` → `status: archived`, `superseded_by: "[[hermes-agent-truenas-docker-migration]]"`).
 3. Validazione finale del repository:
@@ -455,13 +442,11 @@ Poiché il decommissioning K8s (FASE 5) avviene solo dopo la validazione finale,
 
 | Fase | Scenario di fallimento | Procedura di Rollback | Tempo stimato |
 | :--- | :--- | :--- | :--- |
-| **FASE 2 (LiteLLM Docker)** | Migrazioni Prisma fallite, conflitto porta `4000`, problemi di connessione a Ollama da TrueNAS | 1. `ssh root@10.10.20.50 "cd /mnt/stripe/truenas-docker && docker compose stop litellm litellm-postgres && docker compose rm -f litellm litellm-postgres"`<br>2. Ripristinare `docker-compose.yaml`.<br>*(Impatto zero: Hermes e LiteLLM su K8s non sono ancora stati toccati).* | < 2 min |
 | **FASE 3 (Hermes Docker)** | Hermes su Docker non parte, fallisce l'autenticazione K8s o corrompe lo stato locale | 1. Fermare subito il container: `ssh root@10.10.20.50 "cd /mnt/stripe/truenas-docker && docker compose stop hermes-agent"`<br>2. Se il dataset `/mnt/stripe/hermes-agent` ha subito scritture anomale: `zfs rollback stripe/hermes-agent@pre-docker-migration-20261022`<br>3. Ripristinare `replicas: 1` nel manifest K8s di Hermes (che punta ancora al LiteLLM K8s e al DB CNPG intatti). | < 3 min |
 | **FASE 4 (Homepage / DNS)** | Monitor Homepage in errore o regressione sulla validazione di rete | 1. `git revert` della modifica su `homepage/` e `rete.json`.<br>2. Ripristinare gli host override in Unbound su OPNsense.<br>3. Rieseguire la skill `homepage-manager`. | < 5 min |
 
 ## 8. Rischi residui e mitigazioni adottate
 
-1. **Dipendenza da TrueNAS e sequenza di avvio (`Power_Sequence`)**: LiteLLM e Hermes dipendono ora dal boot di TrueNAS anziché dal cluster K8s. *Mitigazione*: `restart: unless-stopped`, verifica in FASE 2 che LiteLLM gestisca senza crash l'assenza temporanea di entrambi gli Ollama, aggiornamento di `[[Power_Sequence]]`.
 2. **Dipendenza circolare (Hermes su TrueNAS gestisce un cluster K8s i cui PV NFS risiedono su TrueNAS)**: se TrueNAS è offline, sono offline sia i PV NFS del cluster sia Hermes. *Mitigazione*: rischio accettato poiché già intrinseco nell'architettura attuale (il PV di Hermes era già su NFS TrueNAS); spostare Hermes direttamente su TrueNAS elimina anzi il livello intermedio K8s/NFS per l'agente stesso, rendendolo operativo anche quando il control plane K8s è degradato.
 3. **Credenziali K8s/Talos su filesystem TrueNAS e traffico HTTP interno su VLAN 20**: *Mitigazione*: file `kubeconfig`, `talosconfig` e `.env` protetti con permessi `600` (directory `700`), montati in sola lettura (`:ro`) nel container; esposizione limitata alla sola rete interna fidata senza Ingress esterni.
 4. **Ripartenza da zero del database LiteLLM**: perdita dello storico di spesa e delle chiavi create manualmente da UI. *Mitigazione*: bootstrap deterministico della virtual key di Hermes in FASE 2 e conservazione del DB `litellm` su CNPG fino alla FASE 5.

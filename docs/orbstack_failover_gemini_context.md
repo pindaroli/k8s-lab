@@ -32,7 +32,6 @@ Consulta questo file per:
 Questo file raccoglie il codice sorgente reale e la verità di configurazione del repository `k8s-lab`. Leggilo seguendo questa mappa delle sezioni:
 - **PARTE 2 (Topologia di Rete & IP da `rete.json`)**: Consulta questa sezione per gli indirizzi IP e VLAN reali. Usa ESCLUSIVAMENTE `10.10.20.50` per TrueNAS, `10.10.20.100` per Mac Studio (OrbStack) e `10.10.20.1` / `192.168.100.1` per OPNsense. È vietato inventare subnet o IP diversi.
 - **PARTE 3 (Flotta MCP da `docker/mcp/docker-compose.yaml`)**: Consulta questa sezione per replicare fedelmente su OrbStack il Traefik Gateway (porta host `8100`), il Socket Proxy, i 12 container MCP, le etichette di routing Traefik (es. `PathPrefix(/truenas)`, `PathPrefix(/opnsense)`, ecc.), i test di healthcheck e i tag delle immagini OCI.
-- **PARTE 4 (Servizi AI & Dozzle da `servarr/truenas-docker/docker-compose.yaml` e `litellm/config.yaml`)**: Consulta questa sezione per la definizione esatta di `hermes-agent` (porta `9119`, mount kubeconfig/talosconfig), `litellm` (porta `4000`), `litellm-postgres` e `dozzle` (porta `8888`), nonché per la lista dei modelli AI Ollama configurati.
 - **PARTE 5 (Script di Modalità da `scripts/infrastructure/`)**: Consulta `lab_mode_off.sh`, `lab_mode_eco.sh` e `lab_mode_full.sh` per comprendere l'esatta sequenza di spegnimento e accensione, i trap di errore e i punti precisi in cui inserire gli hook di avvio/stop di OrbStack e di switchover DNS.
 - **PARTE 6 (Playbook OPNsense Unbound DNS API da `ansible/playbooks/opnsense/opnsense_sync_dns.yml`)**: Consulta questa sezione per le chiamate REST native di OPNsense (`/api/unbound/settings/addHostOverride`, `/api/unbound/service/reconfigure`) da utilizzare per aggiornare deterministicamente i puntamenti DNS.
 - **PARTE 7 (Client MCP Config da `~/.gemini/antigravity/mcp_config.json`)**: Consulta questa sezione per verificare come i client IDE/CLI si collegano attualmente (usando `http://10.10.20.50:8100/...`) e come devono essere migrati a FQDN (`http://mcp.pindaroli.org:8100/...`).
@@ -86,7 +85,6 @@ Progettare e implementare un meccanismo di **Failover Idempotente e Trasparente 
   - Volumi e Persistenza: definire dove e come persistere i dati di Hermes Agent (`~/.hermes` o cartella locale) e LiteLLM (Postgres locale o SQLite leggero).
   - Gestione Segreti: come ereditare le chiavi API (Anthropic, Gemini, GitHub, SOPS secrets) senza committare credenziali in chiaro.
   - Docker Socket Proxy per Dozzle: configurazione sicura del socket Docker di OrbStack (`/var/run/docker.sock` o `~/.orbstack/run/docker.sock`).
-  - Traefik Umbrella Gateway: mantenere la stessa porta `8100` e le stesse rotte `/kef/mcp`, `/ollama/mcp`, `/github/mcp`, `/truenas/mcp`, ecc., così che `mcp_config.json` funzioni in modo trasparente.
 
 ### 4. Strategia Dati e Stato (TrueNAS vs Mac)
 - Specificare chiaramente come gestire lo stato di Hermes Agent (sessioni/memoria) e LiteLLM quando si passa da TrueNAS a Mac e viceversa (es. sync unidirezionale/bidirezionale via rsync/TrueNAS SSH prima dello shutdown, oppure persistenza locale indipendente).
@@ -132,7 +130,6 @@ Fornisci una soluzione completa, ingegnerizzata e dettagliata che includa:
       "ip_vlan20": "10.10.20.100",
       "hardware": "Apple Silicon M2 Ultra (macOS)",
       "runtime": "OrbStack (Docker Engine locale)",
-      "ollama_local_port": 11434
     },
     "opnsense": {
       "hostname": "opnsense.pindaroli.org",
@@ -385,23 +382,13 @@ services:
       start_period: 10s
 
   # ============================================================================
-  # 6. OLLAMA MCP — Ollama REST API (Supergateway Stateful)
   # ============================================================================
-  ollama-mcp:
-    container_name: mcp-ollama
-    image: ghcr.io/pindaroli/ollama-mcp:2.1.0-r1
     restart: unless-stopped
     env_file: .env
     networks:
       - mcp-network
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.mcp-ollama.entrypoints=mcp"
-      - "traefik.http.routers.mcp-ollama.rule=PathPrefix(`/ollama`)"
-      - "traefik.http.middlewares.strip-ollama.stripprefix.prefixes=/ollama"
-      - "traefik.http.routers.mcp-ollama.middlewares=strip-ollama"
-      - "traefik.http.services.mcp-ollama.loadbalancer.server.port=8080"
-      - "traefik.http.services.mcp-ollama.loadbalancer.responseforwarding.flushinterval=-1ms"
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/healthz || exit 1"]
       interval: 30s
@@ -677,64 +664,50 @@ model_list:
   # 1. big-chat (qwen2.5:32b-instruct-q5_K_M)
   - model_name: big-chat
     litellm_params:
-      model: ollama_chat/qwen2.5:32b-instruct-q5_K_M
       api_base: http://olindo-macstudio.pindaroli.org:11434
       order: 1
       timeout: 5
       stream_timeout: 10
   - model_name: big-chat
     litellm_params:
-      model: ollama_chat/qwen2.5:32b-instruct-q5_K_M
-      api_base: http://lxc-ollama.pindaroli.org:11434
       order: 2
 
   # 2. big-alt (gemma4:31b)
   - model_name: big-alt
     litellm_params:
-      model: ollama_chat/gemma4:31b
       api_base: http://olindo-macstudio.pindaroli.org:11434
       order: 1
       timeout: 5
       stream_timeout: 10
   - model_name: big-alt
     litellm_params:
-      model: ollama_chat/gemma4:31b
-      api_base: http://lxc-ollama.pindaroli.org:11434
       order: 2
 
   # 3. vision (qwen3-vl:32b)
   - model_name: vision
     litellm_params:
-      model: ollama_chat/qwen3-vl:32b
       api_base: http://olindo-macstudio.pindaroli.org:11434
       order: 1
       timeout: 5
       stream_timeout: 10
   - model_name: vision
     litellm_params:
-      model: ollama_chat/qwen3-vl:32b
-      api_base: http://lxc-ollama.pindaroli.org:11434
       order: 2
 
   # 4. vision-light (qwen2.5vl:7b-q4_K_M)
   - model_name: vision-light
     litellm_params:
-      model: ollama_chat/qwen2.5vl:7b-q4_K_M
       api_base: http://olindo-macstudio.pindaroli.org:11434
       order: 1
       timeout: 5
       stream_timeout: 10
   - model_name: vision-light
     litellm_params:
-      model: ollama_chat/qwen2.5vl:7b-q4_K_M
-      api_base: http://lxc-ollama.pindaroli.org:11434
       order: 2
 
   # 5. embed (bge-m3:latest)
   - model_name: embed
     litellm_params:
-      model: ollama/bge-m3:latest
-      api_base: http://lxc-ollama.pindaroli.org:11434
       order: 1
 
 router_settings:
@@ -1034,8 +1007,6 @@ fi
     "kef": {
       "serverUrl": "http://10.10.20.50:8100/kef/mcp"
     },
-    "ollama": {
-      "serverUrl": "http://10.10.20.50:8100/ollama/mcp"
     },
     "github-mcp-server": {
       "serverUrl": "http://10.10.20.50:8100/github/mcp"
