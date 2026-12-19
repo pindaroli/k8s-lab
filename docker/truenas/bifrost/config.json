@@ -10,10 +10,14 @@
     }
   },
   "logs_store": {
-    "enabled": false
+    "enabled": true,
+    "type": "sqlite",
+    "config": {
+      "path": "/app/logs/logs.db"
+    }
   },
   "client": {
-    "enable_logging": false,
+    "enable_logging": true,
     "enforce_auth_on_inference": false,
     "allow_direct_keys": false
   },

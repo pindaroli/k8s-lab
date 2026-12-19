@@ -27,6 +27,7 @@ provenance:
 - **Immagine**: `maximhq/bifrost:latest` (v2.9.2, utente `1000:0`).
 - **Configurazione SSoT**: `docker/truenas/bifrost/config.json` (montata in `/app/data/config.json` su TrueNAS e `:ro` su OrbStack).
 - **Persistenza**: `config_store` SQLite embedded (`/app/data/config.db`); nessun container Postgres dedicato.
+- **Log & Metriche (zero-disk)**: `logs_store` SQLite su **`tmpfs` in RAM** (`/app/logs/logs.db`, `128m` su TrueNAS, `64m` su OrbStack) con `client.enable_logging: true`; nessuna scrittura su HDD/NVMe e reset automatico al riavvio.
 - **Rete Interna Docker**: su `ai-net` (TrueNAS) e `ai-network` (OrbStack) raggiungibile direttamente come `http://bifrost:4000/v1` (nessun alias `litellm` residuo).
 - **Segreti SOPS**: `secrets-sops/bifrost-secrets.enc.yaml` (`BIFROST_UI_USERNAME`, `BIFROST_UI_PASSWORD`).
 - **Esposizione & Auth**:

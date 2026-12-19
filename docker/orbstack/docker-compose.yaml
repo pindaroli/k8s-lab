@@ -199,6 +199,8 @@ services:
     volumes:
       - ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/bifrost:/app/data
       - ${ROOT_DIR:-/Users/olindo/prj/k8s-lab}/docker/truenas/bifrost/config.json:/app/data/config.json:ro
+    tmpfs:
+      - /app/logs:size=64m,mode=1777
     depends_on:
       bge-m3-embed:
         condition: service_healthy

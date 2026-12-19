@@ -401,6 +401,8 @@ services:
       BIFROST_UI_PASSWORD: ${BIFROST_UI_PASSWORD}
     volumes:
       - /mnt/stripe/truenas-docker/bifrost:/app/data
+    tmpfs:
+      - /app/logs:size=128m,mode=1777
     depends_on:
       bge-m3-embed:
         condition: service_healthy
