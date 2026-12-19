@@ -6,8 +6,7 @@
 #              - traefik (:8100 Umbrella Gateway MCP)
 #              - I 5 Server MCP attivi a rack spento: opnsense, gemini-deepsearch,
 #                kef, github, meross
-#              - bifrost (:4000 Go AI Gateway, SQLite embedded)
-#              - hermes-agent (:9119 con stato sincronizzato via rsync in ~/.homelab-failover/hermes-data)
+#              - hermes-agent (:9119 con stato sincronizzato via rsync in ~/.homelab-failover/hermes-data; usa Bifrost H24 su 10.10.20.10:4000)
 #              - dozzle (:8888 Log Viewer connesso via socket-proxy)
 # ==============================================================================
 name: orbstack-failover
@@ -141,87 +140,6 @@ services:
       start_period: 5s
 
   # ============================================================================
-  # 8. SIDECAR EMBEDDINGS BGE-M3 & BIFROST AI GATEWAY — Porta Host 4000
-  # ============================================================================
-  bge-m3-embed:
-    image: ghcr.io/ggml-org/llama.cpp:server@sha256:5fc51507788384a3ff965ce5a9e970a26e6d2d8a869c10447834c320018f5f2a
-    container_name: bge-m3-embed
-    restart: "no"
-    mem_limit: 1200m
-    volumes:
-      - ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/bge-m3-models:/models:ro
-    command:
-      - "--model"
-      - "/models/bge-m3-Q8_0.gguf"
-      - "--alias"
-      - "bge-m3"
-      - "--embedding"
-      - "--pooling"
-      - "cls"
-      - "--host"
-      - "0.0.0.0"
-      - "--port"
-      - "8080"
-      - "-c"
-      - "8192"
-      - "-b"
-      - "8192"
-      - "-ub"
-      - "8192"
-    networks:
-      - ai-network
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
-
-  bifrost:
-    image: maximhq/bifrost:latest
-    container_name: bifrost
-    restart: "no"
-    ports:
-      - "4000:4000"
-    env_file: ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/.env
-    mem_limit: 512m
-    environment:
-      APP_PORT: "4000"
-      APP_HOST: "0.0.0.0"
-      APP_DIR: "/app/data"
-      LOG_LEVEL: "info"
-      STRATA_API_KEY: ${STRATA_API_KEY}
-      BIFROST_UI_USERNAME: ${BIFROST_UI_USERNAME:-admin}
-      BIFROST_UI_PASSWORD: ${BIFROST_UI_PASSWORD}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-      - "olindo-macstudio.pindaroli.org:host-gateway"
-    volumes:
-      - ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/bifrost:/app/data
-      - ${ROOT_DIR:-/Users/olindo/prj/k8s-lab}/docker/truenas/bifrost/config.json:/app/data/config.json:ro
-    tmpfs:
-      - /app/logs:size=64m,mode=1777
-    depends_on:
-      bge-m3-embed:
-        condition: service_healthy
-    networks:
-      - ai-network
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=orbstack-ai-network"
-      - "traefik.http.routers.bifrost-https.entrypoints=websecure"
-      - "traefik.http.routers.bifrost-https.rule=Host(`bifrost.pindaroli.org`) || Host(`bifrost-internal.pindaroli.org`)"
-      - "traefik.http.routers.bifrost-https.tls=true"
-      - "traefik.http.routers.bifrost-https.tls.certresolver=cloudflare"
-      - "traefik.http.services.bifrost-https.loadbalancer.server.port=4000"
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:4000/health || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 15s
-
-  # ============================================================================
   # 9. HERMES AGENT (HermesMain) — Porta Host 9119 (Multi-Agente & v0.22.5)
   # ============================================================================
   hermes-agent:
@@ -241,7 +159,7 @@ services:
       HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${HERMES_DASHBOARD_PASSWORD}
       HERMES_DASHBOARD_PASSWORD: ${HERMES_DASHBOARD_PASSWORD}
       HERMES_HOST_NODE: "orbstack-mac"
-      OPENAI_API_BASE: "http://bifrost:4000/v1"
+      OPENAI_API_BASE: "http://10.10.20.10:4000/v1"
       OPENAI_API_KEY: "sk-no-key-required"
       BIFROST_API_KEY: "sk-no-key-required"
     command: ["hermes", "gateway", "run"]
@@ -254,9 +172,6 @@ services:
       - ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/hermes/s6/ttyd-run.sh:/etc/services.d/ttyd/run:ro
       - ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/hermes/web/terminal_proxy.py:/opt/hermes/hermes_cli/terminal_proxy.py:ro
       - ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/hermes/web/terminal-inject.js:/opt/hermes/hermes_cli/web_dist/terminal-inject.js:ro
-    depends_on:
-      bifrost:
-        condition: service_healthy
     networks:
       - ai-network
       - mcp-network

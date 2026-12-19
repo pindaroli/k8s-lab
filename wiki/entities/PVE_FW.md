@@ -31,7 +31,7 @@ Host hypervisor **Proxmox VE 9.3.1** (Debian 13 Trixie, kernel `7.0.14-30-pve`) 
 
 ## 3. Carichi Ospitati
 - **VM `100` (`opnsense`, OPNsense 26.7)**: `onboot=1`, `startup order=1`, 4 vCPU `host`, 6 GB RAM, 40 GB ZFS. `vtnet0` su `vmbr1` (`trunks=1;10;20;30;99`), `vtnet1` su `vmbr1` (`tag=100` Eolo WAN).
-- **VM `101` (`mcp-host`, Debian 13 Trixie)**: `onboot=1`, `startup order=2,up=20`, 4 vCPU `host`, 4 GB RAM, 50 GB LVM-thin (`local-lvm`, `discard=on,ssd=1`). `eth0` su `vmbr1` (`tag=20`, IP statico `10.10.20.10/24`). Ospita permanentemente H24 la flotta dei 14 server MCP, `homelab-executor` (`:2222` SSH + `/executor`) e `mcp-traefik` (`:8100` + `:443`).
+- **VM `101` (`mcp-host`, Debian 13 Trixie)**: `onboot=1`, `startup order=2,up=20`, 4 vCPU `host`, 5 GB RAM (`5120 MB`), 50 GB LVM-thin (`local-lvm`, `discard=on,ssd=1`). `eth0` su `vmbr1` (`tag=20`, IP statico `10.10.20.10/24`). Ospita permanentemente H24 la flotta server MCP, `homelab-executor` (`:2222` SSH + `/executor`), **`bifrost` (`:4000`, AI & MCP Gateway mode-aware)**, `bge-m3-embed` (`cpus: "2.0"`) e `mcp-traefik` (`:8100` + `:443`).
 
 ## Relazioni Architetturali
 - Ospita: [[OPNsense]], [[MCP_Platform]] (`VM 101` `mcp-host`)

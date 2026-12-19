@@ -5,6 +5,11 @@
         href: http://hermes.pindaroli.org:9119
         description: "Autonomous Agent Gateway & Web Dashboard"
         siteMonitor: http://hermes-agent:9119/api/health
+    - Bifrost:
+        icon: mdi-bridge
+        href: http://10.10.20.10:4000/
+        description: "Go AI & MCP Gateway H24 (mcp-host VM 101)"
+        siteMonitor: http://10.10.20.10:4000/health
     - Strata (Mac Studio):
         icon: mdi-brain
         href: http://10.10.20.100:8080

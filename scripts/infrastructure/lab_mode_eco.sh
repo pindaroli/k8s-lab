@@ -68,6 +68,10 @@ ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensur
 echo "▶️  [Fase 4/4] Esecuzione: ensure_switch_off (verify_truenas_failover=true)..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_switch_off.yml -e verify_truenas_failover=true
 
+# SYNC BIFROST MCP GATEWAY -> ECO
+echo "🔌 [Bifrost MCP] Sincronizzazione server MCP attivi -> ECO..."
+python3 "${SCRIPT_DIR}/sync_bifrost_mcp_mode.py" --mode eco
+
 # NOTIFICA FINALE RIASSUNTIVA DI SUCCESSO
 if is_root_procedure; then
     send_telegram "🎉 <b>${PROCEDURE_NAME} Completato!</b>%0AHomelab in modalità ECO: pve-fw/OPNsense &amp; TrueNAS attivi (failover X710 P3 verificato), K8s/PVE e Extreme disattivati." "Homelab Mode"

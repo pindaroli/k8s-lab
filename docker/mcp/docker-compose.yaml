@@ -334,7 +334,7 @@ services:
       - QBT_PASS=${ARRSTACK_QBT_PASS}
       - BITMAGNET_GRAPHQL_URL=http://10.10.20.50:3333/graphql
       - BITMAGNET_TIMEOUT=30.0
-      - MCP_ALLOWED_HOSTS=10.10.20.10:*,mcp.pindaroli.org:*,10.10.20.50:*,127.0.0.1:*,localhost:*
+      - MCP_ALLOWED_HOSTS=10.10.20.10:*,mcp.pindaroli.org:*,mcp-traefik:*,10.10.20.50:*,127.0.0.1:*,localhost:*
     command: ["--transport", "streamable-http", "--host", "0.0.0.0", "--port", "8080"]
     networks:
       - mcp-network
@@ -359,6 +359,20 @@ services:
     container_name: mcp-ragflow
     image: ghcr.io/pindaroli/ragflow-mcp:1.0.0
     restart: unless-stopped
+    entrypoint:
+      - supergateway
+      - --port
+      - "8080"
+      - --outputTransport
+      - streamableHttp
+      - --streamableHttpPath
+      - /mcp
+      - --healthEndpoint
+      - /healthz
+      - --stateful
+      - --cors
+      - --stdio
+      - /app/.venv/bin/ragflow-claude-mcp
     env_file: .env
     environment:
       - RAGFLOW_BASE_URL=https://ragflow-internal.pindaroli.org
@@ -540,3 +554,80 @@ services:
       timeout: 5s
       retries: 3
       start_period: 5s
+
+  # ============================================================================
+  # 16. BGE-M3 EMBEDDINGS SIDECAR — CPU Sidecar interno per Bifrost
+  # ============================================================================
+  bge-m3-embed:
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:5fc51507788384a3ff965ce5a9e970a26e6d2d8a869c10447834c320018f5f2a
+    container_name: bge-m3-embed
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cpus: "2.0"
+    mem_limit: 1200m
+    volumes:
+      - /opt/mcp-fleet/bge-m3-models:/models:ro
+    command:
+      - "--model"
+      - "/models/bge-m3-Q8_0.gguf"
+      - "--alias"
+      - "bge-m3"
+      - "--embedding"
+      - "--pooling"
+      - "cls"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "-c"
+      - "8192"
+      - "-b"
+      - "8192"
+      - "-ub"
+      - "8192"
+    networks:
+      - mcp-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ============================================================================
+  # 17. BIFROST AI & MCP GATEWAY — H24 su mcp-host (LLM + Embed + MCP Mode-Aware)
+  # ============================================================================
+  bifrost:
+    image: maximhq/bifrost:latest
+    container_name: bifrost
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "4000:4000"
+    env_file: .env
+    mem_limit: 512m
+    environment:
+      APP_PORT: "4000"
+      APP_HOST: "0.0.0.0"
+      APP_DIR: "/app/data"
+      LOG_LEVEL: "info"
+      STRATA_API_KEY: ${STRATA_API_KEY}
+      BIFROST_UI_USERNAME: ${BIFROST_UI_USERNAME}
+      BIFROST_UI_PASSWORD: ${BIFROST_UI_PASSWORD}
+    volumes:
+      - /opt/mcp-fleet/bifrost:/app/data
+    tmpfs:
+      - /app/logs:size=64m,mode=1777
+    depends_on:
+      bge-m3-embed:
+        condition: service_healthy
+    networks:
+      - mcp-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:4000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s

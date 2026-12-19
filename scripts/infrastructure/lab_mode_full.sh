@@ -72,6 +72,10 @@ ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensur
 echo "🌐 [Fase 5/5] Commutazione backend Traefik e DNS Unbound -> FULL (K8s Ingress 10.10.20.56)..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/orbstack_failover.yml -e failover_action=set_backend -e target_mode=full
 
+# SYNC BIFROST MCP GATEWAY -> FULL
+echo "🔌 [Bifrost MCP] Sincronizzazione server MCP attivi -> FULL..."
+python3 "${SCRIPT_DIR}/sync_bifrost_mcp_mode.py" --mode full
+
 # NOTIFICA FINALE RIASSUNTIVA DI SUCCESSO
 if is_root_procedure; then
     send_telegram "🎉 <b>${PROCEDURE_NAME} Completato!</b>%0AIntero Homelab pienamente operativo: pve-fw/OPNsense, Extreme, TrueNAS, Proxmox VE e Kubernetes online al 100%." "Homelab Mode"

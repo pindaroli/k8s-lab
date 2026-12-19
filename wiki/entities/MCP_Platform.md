@@ -20,7 +20,7 @@ provenance:
 
 L'infrastruttura MCP del lab adotta un'architettura **High-Availability H24 su `pve-fw` (`VM 101` `mcp-host`, Debian 13, `10.10.20.10`)**:
 1. **Operatività Ininterrotta H24 (`FULL` / `ECO` / `OFF`)**: L'intera flotta di **14 server MCP** + **`homelab-executor`** + **`mcp-traefik`** risiede in `/opt/mcp-fleet/docker-compose.yaml` sulla VM KVM `101` ospitata su [[PVE_FW]] (`192.168.100.2`), garantendo disponibilità continua anche a rack spento (`lab_mode_off`) senza failover su OrbStack.
-2. **Gateway Unico & DNS Statico Permanente**: `mcp.pindaroli.org`, `executor.pindaroli.org`, `executor-internal.pindaroli.org` e `mcp-host.pindaroli.org` puntano permanentemente a `10.10.20.10` su [[OPNsense]] Unbound (`:8100` MCP Umbrella Gateway + `:443` HTTPS).
+2. **Gateway Unico & DNS Statico Permanente**: `mcp.pindaroli.org`, `executor.pindaroli.org`, `executor-internal.pindaroli.org`, `bifrost.pindaroli.org`, `bifrost-internal.pindaroli.org` e `mcp-host.pindaroli.org` puntano permanentemente a `10.10.20.10` su [[OPNsense]] Unbound (`:8100` MCP Umbrella Gateway diretto per Antigravity, `:4000` Bifrost LLM+MCP mode-aware per Hermes Agent, `:443` HTTPS).
 3. **Disabilitazione Conservativa K8s (Standby Reversibile)**: Nel namespace Kubernetes `mcp-system`, la configurazione Helm (`mcp-gateway-values.yaml`) è mantenuta intatta al 100% nel repository con `replicas: 0` ed `enabled: false`. Nessun file, chart o secret SOPS è stato eliminato.
 4. **Ruolo di MCP Inspector**: Inspector rimane opzionale per collaudo manuale.
 

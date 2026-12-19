@@ -112,14 +112,6 @@ http:
       tls:
         certResolver: cloudflare
 
-    bifrost-https:
-      rule: "Host(`bifrost.pindaroli.org`) || Host(`bifrost-internal.pindaroli.org`)"
-      entryPoints:
-        - websecure
-      service: bifrost-svc
-      tls:
-        certResolver: cloudflare
-
     dozzle-https:
       rule: "Host(`dozzle.pindaroli.org`)"
       entryPoints:
@@ -147,11 +139,6 @@ http:
       loadBalancer:
         servers:
           - url: "http://10.10.20.50:9119"
-
-    bifrost-svc:
-      loadBalancer:
-        servers:
-          - url: "http://10.10.20.50:4000"
 
     dozzle-svc:
       loadBalancer:

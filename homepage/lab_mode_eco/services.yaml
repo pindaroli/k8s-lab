@@ -128,10 +128,10 @@
         icon: hermes.png
         siteMonitor: http://10.10.20.50:9119/api/health
     - Bifrost:
-        href: http://10.10.20.50:4000/
-        description: Go AI Gateway & Model Router (TrueNAS Docker)
+        href: http://10.10.20.10:4000/
+        description: Go AI & MCP Gateway H24 (mcp-host VM 101)
         icon: mdi-bridge
-        siteMonitor: http://10.10.20.50:4000/health
+        siteMonitor: http://10.10.20.10:4000/health
     - Strata (Mac Studio):
         href: http://10.10.20.100:8080
         description: Strata Web UI — Qwen3.8-Flash-Next Q2_0 (Metal 64GB)

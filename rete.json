@@ -44,7 +44,6 @@
         "s3",
         "nas-direct",
         "hermes",
-        "bifrost",
         "dozzle"
       ],
       "memory": "48GB ECC (2x16GB Micron + 2x8GB SK Hynix DDR4 @ 2400 MT/s)",
@@ -587,14 +586,16 @@
       "vm_id": "101",
       "hostname": "mcp-host",
       "domain": "pindaroli.org",
-      "model": "Debian 13 Trixie VM on pve-fw (4 vCPU host / 3 GB RAM / 50 GB LVM-thin)",
+      "model": "Debian 13 Trixie VM on pve-fw (4 vCPU host / 5 GB RAM / 50 GB LVM-thin)",
       "management_ip": "10.10.20.10",
       "default_gateway": "10.10.20.1",
       "dns": "192.168.2.254",
       "aliases": [
         "mcp",
         "executor",
-        "executor-internal"
+        "executor-internal",
+        "bifrost",
+        "bifrost-internal"
       ],
       "interfaces": [
         {
@@ -604,7 +605,7 @@
           "subnet": "10.10.20.0/24",
           "vlan_tag": "20",
           "connected_to": "pve-fw vmbr1 (tag=20)",
-          "notes": "Host dedicato H24 per la flotta di 14 server MCP, homelab-executor (:2222 SSH, /executor) e mcp-traefik (:8100, :443)."
+          "notes": "Host dedicato H24 per la flotta server MCP, homelab-executor (:2222 SSH, /executor), Bifrost AI & MCP Gateway (:4000), bge-m3-embed e mcp-traefik (:8100, :443)."
         }
       ]
     },

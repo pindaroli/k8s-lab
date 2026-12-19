@@ -20,6 +20,14 @@ http:
       tls:
         certResolver: cloudflare
 
+    bifrost-https:
+      rule: "Host(`bifrost.pindaroli.org`) || Host(`bifrost-internal.pindaroli.org`)"
+      entryPoints:
+        - websecure
+      service: bifrost-svc
+      tls:
+        certResolver: cloudflare
+
   services:
     mcp-loopback-svc:
       loadBalancer:
@@ -32,3 +40,8 @@ http:
           flushInterval: "100ms"
         servers:
           - url: "http://homelab-executor:8000"
+
+    bifrost-svc:
+      loadBalancer:
+        servers:
+          - url: "http://bifrost:4000"

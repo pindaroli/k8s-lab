@@ -345,76 +345,6 @@ services:
       - media-net
       - db-bitmagnet-net
 
-  # --- BGE-M3 Embeddings Sidecar ---
-  bge-m3-embed:
-    image: ghcr.io/ggml-org/llama.cpp:server@sha256:5fc51507788384a3ff965ce5a9e970a26e6d2d8a869c10447834c320018f5f2a
-    container_name: bge-m3-embed
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    mem_limit: 1200m
-    volumes:
-      - /mnt/stripe/truenas-docker/bge-m3-models:/models:ro
-    command:
-      - "--model"
-      - "/models/bge-m3-Q8_0.gguf"
-      - "--alias"
-      - "bge-m3"
-      - "--embedding"
-      - "--pooling"
-      - "cls"
-      - "--host"
-      - "0.0.0.0"
-      - "--port"
-      - "8080"
-      - "-c"
-      - "8192"
-      - "-b"
-      - "8192"
-      - "-ub"
-      - "8192"
-    networks:
-      - ai-net
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
-
-  # --- Bifrost AI Gateway (replaces LiteLLM, zero-DB Go gateway) ---
-  bifrost:
-    image: maximhq/bifrost:latest
-    container_name: bifrost
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    ports:
-      - "4000:4000"
-    environment:
-      APP_PORT: "4000"
-      APP_HOST: "0.0.0.0"
-      APP_DIR: "/app/data"
-      LOG_LEVEL: "info"
-      STRATA_API_KEY: ${STRATA_API_KEY}
-      BIFROST_UI_USERNAME: ${BIFROST_UI_USERNAME}
-      BIFROST_UI_PASSWORD: ${BIFROST_UI_PASSWORD}
-    volumes:
-      - /mnt/stripe/truenas-docker/bifrost:/app/data
-    tmpfs:
-      - /app/logs:size=128m,mode=1777
-    depends_on:
-      bge-m3-embed:
-        condition: service_healthy
-    networks:
-      - ai-net
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:4000/health || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
-
   # --- Hermes Agent ---
   hermes-agent:
     image: nousresearch/hermes-agent:v0.22.5
@@ -432,7 +362,7 @@ services:
       HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${HERMES_DASHBOARD_PASSWORD}
       HERMES_DASHBOARD_PASSWORD: ${HERMES_DASHBOARD_PASSWORD}
       HERMES_HOST_NODE: "truenas"
-      OPENAI_API_BASE: "http://bifrost:4000/v1"
+      OPENAI_API_BASE: "http://10.10.20.10:4000/v1"
       OPENAI_API_KEY: "sk-no-key-required"
       BIFROST_API_KEY: "sk-no-key-required"
       KUBECONFIG: "/root/.kube/config"
@@ -450,9 +380,6 @@ services:
       - /mnt/stripe/truenas-docker/hermes/s6/ttyd-run.sh:/etc/services.d/ttyd/run:ro
       - /mnt/stripe/truenas-docker/hermes/web/terminal_proxy.py:/opt/hermes/hermes_cli/terminal_proxy.py:ro
       - /mnt/stripe/truenas-docker/hermes/web/terminal-inject.js:/opt/hermes/hermes_cli/web_dist/terminal-inject.js:ro
-    depends_on:
-      bifrost:
-        condition: service_healthy
     networks:
       - ai-net
     healthcheck:

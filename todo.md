@@ -1,5 +1,13 @@
 # 🚨 ACTIVE INCIDENTS (High Priority)
 
+## 📌 [ ] Bifrost H24 su `mcp-host` (`10.10.20.10`) + MCP Gateway Mode-Aware (`FULL` / `ECO` / `OFF`) [[bifrost-h24-mcp-gateway-mode-aware]]
+- [ ] Fase 0: Adeguamento RAM `VM 101` (`mcp-host`: `3 GiB` → `5 GiB` / `6 GiB` in coordinamento con `LXC 102`) e preparazione `/opt/mcp-fleet/{bifrost,bge-m3-models}`
+- [ ] Fase 1: Deploy parallelo `bifrost` + `bge-m3-embed` (`cpus: "2.0"`) su `mcp-host`, router HTTPS `mcp-traefik` e test API `/mcp` + `PUT /api/mcp/client/{id}`
+- [ ] Fase 2: Creazione `scripts/infrastructure/sync_bifrost_mcp_mode.py` e integrazione idempotente in `lab_mode_{full,eco,off}.sh`
+- [ ] Fase 3: Cutover DNS statico `bifrost*.pindaroli.org` → `10.10.20.10`, aggiornamento `Hermes` (`/v1` + `/mcp`) e test end-to-end (`RAGFlow`, `llmwiki`, `Antigravity` invariato su `:8100`)
+- [ ] Fase 4: Rimozione `bifrost` + `bge-m3-embed` da TrueNAS e OrbStack, aggiornamento Homepage e consolidamento SSoT/Wiki
+- [ ] Fase 5 (Opzionale): Benchmark token Hermes in `FULL` e valutazione `is_code_mode_client: true` selettivo (`truenas`, `arrstack`)
+
 ## 📌 [ ] Antigravity Headless su `pve-fw` (LXC `102`, `10.10.20.11`) [[antigravity-headless-pve-fw-lxc]]
 - [ ] Fase 0: Ridimensionamento prudente RAM di `mcp-host` (VM 101: `4 GiB` → `3 GiB`) e verifica container healthy su `pve-fw`
 - [ ] Fase 1: Provisioning LXC Debian 13 `102` (`antigravity`, `4 GiB` RAM, `25 GiB` `local-lvm`, `10.10.20.11` VLAN 20, utente `olindo` + `linger`)

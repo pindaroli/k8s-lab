@@ -41,7 +41,6 @@ TARGETS = {
             "jellyfin": "10.10.20.56",
             "jellyfin-internal": "10.10.20.56",
             "hermes": "10.10.20.50",
-            "litellm": "10.10.20.50",
             "dozzle": "10.10.20.50",
         },
     },
@@ -53,7 +52,6 @@ TARGETS = {
             "jellyfin": "10.10.20.50",
             "jellyfin-internal": "10.10.20.50",
             "hermes": "10.10.20.50",
-            "litellm": "10.10.20.50",
             "dozzle": "10.10.20.50",
         },
     },
@@ -65,7 +63,6 @@ TARGETS = {
             "jellyfin": "10.10.20.100",
             "jellyfin-internal": "10.10.20.100",
             "hermes": "10.10.20.100",
-            "litellm": "10.10.20.100",
             "dozzle": "10.10.20.100",
         },
     },
@@ -82,7 +79,6 @@ HOST_DESCRIPTIONS = {
     "jellyfin-internal": "Jellyfin Media Server (Internal Ingress)",
     "mcp": "MCP Fleet Traefik Umbrella Gateway (:8100)",
     "hermes": "Hermes Agent AI Gateway & Dashboard (:9119)",
-    "litellm": "LiteLLM Inference Proxy & UI (:4000)",
     "dozzle": "Dozzle Docker Log Viewer (:8888)",
 }
 
