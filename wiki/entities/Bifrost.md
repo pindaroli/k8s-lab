@@ -27,12 +27,13 @@ provenance:
 - **Immagine**: `maximhq/bifrost:latest` (v2.9.2, utente `1000:0`).
 - **Configurazione SSoT**: `docker/truenas/bifrost/config.json` (montata in `/app/data/config.json` su TrueNAS e `:ro` su OrbStack).
 - **Persistenza**: `config_store` SQLite embedded (`/app/data/config.db`); nessun container Postgres dedicato.
-- **Rete Interna Docker**: su `ai-net` (TrueNAS) e `ai-network` (OrbStack) con **alias DNS `litellm`** per compatibilità trasparente verso i client esistenti (`http://litellm:4000/v1`, es. `hermes-main`).
+- **Rete Interna Docker**: su `ai-net` (TrueNAS) e `ai-network` (OrbStack) raggiungibile direttamente come `http://bifrost:4000/v1` (nessun alias `litellm` residuo).
+- **Segreti SOPS**: `secrets-sops/bifrost-secrets.enc.yaml` (`BIFROST_UI_USERNAME`, `BIFROST_UI_PASSWORD`).
 - **Esposizione & Auth**:
   - Healthcheck nativo: `GET /health` → `{"components":{"db_pings":"ok"},"status":"ok"}`.
-  - Web UI Admin: `http://10.10.20.50:4000/` protetta da `governance.auth_config` (`env.LITELLM_UI_USERNAME` / `env.LITELLM_UI_PASSWORD`).
+  - Web UI Admin: `http://10.10.20.50:4000/` protetta da `governance.auth_config` (`env.BIFROST_UI_USERNAME` / `env.BIFROST_UI_PASSWORD`).
   - API inferenza `/v1/*`: aperte in LAN (`enforce_auth_on_inference: false`).
-  - Traefik TrueNAS: `bifrost.pindaroli.org`, `bifrost-internal.pindaroli.org`, più alias retrocompatibili `litellm.pindaroli.org` e `litellm-internal.pindaroli.org`.
+  - Traefik TrueNAS (`bifrost-https` → `bifrost-svc`): `bifrost.pindaroli.org` e `bifrost-internal.pindaroli.org`.
 
 ---
 

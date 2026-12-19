@@ -397,17 +397,15 @@ services:
       APP_DIR: "/app/data"
       LOG_LEVEL: "info"
       STRATA_API_KEY: ${STRATA_API_KEY}
-      LITELLM_UI_USERNAME: ${LITELLM_UI_USERNAME}
-      LITELLM_UI_PASSWORD: ${LITELLM_UI_PASSWORD}
+      BIFROST_UI_USERNAME: ${BIFROST_UI_USERNAME}
+      BIFROST_UI_PASSWORD: ${BIFROST_UI_PASSWORD}
     volumes:
       - /mnt/stripe/truenas-docker/bifrost:/app/data
     depends_on:
       bge-m3-embed:
         condition: service_healthy
     networks:
-      ai-net:
-        aliases:
-          - litellm
+      - ai-net
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:4000/health || exit 1"]
       interval: 10s
@@ -432,9 +430,9 @@ services:
       HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${HERMES_DASHBOARD_PASSWORD}
       HERMES_DASHBOARD_PASSWORD: ${HERMES_DASHBOARD_PASSWORD}
       HERMES_HOST_NODE: "truenas"
-      OPENAI_API_BASE: "http://litellm:4000/v1"
-      OPENAI_API_KEY: ${HERMES_LITELLM_KEY}
-      LITELLM_API_KEY: ${HERMES_LITELLM_KEY}
+      OPENAI_API_BASE: "http://bifrost:4000/v1"
+      OPENAI_API_KEY: "sk-no-key-required"
+      BIFROST_API_KEY: "sk-no-key-required"
       KUBECONFIG: "/root/.kube/config"
       TALOSCONFIG: "/root/.talos/config"
     command: ["hermes", "gateway", "run"]

@@ -112,11 +112,11 @@ http:
       tls:
         certResolver: cloudflare
 
-    litellm-https:
-      rule: "Host(`bifrost.pindaroli.org`) || Host(`bifrost-internal.pindaroli.org`) || Host(`litellm.pindaroli.org`) || Host(`litellm-internal.pindaroli.org`)"
+    bifrost-https:
+      rule: "Host(`bifrost.pindaroli.org`) || Host(`bifrost-internal.pindaroli.org`)"
       entryPoints:
         - websecure
-      service: litellm-svc
+      service: bifrost-svc
       tls:
         certResolver: cloudflare
 
@@ -148,7 +148,7 @@ http:
         servers:
           - url: "http://10.10.20.50:9119"
 
-    litellm-svc:
+    bifrost-svc:
       loadBalancer:
         servers:
           - url: "http://10.10.20.50:4000"

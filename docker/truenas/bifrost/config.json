@@ -90,8 +90,8 @@
   },
   "governance": {
     "auth_config": {
-      "admin_username": "env.LITELLM_UI_USERNAME",
-      "admin_password": "env.LITELLM_UI_PASSWORD",
+      "admin_username": "env.BIFROST_UI_USERNAME",
+      "admin_password": "env.BIFROST_UI_PASSWORD",
       "is_enabled": true
     },
     "routing_rules": [
