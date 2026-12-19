@@ -1,8 +1,8 @@
 ---
 title: "Piano di Migrazione TrueNAS SCALE: 25.10.7 → 27.0.0"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-12-12
 tags:
   - "#plan"

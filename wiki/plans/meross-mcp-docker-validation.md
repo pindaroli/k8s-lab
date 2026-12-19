@@ -1,8 +1,8 @@
 ---
 title: "Piano: Test Locale, Pipeline CI/CD GHCR, Docker TrueNAS & Widget Homepage Meross MCP"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-10-11
 last_updated: 2026-10-15
 tags:

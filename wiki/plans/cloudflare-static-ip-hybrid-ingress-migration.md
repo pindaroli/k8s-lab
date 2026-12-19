@@ -1,9 +1,9 @@
 ---
 title: "Piano: Migrazione a IP Statico 128.116.132.183, Ingress Ibrido Cloudflare e Dismissione Argo Tunnel"
 type: plan
-status: active
+status: archived
 version: "2.0"
-certified_for_ai: true
+certified_for_ai: false
 created_at: 2026-10-31
 updated_at: 2026-10-31
 tags:

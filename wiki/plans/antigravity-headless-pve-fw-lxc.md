@@ -1,8 +1,8 @@
 ---
 title: "Piano: Antigravity Headless su pve-fw (LXC 102)"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-12-19
 tags:
   - "#plan"

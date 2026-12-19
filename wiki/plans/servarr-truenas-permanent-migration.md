@@ -1,8 +1,8 @@
 ---
 title: "Migrazione Definitiva Servarr: K8s -> Docker su TrueNAS"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-09-18
 tags:
   - "#migration"
