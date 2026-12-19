@@ -68,7 +68,7 @@ def main():
     # Trova tutti gli script .py e .sh validi (escludendo se stesso e cartelle di utility/test)
     scripts = []
     my_name = os.path.basename(__file__)
-    exclude_dirs = {"unit-test", "mac-network-fix", "utils"}
+    exclude_dirs = {"unit-test", "utils"}
 
     for root, dirs, files in os.walk(SCRIPT_DIR):
         dirs[:] = [d for d in dirs if not d.startswith('.') and d not in exclude_dirs]

@@ -44,7 +44,7 @@ def verify_configs():
 os.environ["KUBECONFIG"] = KUBECONFIG
 os.environ["TALOSCONFIG"] = TALOSCONFIG
 
-CRITICAL_NAMESPACES = ["kube-system", "arr", "traefik", "metallb-system", "cert-manager", "cnpg-system"]
+CRITICAL_NAMESPACES = ["kube-system", "traefik", "metallb-system", "cert-manager", "cnpg-system", "monitoring", "homepage"]
 
 def run_cmd_clean(cmd):
     # Ritorna l'output pulito (senza warning Talos)

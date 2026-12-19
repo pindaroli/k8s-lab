@@ -24,7 +24,7 @@ from utils.common import (
 SSH_USER = "root"
 
 # Configurazione Asset
-PVE_NODES = {"pve1/pve": "10.10.10.11", "pve2": "10.10.10.21", "pve3": "10.10.10.31"}
+PVE_NODES = {"pve1": "10.10.10.11", "pve2": "10.10.10.21", "pve3": "10.10.10.31"}
 TALOS_IPS = {"CP 01": "10.10.20.141", "CP 02": "10.10.20.142", "CP 03": "10.10.20.143"}
 GATEWAYS = {
     "OPNsense OOB / API (VLAN 99)": get_opnsense_oob_ip(),
@@ -95,10 +95,10 @@ def main():
             # Check Nodes resources
             for i, node in enumerate(nodes):
                 name = node.get('name')
-                # Look up the IP from PVE_NODES mapping (ignoring the "pve1/pve" key quirk if possible, or using node matching)
+                # Look up the IP from PVE_NODES mapping
                 ip = node.get('ip')
                 if not ip:
-                    ip = next((v for k, v in PVE_NODES.items() if name in k), 'N/A')
+                    ip = PVE_NODES.get(name, 'N/A')
 
                 ping_ok = check_ping(ip)
                 api_online = node.get('online') == 1
@@ -119,26 +119,34 @@ def main():
                 else:
                     log_err(f"Nodo '{name}' ({ip}): OFFLINE (Irreaggiungibile via Rete)")
 
-        # 3. Check Core Storage & VMs
+        # 3. Check Core Storage & Services (Bare Metal)
         print_section("CORE STORAGE & SERVICES")
-        if resources:
-            truenas = next((r for r in resources if r.get('vmid') == 1100), None)
-            pbs = next((r for r in resources if r.get('vmid') == 1400), None)
-
-            if truenas and truenas.get('status') == 'running':
-                if check_ping("10.10.20.50"):
-                    log_ok("TrueNAS (VM 1100)  : RUNNING e ONLINE (Ping OK a 10.10.20.50)")
-                else:
-                    log_warn("TrueNAS (VM 1100)  : RUNNING ma NON RISPONDE AL PING (Possibile Booting)")
+        truenas_ip = "10.10.20.50"
+        if check_ping(truenas_ip):
+            zpool_out = run_cmd([
+                "ssh", "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=3",
+                "-o", "BatchMode=yes", f"olindo@{truenas_ip}", "/sbin/zpool status -x"
+            ])
+            if zpool_out and "all pools are healthy" in zpool_out:
+                log_ok(f"TrueNAS Bare Metal ({truenas_ip}): ONLINE (ZFS pool sani)")
+            elif zpool_out:
+                log_warn(f"TrueNAS Bare Metal ({truenas_ip}): ONLINE ma ZFS segnalato -> {zpool_out.strip()}")
             else:
-                log_err("TrueNAS (VM 1100)  : OFFLINE. Lo Storage condiviso NON E' DISPONIBILE.")
-
-            if pbs and pbs.get('status') == 'running':
-                log_ok("Proxmox Backup     : RUNNING (LXC 1400)")
-            else:
-                log_warn("Proxmox Backup     : OFFLINE (LXC 1400)")
+                log_warn(f"TrueNAS Bare Metal ({truenas_ip}): Ping OK ma SSH/zpool non disponibile")
         else:
-            log_warn("Impossibile recuperare lo stato delle VM da Proxmox.")
+            log_err(f"TrueNAS Bare Metal ({truenas_ip}): OFFLINE. Lo Storage condiviso NON E' DISPONIBILE.")
+
+        pbs_ip = "10.10.10.100"
+        pbs_port = 8007
+        if check_ping(pbs_ip):
+            import socket
+            try:
+                with socket.create_connection((pbs_ip, pbs_port), timeout=2):
+                    log_ok(f"Proxmox Backup Server ({pbs_ip}:{pbs_port}): ONLINE (Ping & API)")
+            except OSError:
+                log_warn(f"Proxmox Backup Server ({pbs_ip}): Ping OK ma porta {pbs_port} non raggiungibile")
+        else:
+            log_warn(f"Proxmox Backup Server ({pbs_ip}:{pbs_port}): OFFLINE")
 
         # 4. Check Nodi Talos (Control Planes)
         print_section("TALOS KUBERNETES CONTROL PLANES")

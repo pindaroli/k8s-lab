@@ -16,7 +16,6 @@ STORAGE_JSON_PATH = os.path.join(PROJECT_ROOT, "storage.json")
 
 TRUENAS_IP = "10.10.20.50"
 TRUENAS_USER = "olindo"
-TRUENAS_PASS = "REDACTED_SECRET"  # Prone to change, ideally env var
 
 def fetch_exports():
     """Fetches /etc/exports from TrueNAS using the helper script."""
@@ -26,7 +25,7 @@ def fetch_exports():
     if os.path.exists(script_path):
         os.chmod(script_path, 0o755)
 
-    stdout = run_cmd([script_path, TRUENAS_IP, TRUENAS_USER, TRUENAS_PASS])
+    stdout = run_cmd([script_path, TRUENAS_IP, TRUENAS_USER])
     if stdout is None:
         print(f"Error fetching exports from TrueNAS ({TRUENAS_IP})")
         sys.exit(1)
