@@ -177,7 +177,7 @@
               suffix: " V"
             - field: current_a
               label: Corrente
-              format: number
+              format: float
               suffix: " A"
     - Presa Switch Extreme:
         href: http://mcp.pindaroli.org:8100/tuya/docs
@@ -198,7 +198,7 @@
               suffix: " V"
             - field: current_a
               label: Corrente
-              format: number
+              format: float
               suffix: " A"
 
 

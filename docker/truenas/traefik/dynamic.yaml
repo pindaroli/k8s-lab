@@ -113,7 +113,7 @@ http:
         certResolver: cloudflare
 
     litellm-https:
-      rule: "Host(`litellm.pindaroli.org`) || Host(`litellm-internal.pindaroli.org`)"
+      rule: "Host(`bifrost.pindaroli.org`) || Host(`bifrost-internal.pindaroli.org`) || Host(`litellm.pindaroli.org`) || Host(`litellm-internal.pindaroli.org`)"
       entryPoints:
         - websecure
       service: litellm-svc

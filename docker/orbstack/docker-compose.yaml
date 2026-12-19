@@ -6,7 +6,7 @@
 #              - traefik (:8100 Umbrella Gateway MCP)
 #              - I 5 Server MCP attivi a rack spento: opnsense, gemini-deepsearch,
 #                kef, github, meross
-#              - litellm (:4000 Stateless Zero-DB con LITELLM_MASTER_KEY=${HERMES_LITELLM_KEY})
+#              - bifrost (:4000 Go AI Gateway, SQLite embedded, alias rete litellm)
 #              - hermes-agent (:9119 con stato sincronizzato via rsync in ~/.homelab-failover/hermes-data)
 #              - dozzle (:8888 Log Viewer connesso via socket-proxy)
 # ==============================================================================
@@ -177,45 +177,49 @@ services:
       retries: 5
       start_period: 15s
 
-  litellm:
-    image: ghcr.io/berriai/litellm:1.106.2
-    container_name: litellm
+  bifrost:
+    image: maximhq/bifrost:latest
+    container_name: bifrost
     restart: "no"
     ports:
       - "4000:4000"
     env_file: ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/.env
-    mem_limit: 768m
+    mem_limit: 512m
     environment:
-      LITELLM_MASTER_KEY: ${HERMES_LITELLM_KEY}
-      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
-      UI_USERNAME: ${LITELLM_UI_USERNAME:-admin}
-      UI_PASSWORD: ${LITELLM_UI_PASSWORD}
+      APP_PORT: "4000"
+      APP_HOST: "0.0.0.0"
+      APP_DIR: "/app/data"
+      LOG_LEVEL: "info"
       STRATA_API_KEY: ${STRATA_API_KEY}
+      LITELLM_UI_USERNAME: ${LITELLM_UI_USERNAME:-admin}
+      LITELLM_UI_PASSWORD: ${LITELLM_UI_PASSWORD}
     extra_hosts:
       - "host.docker.internal:host-gateway"
       - "olindo-macstudio.pindaroli.org:host-gateway"
     volumes:
-      - ${ROOT_DIR:-/Users/olindo/prj/k8s-lab}/docker/truenas/litellm/config.yaml:/app/config.yaml:ro
-    command: ["--config", "/app/config.yaml", "--port", "4000"]
+      - ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/bifrost:/app/data
+      - ${ROOT_DIR:-/Users/olindo/prj/k8s-lab}/docker/truenas/bifrost/config.json:/app/data/config.json:ro
     depends_on:
       bge-m3-embed:
         condition: service_healthy
     networks:
-      - ai-network
+      ai-network:
+        aliases:
+          - litellm
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=orbstack-ai-network"
       - "traefik.http.routers.litellm-https.entrypoints=websecure"
-      - "traefik.http.routers.litellm-https.rule=Host(`litellm.pindaroli.org`) || Host(`litellm-internal.pindaroli.org`)"
+      - "traefik.http.routers.litellm-https.rule=Host(`bifrost.pindaroli.org`) || Host(`bifrost-internal.pindaroli.org`) || Host(`litellm.pindaroli.org`) || Host(`litellm-internal.pindaroli.org`)"
       - "traefik.http.routers.litellm-https.tls=true"
       - "traefik.http.routers.litellm-https.tls.certresolver=cloudflare"
       - "traefik.http.services.litellm-https.loadbalancer.server.port=4000"
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:4000/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 3
-      start_period: 20s
+      start_period: 15s
 
   # ============================================================================
   # 9. HERMES AGENT (HermesMain) — Porta Host 9119 (Multi-Agente & v0.22.5)
@@ -251,7 +255,7 @@ services:
       - ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/hermes/web/terminal_proxy.py:/opt/hermes/hermes_cli/terminal_proxy.py:ro
       - ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/hermes/web/terminal-inject.js:/opt/hermes/hermes_cli/web_dist/terminal-inject.js:ro
     depends_on:
-      litellm:
+      bifrost:
         condition: service_healthy
     networks:
       - ai-network

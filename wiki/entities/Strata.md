@@ -21,7 +21,7 @@ provenance:
 
 # Strata LLM Fleet
 
-L'infrastruttura di inferenza locale dell'homelab è basata su **Strata** (`Niko1221/Strata`), in sostituzione integrale del precedente stack Ollama ([[Ollama]] dismesso), con routing centralizzato via [[LiteLLM]] e sidecar dedicato CPU per gli embeddings (`bge-m3-embed`).
+L'infrastruttura di inferenza locale dell'homelab è basata su **Strata** (`Niko1221/Strata`), in sostituzione integrale del precedente stack Ollama ([[Ollama]] dismesso), con routing centralizzato via [[Bifrost]] e sidecar dedicato CPU per gli embeddings (`bge-m3-embed`).
 
 ## 1. Censimento Nodi e Risorse
 
@@ -39,4 +39,4 @@ L'infrastruttura di inferenza locale dell'homelab è basata su **Strata** (`Niko
 ## 2. Sicurezza & Orchestrazione
 - **Autenticazione**: `STRATA_API_KEY` cifrata in `secrets-sops/strata-secrets.enc.yaml` e proiettata in `/etc/strata/strata.env` (CT 300) e nel plist `launchd` (Mac Studio).
 - **Orchestrazione PVE3 (`lxc-steam`)**: `scripts/infrastructure/lxc-steam-hook.sh` arresta automaticamente CT 300 all'avvio di `lxc-steam` (CT 301) e lo riavvia allo stop.
-- **Embeddings**: gestiti dal sidecar CPU `bge-m3-embed` (`llama.cpp:server` con `bge-m3-Q8_0.gguf`, `--pooling cls`, 1024 dimensioni) accanto a LiteLLM in `docker/truenas` e `docker/orbstack`.
+- **Embeddings**: gestiti dal sidecar CPU `bge-m3-embed` (`llama.cpp:server` con `bge-m3-Q8_0.gguf`, `--pooling cls`, 1024 dimensioni) accanto a Bifrost in `docker/truenas` e `docker/orbstack`.

@@ -44,7 +44,7 @@
         "s3",
         "nas-direct",
         "hermes",
-        "litellm",
+        "bifrost",
         "dozzle"
       ],
       "memory": "48GB ECC (2x16GB Micron + 2x8GB SK Hynix DDR4 @ 2400 MT/s)",

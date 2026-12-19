@@ -76,7 +76,7 @@
               suffix: " V"
             - field: current_a
               label: Corrente
-              format: number
+              format: float
               suffix: " A"
     - Presa Switch Extreme:
         icon: mdi-power-socket-eu
@@ -97,5 +97,5 @@
               suffix: " V"
             - field: current_a
               label: Corrente
-              format: number
+              format: float
               suffix: " A"

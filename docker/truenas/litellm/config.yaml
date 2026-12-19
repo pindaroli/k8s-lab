@@ -6,16 +6,16 @@ model_list:
       api_base: http://olindo-macstudio.pindaroli.org:8080/v1
       api_key: os.environ/STRATA_API_KEY
       order: 1
-      timeout: 120
-      stream_timeout: 60
+      timeout: 300
+      stream_timeout: 180
   - model_name: big-chat
     litellm_params:
       model: openai/qwen3.6-35b-a3b-ud-q4_k_xl
       api_base: http://lxc-strata.pindaroli.org:8080/v1
       api_key: os.environ/STRATA_API_KEY
       order: 2
-      timeout: 10
-      stream_timeout: 15
+      timeout: 300
+      stream_timeout: 180
 
   # 2. big-alt — Mac Studio Order 1, PVE3 lxc-strata Order 2
   - model_name: big-alt
@@ -24,16 +24,16 @@ model_list:
       api_base: http://olindo-macstudio.pindaroli.org:8080/v1
       api_key: os.environ/STRATA_API_KEY
       order: 1
-      timeout: 120
-      stream_timeout: 60
+      timeout: 300
+      stream_timeout: 180
   - model_name: big-alt
     litellm_params:
       model: openai/qwen3.6-35b-a3b-ud-q4_k_xl
       api_base: http://lxc-strata.pindaroli.org:8080/v1
       api_key: os.environ/STRATA_API_KEY
       order: 2
-      timeout: 10
-      stream_timeout: 15
+      timeout: 300
+      stream_timeout: 180
 
   # 3. vision — Strata Native Vision GPU (Mac Studio Order 1, PVE3 lxc-strata Order 2)
   - model_name: vision
@@ -42,16 +42,16 @@ model_list:
       api_base: http://olindo-macstudio.pindaroli.org:8080/v1
       api_key: os.environ/STRATA_API_KEY
       order: 1
-      timeout: 120
-      stream_timeout: 60
+      timeout: 300
+      stream_timeout: 180
   - model_name: vision
     litellm_params:
       model: openai/qwen3.6-35b-a3b-ud-q4_k_xl
       api_base: http://lxc-strata.pindaroli.org:8080/v1
       api_key: os.environ/STRATA_API_KEY
       order: 2
-      timeout: 10
-      stream_timeout: 15
+      timeout: 300
+      stream_timeout: 180
 
   # 4. vision-light — Strata Native Vision GPU
   - model_name: vision-light
@@ -60,16 +60,16 @@ model_list:
       api_base: http://olindo-macstudio.pindaroli.org:8080/v1
       api_key: os.environ/STRATA_API_KEY
       order: 1
-      timeout: 60
-      stream_timeout: 30
+      timeout: 120
+      stream_timeout: 60
   - model_name: vision-light
     litellm_params:
       model: openai/qwen3.6-35b-a3b-ud-q4_k_xl
       api_base: http://lxc-strata.pindaroli.org:8080/v1
       api_key: os.environ/STRATA_API_KEY
       order: 2
-      timeout: 10
-      stream_timeout: 15
+      timeout: 120
+      stream_timeout: 60
 
   # 5. embed — Sidecar CPU dedicato llama-server (BAAI/bge-m3 Q8_0, 1024 dim)
   - model_name: embed
@@ -82,8 +82,11 @@ model_list:
 router_settings:
   model_group_alias:
     chat: big-chat
+  num_retries: 0
   allowed_fails: 1
-  cooldown_time: 30
+  allowed_fails_policy:
+    TimeoutErrorAllowedFails: 100
+  cooldown_time: 60
 
 general_settings:
   pass_through_endpoints:

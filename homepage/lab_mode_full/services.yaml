@@ -26,11 +26,11 @@
         description: Enterprise RAG & DeepDoc Document Intelligence (Internal)
         icon: https://raw.githubusercontent.com/infiniflow/ragflow/main/web/public/logo.svg
         siteMonitor: http://ragflow.ragflow-system.svc.cluster.local:80/
-    - LiteLLM:
-        href: http://10.10.20.50:4000/ui
-        description: LLM Gateway & Model Proxy Admin UI (TrueNAS Docker)
-        icon: sh-litellm
-        siteMonitor: http://10.10.20.50:4000/health/liveliness
+    - Bifrost:
+        href: http://10.10.20.50:4000/
+        description: Go AI Gateway & Model Router (TrueNAS Docker)
+        icon: mdi-bridge
+        siteMonitor: http://10.10.20.50:4000/health
     - Strata (Mac Studio):
         href: http://10.10.20.100:8080
         description: Strata Web UI — Qwen3.8-Flash-Next Q2_0 (Metal 64GB)
@@ -201,7 +201,7 @@
               suffix: " V"
             - field: current_a
               label: Corrente
-              format: number
+              format: float
               suffix: " A"
     - Presa Switch Extreme:
         href: http://mcp.pindaroli.org:8100/tuya/docs
@@ -222,7 +222,7 @@
               suffix: " V"
             - field: current_a
               label: Corrente
-              format: number
+              format: float
               suffix: " A"
 
 

@@ -1,6 +1,9 @@
 ---
 title: "LiteLLM (AI Inference Gateway & Router)"
-last_updated: "2026-12-13"
+status: archived
+certified_for_ai: false
+superseded_by: "[[Bifrost]]"
+last_updated: "2026-12-19"
 confidence: "High"
 tags:
   - "#litellm"
@@ -14,6 +17,8 @@ provenance:
   - "docker/orbstack/docker-compose.yaml"
   - "wiki/plans/ollama-to-strata-fleet-migration.md"
 ---
+
+> [!NOTE] Entità archiviata: **LiteLLM** (+ `litellm-postgres`) è stato sostituito da **[[Bifrost]]** (`maximhq/bifrost:latest`, v2.9.2) su TrueNAS e OrbStack il 2026-12-19. Le directory dati su TrueNAS sono conservate su disco per eventuale rollback.
 
 # LiteLLM (LLM Inference Gateway & High-Availability Router)
 

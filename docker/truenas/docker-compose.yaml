@@ -345,28 +345,7 @@ services:
       - media-net
       - db-bitmagnet-net
 
-  # --- LiteLLM Dedicated Database ---
-  litellm-postgres:
-    image: postgres:16-alpine
-    container_name: litellm-postgres
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    environment:
-      POSTGRES_DB: litellm
-      POSTGRES_USER: litellm
-      POSTGRES_PASSWORD: ${LITELLM_DB_PASSWORD}
-    volumes:
-      - /mnt/stripe/truenas-docker/litellm-postgres:/var/lib/postgresql/data
-    networks:
-      - db-litellm-net
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U litellm -d litellm"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
-
-  # --- LiteLLM Proxy ---
+  # --- BGE-M3 Embeddings Sidecar ---
   bge-m3-embed:
     image: ghcr.io/ggml-org/llama.cpp:server@sha256:5fc51507788384a3ff965ce5a9e970a26e6d2d8a869c10447834c320018f5f2a
     container_name: bge-m3-embed
@@ -403,38 +382,38 @@ services:
       retries: 5
       start_period: 15s
 
-  litellm:
-    image: ghcr.io/berriai/litellm:1.106.2
-    container_name: litellm
+  # --- Bifrost AI Gateway (replaces LiteLLM, zero-DB Go gateway) ---
+  bifrost:
+    image: maximhq/bifrost:latest
+    container_name: bifrost
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     ports:
       - "4000:4000"
     environment:
-      DATABASE_URL: "postgresql://litellm:${LITELLM_DB_PASSWORD}@litellm-postgres:5432/litellm"
-      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
-      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
-      UI_USERNAME: ${LITELLM_UI_USERNAME}
-      UI_PASSWORD: ${LITELLM_UI_PASSWORD}
+      APP_PORT: "4000"
+      APP_HOST: "0.0.0.0"
+      APP_DIR: "/app/data"
+      LOG_LEVEL: "info"
       STRATA_API_KEY: ${STRATA_API_KEY}
+      LITELLM_UI_USERNAME: ${LITELLM_UI_USERNAME}
+      LITELLM_UI_PASSWORD: ${LITELLM_UI_PASSWORD}
     volumes:
-      - /mnt/stripe/truenas-docker/litellm/config.yaml:/app/config.yaml:ro
-    command: ["--config", "/app/config.yaml", "--port", "4000"]
+      - /mnt/stripe/truenas-docker/bifrost:/app/data
     depends_on:
-      litellm-postgres:
-        condition: service_healthy
       bge-m3-embed:
         condition: service_healthy
     networks:
-      - ai-net
-      - db-litellm-net
+      ai-net:
+        aliases:
+          - litellm
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness')"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:4000/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 60s
+      start_period: 15s
 
   # --- Hermes Agent ---
   hermes-agent:
@@ -472,7 +451,7 @@ services:
       - /mnt/stripe/truenas-docker/hermes/web/terminal_proxy.py:/opt/hermes/hermes_cli/terminal_proxy.py:ro
       - /mnt/stripe/truenas-docker/hermes/web/terminal-inject.js:/opt/hermes/hermes_cli/web_dist/terminal-inject.js:ro
     depends_on:
-      litellm:
+      bifrost:
         condition: service_healthy
     networks:
       - ai-net
@@ -569,10 +548,6 @@ networks:
     driver: bridge
   db-bitmagnet-net:
     name: truenas-bitmagnet-net
-    driver: bridge
-    internal: true
-  db-litellm-net:
-    name: truenas-litellm-net
     driver: bridge
     internal: true
   truenas-socket-proxy:
