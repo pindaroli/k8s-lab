@@ -1,0 +1,310 @@
+---
+# ==============================================================================
+# Playbook: configure_strata_fleet.yml
+# Progetto: Homelab k8s-lab
+# Descrizione: Configurazione dichiarativa della flotta Strata (pve3, lxc-strata e mac)
+#              avente rete.json come Single Source of Truth e SOPS per STRATA_API_KEY.
+# ==============================================================================
+
+- name: "Configura Persistenza Kernel AMDGPU GTT/TTM (54 GiB) su PVE3"
+  hosts: 10.10.10.31
+  gather_facts: false
+  tasks:
+    - name: "Configura /etc/modprobe.d/amdgpu.conf su PVE3"
+      ansible.builtin.copy:
+        dest: /etc/modprobe.d/amdgpu.conf
+        content: |
+          # Ansible Managed - DO NOT EDIT MANUALLY
+          # 54 GiB GTT size e TTM limits per AMD Radeon 890M APU
+          options amdgpu gttsize=55296
+          options ttm pages_limit=14155776 page_pool_size=14155776
+        owner: root
+        group: root
+        mode: '0644'
+      notify:
+        - "Aggiorna initramfs su PVE3"
+        - "Aggiorna proxmox-boot-tool su PVE3"
+
+    - name: "Leggi /etc/kernel/cmdline attuale su PVE3"
+      ansible.builtin.slurp:
+        src: /etc/kernel/cmdline
+      register: current_cmdline_raw
+
+    - name: "Calcola e applica /etc/kernel/cmdline con parametri GTT/TTM"
+      vars:
+        base_cmdline: "{{ (current_cmdline_raw.content | b64decode | trim) | regex_replace('\\s+amdgpu\\.gttsize=\\S+', '') | regex_replace('\\s+ttm\\.pages_limit=\\S+', '') | regex_replace('\\s+ttm\\.page_pool_size=\\S+', '') }}"
+        target_cmdline: "{{ base_cmdline }} amdgpu.gttsize=55296 ttm.pages_limit=14155776 ttm.page_pool_size=14155776"
+      ansible.builtin.copy:
+        dest: /etc/kernel/cmdline
+        content: "{{ target_cmdline }}\n"
+        owner: root
+        group: root
+        mode: '0644'
+      notify:
+        - "Aggiorna initramfs su PVE3"
+        - "Aggiorna proxmox-boot-tool su PVE3"
+
+  handlers:
+    - name: "Aggiorna initramfs su PVE3"
+      ansible.builtin.command: update-initramfs -u -k all
+
+    - name: "Aggiorna proxmox-boot-tool su PVE3"
+      ansible.builtin.command: proxmox-boot-tool refresh
+
+
+- name: "Configura Strata su lxc-strata (PVE3 CT 300)"
+  hosts: lxc-strata
+  gather_facts: false
+  tasks:
+    - name: "Carica Single Source of Truth (rete.json)"
+      ansible.builtin.set_fact:
+        network_registry: "{{ lookup('file', playbook_dir + '/../../../rete.json') | from_json }}"
+      delegate_to: localhost
+      run_once: true
+
+    - name: "Decifra STRATA_API_KEY da SOPS"
+      ansible.builtin.set_fact:
+        strata_api_key: "{{ (lookup('pipe', 'sops -d ' + playbook_dir + '/../../../secrets-sops/strata-secrets.enc.yaml') | from_yaml).stringData.STRATA_API_KEY }}"
+      delegate_to: localhost
+      run_once: true
+      no_log: true
+
+    - name: "Estrai configurazione servizio strata per lxc-strata"
+      ansible.builtin.set_fact:
+        strata_svc: >-
+          {{
+            (network_registry.nodi | selectattr('id', 'equalto', 'lxc-strata') | first).services
+            | selectattr('id', 'equalto', 'strata') | first
+          }}
+
+    - name: "Assicura directory /root/.config/strata e /etc/strata"
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "/root/.config/strata", mode: "0755" }
+        - { path: "/etc/strata", mode: "0700" }
+
+    - name: "Scrivi /root/.config/strata/run-defaults.json"
+      ansible.builtin.copy:
+        dest: /root/.config/strata/run-defaults.json
+        content: "{{ strata_svc.run_defaults | to_nice_json }}\n"
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: "Scrivi /etc/strata/strata.env con STRATA_API_KEY"
+      ansible.builtin.copy:
+        dest: /etc/strata/strata.env
+        content: |
+          STRATA_API_KEY={{ strata_api_key }}
+          STRATA_EXPERIMENTAL_GFX1150=1
+        owner: root
+        group: root
+        mode: '0600'
+      no_log: true
+      notify:
+        - "Restart strata service (lxc-strata)"
+
+    - name: "Allinea run_defaults nel config JSON di lxc-strata"
+      ansible.builtin.shell: |
+        python3 -c '
+        import json, sys
+        path = "/opt/Strata/terminal/strata-qwen36-ud-q4_k_xl.json"
+        desired = json.loads(sys.argv[1])
+        with open(path) as f:
+            cfg = json.load(f)
+        changed = False
+        for k, v in desired.items():
+            if cfg.get(k) != v:
+                cfg[k] = v
+                changed = True
+        if changed:
+            with open(path, "w") as f:
+                json.dump(cfg, f, indent=1)
+                f.write("\n")
+            print("CHANGED")
+        ' '{{ strata_svc.run_defaults | to_json }}'
+      register: cfg_merge_lxc
+      changed_when: "'CHANGED' in cfg_merge_lxc.stdout"
+      notify:
+        - "Restart strata service (lxc-strata)"
+
+    - name: "Ferma eventuale processo server.py manuale prima di avviare systemd"
+      ansible.builtin.shell: "if ! systemctl is-active --quiet strata; then pid=$(pgrep -f '[s]erve/server.py' || true); [ -n \"$pid\" ] && kill $pid || true; fi"
+      changed_when: false
+
+    - name: "Installa /etc/systemd/system/strata.service"
+      ansible.builtin.template:
+        src: templates/strata.service.j2
+        dest: /etc/systemd/system/strata.service
+        owner: root
+        group: root
+        mode: '0644'
+      notify:
+        - "Reload systemd daemon (lxc-strata)"
+        - "Restart strata service (lxc-strata)"
+
+    - name: "Abilita e assicura avvio di strata.service"
+      ansible.builtin.systemd:
+        name: strata
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: "Esegui flush immediato degli handler se modificato"
+      ansible.builtin.meta: flush_handlers
+
+    - name: "Health Check API /v1/status su lxc-strata"
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ strata_svc.port }}/v1/status"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ strata_api_key }}"
+        status_code: 200
+        return_content: true
+      no_log: true
+      register: health_lxc
+      retries: 30
+      delay: 3
+      until: health_lxc.status == 200 and (health_lxc.json.loaded | default(false))
+      when: not ansible_check_mode
+
+  handlers:
+    - name: "Reload systemd daemon (lxc-strata)"
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: "Restart strata service (lxc-strata)"
+      ansible.builtin.systemd:
+        name: strata
+        state: restarted
+
+
+- name: "Configura Strata su Mac Studio (Localhost)"
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: "Carica Single Source of Truth (rete.json)"
+      ansible.builtin.set_fact:
+        network_registry: "{{ lookup('file', playbook_dir + '/../../../rete.json') | from_json }}"
+
+    - name: "Decifra STRATA_API_KEY da SOPS"
+      ansible.builtin.set_fact:
+        strata_api_key: "{{ (lookup('pipe', 'sops -d ' + playbook_dir + '/../../../secrets-sops/strata-secrets.enc.yaml') | from_yaml).stringData.STRATA_API_KEY }}"
+      no_log: true
+
+    - name: "Estrai configurazione servizio strata per mac studio"
+      ansible.builtin.set_fact:
+        home_dir: "{{ lookup('env', 'HOME') }}"
+        strata_svc: >-
+          {{
+            (network_registry.nodi | selectattr('id', 'equalto', 'mac studio') | first).services
+            | selectattr('id', 'equalto', 'strata') | first
+          }}
+
+    - name: "Assicura directory ~/.config/strata e ~/Library/LaunchAgents"
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0755'
+      loop:
+        - "{{ home_dir }}/.config/strata"
+        - "{{ home_dir }}/Library/LaunchAgents"
+
+    - name: "Scrivi ~/.config/strata/run-defaults.json"
+      ansible.builtin.copy:
+        dest: "{{ home_dir }}/.config/strata/run-defaults.json"
+        content: "{{ strata_svc.run_defaults | to_nice_json }}\n"
+        mode: '0644'
+
+    - name: "Allinea run_defaults nel config JSON del profilo Mac"
+      ansible.builtin.shell: |
+        python3 -c '
+        import json, sys, os
+        path = os.path.expanduser("~/.local/state/strata/launch/q2_0-128k.json")
+        desired = json.loads(sys.argv[1])
+        with open(path) as f:
+            cfg = json.load(f)
+        changed = False
+        for k, v in desired.items():
+            if cfg.get(k) != v:
+                cfg[k] = v
+                changed = True
+        if changed:
+            with open(path, "w") as f:
+                json.dump(cfg, f, indent=1)
+                f.write("\n")
+            print("CHANGED")
+        ' '{{ strata_svc.run_defaults | to_json }}'
+      register: cfg_merge_mac
+      changed_when: "'CHANGED' in cfg_merge_mac.stdout"
+      notify:
+        - "Restart strata service (mac)"
+
+    - name: "Installa ~/Library/LaunchAgents/org.pindaroli.strata.plist"
+      ansible.builtin.template:
+        src: templates/org.pindaroli.strata.plist.j2
+        dest: "{{ home_dir }}/Library/LaunchAgents/org.pindaroli.strata.plist"
+        mode: '0644'
+      vars:
+        plist_label: "org.pindaroli.strata"
+      no_log: true
+      notify:
+        - "Restart strata service (mac)"
+
+    - name: "Verifica se org.pindaroli.strata è caricato in launchd"
+      ansible.builtin.command: "launchctl list org.pindaroli.strata"
+      register: launchd_check
+      failed_when: false
+      changed_when: false
+
+    - name: "Bootstrap iniziale org.pindaroli.strata se non attivo"
+      ansible.builtin.command: "launchctl bootstrap gui/{{ lookup('pipe', 'id -u') }} {{ home_dir }}/Library/LaunchAgents/org.pindaroli.strata.plist"
+      when: launchd_check.rc != 0 and not ansible_check_mode
+
+    - name: "Esegui flush immediato degli handler se modificato"
+      ansible.builtin.meta: flush_handlers
+
+    - name: "Health Check API /v1/status su Mac Studio"
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ strata_svc.port }}/v1/status"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ strata_api_key }}"
+        status_code: 200
+        return_content: true
+      no_log: true
+      register: health_mac
+      retries: 20
+      delay: 3
+      until: health_mac.status == 200
+      when: not ansible_check_mode
+
+    - name: "Configura connessioni strata monitor (mac-strata e pve3-strata)"
+      ansible.builtin.shell: |
+        set -e
+        existing=$({{ home_dir }}/.local/bin/strata connection list --output json 2>/dev/null || echo "[]")
+        if ! echo "$existing" | grep -q '"mac-strata"'; then
+          {{ home_dir }}/.local/bin/strata connection create mac-strata --url http://127.0.0.1:8080 --credential-env STRATA_API_KEY
+          echo "CREATED mac-strata"
+        fi
+        if ! echo "$existing" | grep -q '"pve3-strata"'; then
+          {{ home_dir }}/.local/bin/strata connection create pve3-strata --url http://127.0.0.1:18080 --credential-env STRATA_API_KEY
+          echo "CREATED pve3-strata"
+        fi
+      register: conn_reg
+      changed_when: "'CREATED' in conn_reg.stdout"
+
+  handlers:
+    - name: "Restart strata service (mac)"
+      ansible.builtin.shell: |
+        uid=$(id -u)
+        plist="{{ home_dir }}/Library/LaunchAgents/org.pindaroli.strata.plist"
+        launchctl bootout gui/${uid}/org.pindaroli.strata 2>/dev/null || true
+        sleep 1
+        launchctl bootstrap gui/${uid} "${plist}"

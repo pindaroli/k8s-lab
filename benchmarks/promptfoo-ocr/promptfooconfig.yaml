@@ -5,8 +5,8 @@ providers:
   - id: "openai:chat:qwen2.5vl:7b-q4_K_M"
     label: "mac-local:qwen2.5vl:7b"
     config:
-      apiBaseUrl: "http://127.0.0.1:11434/v1"
-      apiKey: "ollama"
+      apiBaseUrl: "http://127.0.0.1:8080/v1"
+      apiKey: "sk-local"
       temperature: 0.0
       max_tokens: 4096
 

@@ -5,6 +5,15 @@
         href: http://hermes.pindaroli.org:9119
         description: "Autonomous Agent Gateway & Web Dashboard"
         siteMonitor: http://hermes-agent:9119/api/health
+    - Strata (Mac Studio):
+        icon: mdi-brain
+        href: http://10.10.20.100:8080
+        description: "Strata Web UI — Qwen3.8-Flash-Next Q2_0 (Metal 64GB)"
+        siteMonitor: http://10.10.20.100:8080/
+    - Antigravity (pve-fw):
+        icon: sh-google-antigravity
+        href: https://antigravity.google.com
+        description: "Antigravity Headless Remote Control — pve-fw-antigravity (LXC 102)"
 
 - Infrastruttura & Routing:
     - Dozzle:

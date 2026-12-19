@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # run_promptfoo.sh - Benchmark Runner per Suite OCR Promptfoo
-# Homelab PVE3 / CT 300 - Qwen2.5-VL su llama-server vs Ollama
+# Homelab PVE3 / CT 300 - Qwen2.5-VL su llama-server / Strata
 # ==============================================================================
 set -euo pipefail
 
@@ -16,8 +16,8 @@ CONFIG_FILE="${SCRIPT_DIR}/promptfooconfig.yaml"
 mkdir -p "${REPORTS_DIR}"
 
 TIMESTAMP=$(date +"%Y%m%d-%H%M%S")
-REPORT_JSON="${REPORTS_DIR}/report-lxc-ollama-ocr-promptfoo-54gb-${TIMESTAMP}.json"
-REPORT_HTML="${REPORTS_DIR}/report-lxc-ollama-ocr-promptfoo-54gb-${TIMESTAMP}.html"
+REPORT_JSON="${REPORTS_DIR}/report-lxc-strata-ocr-promptfoo-54gb-${TIMESTAMP}.json"
+REPORT_HTML="${REPORTS_DIR}/report-lxc-strata-ocr-promptfoo-54gb-${TIMESTAMP}.html"
 
 ACTION="${1:-eval}"
 

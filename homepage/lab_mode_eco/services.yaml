@@ -31,11 +31,6 @@
         description: TrueNAS SCALE Bare Metal (Storage Engine)
         icon: https://www.svgrepo.com/show/331613/truenas.svg
         siteMonitor: https://10.10.20.50:8443
-    - Garage:
-        href: http://10.10.20.50:3903/health
-        description: S3 Object Storage (TrueNAS Docker)
-        icon: garage.png
-        siteMonitor: http://10.10.20.50:3903/health
     - Scrutiny:
         href: http://10.10.20.50:31054
         description: Hard Drive Health & S.M.A.R.T. Monitoring
@@ -137,3 +132,17 @@
         description: LLM Gateway & Model Proxy Admin UI (TrueNAS Docker)
         icon: sh-litellm
         siteMonitor: http://10.10.20.50:4000/health/liveliness
+    - Strata (Mac Studio):
+        href: http://10.10.20.100:8080
+        description: Strata Web UI — Qwen3.8-Flash-Next Q2_0 (Metal 64GB)
+        icon: mdi-brain
+        siteMonitor: http://10.10.20.100:8080/
+    - Strata (PVE3 CT 300):
+        href: http://10.10.20.33:8080
+        description: Strata Web UI — Qwen3.6-35B-A3B (ROCm HIP Radeon 890M)
+        icon: mdi-chip
+        siteMonitor: http://10.10.20.33:8080/
+    - Antigravity (pve-fw):
+        href: https://antigravity.google.com
+        description: Antigravity Headless Remote Control — pve-fw-antigravity (LXC 102)
+        icon: sh-google-antigravity

@@ -22,14 +22,14 @@ ragflow:
         postgres:
             name: rag_flow
             user: ragflow
-            password: ENC[AES256_GCM,data:OQQvmKB5a+l9Y46fMzQ/IXbek6auv9Bztjc0HgYw,iv:EELhsy8oi/h7tfK1tnrjrvjiOlUFCRKVigH84LgRWlU=,tag:2PqbIZp8/Ma77W4jys5HNg==,type:str]
+            password: ENC[AES256_GCM,data:u2++Uqmzwi+Ea3lK5yIKte0sWylnMVuMTr3yb6jh,iv:fWzZWlMZooe8WPJcaON5pID8038AoPSbay9xjPxXeik=,tag:jP7Susf41adcwPMOrwgJJg==,type:str]
             host: postgres-main-rw.cnpg-system.svc.cluster.local
             port: 5432
             max_connections: 100
             stale_timeout: 30
         s3:
-            access_key: GKa73f49d96bda5d51199ff4b1
-            secret_key: 149b3234c684c860cbeff31c14f61bd3a378b53e60ff97c39cd3b17fdeccfa2b
+            access_key: QV0KC55MWYYAAQORHVCR
+            secret_key: 873PZoOWGp6Hs57L8UdQ8r4IOesldT2VEe8SXX6K
             endpoint_url: http://10.10.20.50:3900
             bucket: ragflow-docs
             region: garage
@@ -89,13 +89,13 @@ sops:
         - recipient: age1x5pmv4jqhp99mzt089nrm4wn8cd6y4vlt88n8mq0xe30wngasuaqxl4ytl
           enc: |
             -----BEGIN AGE ENCRYPTED FILE-----
-            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBrUE5qNkRMbEFhdGVyQ2x1
-            N1R0T093cGhCK0l5dVVONUx2dEp6YlN5aVYwClR0cnhWYjBtVnJ1bE1sTVZNeitJ
-            QUtFWEpwaUcxR3pYbDdNRVNmN1ZxSkEKLS0tIEhKZWNVSjc3VTlRU2RneHZ3bGN6
-            ajFNWXBMQ24yQnZYdGs0OXZSQ0VHSG8K3ffaOm9UBFJfktmrC1Umoe0yRAVp4dsi
-            LAnka1Xq7rvb0buq2c2wgtfLAchYdHhMZNz3SDlqPiLEiUkC9L4lsA==
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSB1LzJVSS9YYmRKbnRLUVk5
+            a1FiZ3pwSURreEFsVDJsRWxaLzF1dW0vckRnCi8zM0M2dm9adkNnN0JreTZrajVY
+            ZFV3cFVxZ3A3NzFFQjgvWG51QUVjM28KLS0tIG1Ma25veXViQ28zZWt0cWhSUGtr
+            VDVjbFBHYjdPdE9UMXQ0N3QwNGFZelUKrTDAblNOyhrneVQKWK16TeEqYQy394BO
+            i+fCo4KUbbBjye8MNedv31WNbrC+207n5JdGrUt7LA7HLci66PmO3A==
             -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2026-08-30T16:54:35Z"
-    mac: ENC[AES256_GCM,data:iw4GK8BiQGfTs21dUWz2VRLEsE2Bv6+JfcD6hYzEFF/jg3UEUhx6NTVqtAxebypPGT0cLXQLHrQA6AK2XvjGmEQM/Iq5qgR4ri7n6NWeW2EI5myypxL/tHbWRBX+7DRNNwlN9zXGCCH4Hsz2qdK0iJwF9qfnNJY7Aw6a03wvt0w=,iv:kL2aHRmVC5YSNWvRw2baWftcOgKxwcuqkK9lPwGsgdo=,tag:s6X59i0L3Kd1/Q0LE2fOww==,type:str]
+    lastmodified: "2026-12-12T10:29:56Z"
+    mac: ENC[AES256_GCM,data:1v5GPFuZ0870aGdogM0b+q8GES/oI1Hm/V3+fY3Y2NmMU7Dvfy7bX/VWbgwW9PLQwdAda0igA8i1hpppbQxdcF5J0JMaf+WOMB9/NUKmowlhsNz9btZfkIremxFS/qR8BH9iuAsgmX74MU9SCZbyMahf7VziTFxjYsSY0vpJ40c=,iv:p6/dYckQh2nMonyFdfI9x/Et/VilSocUfSuGEsEI6po=,tag:a8zuW5AUEUqH9pldRkGpjg==,type:str]
     encrypted_regex: ^(data|stringData|password|secret|token|key|apiKey|client.*)$
     version: 3.12.2

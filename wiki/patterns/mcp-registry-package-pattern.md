@@ -9,16 +9,12 @@ last_updated: 2026-10-20
 in_use_by:
   - project: "k8s-lab"
     paths:
-      - "docker/mcp/registry-package/ollama-mcp"
       - "docker/mcp/registry-package/opnsense-mcp"
       - "docker/mcp/registry-package/talos-mcp"
-      - "docker/mcp/registry-package/nowaikit-mcp"
       - "docker/mcp/registry-package/github-mcp-server"
       - "docker/mcp/registry-package/truenas-mcp"
-      - ".github/workflows/docker-ollama-mcp.yml"
       - ".github/workflows/docker-opnsense-mcp.yml"
       - ".github/workflows/docker-talos-mcp.yml"
-      - ".github/workflows/docker-nowaikit-mcp.yml"
       - ".github/workflows/docker-github-mcp-server.yml"
       - ".github/workflows/docker-truenas-mcp.yml"
       - "mcp-gateway/mcp-gateway-values.yaml"
@@ -48,7 +44,7 @@ Questo pattern definisce lo standard architetturale del lab per impacchettare, m
 
 ## 1. Problema e Ambito di Applicazione
 
-Quando un server MCP viene rilasciato come modulo pubblico (es. `ollama-mcp` o `@richard-stovall/opnsense-mcp-server` su npm, oppure `talos-mcp-server` su PyPI), non è necessario né desiderabile clonare il repository Git sorgente o gestirne la compilazione interna:
+Quando un server MCP viene rilasciato come modulo pubblico (es. `@richard-stovall/opnsense-mcp-server` su npm, oppure `talos-mcp-server` su PyPI), non è necessario né desiderabile clonare il repository Git sorgente o gestirne la compilazione interna:
 * Il gestore di pacchetti ufficiale (`npm` o `pip`) garantisce la risoluzione automatica delle dipendenze, l'installazione dei binari eseguibili nel `$PATH` e la verifica crittografica dell'integrità degli archivi.
 * Tuttavia, eseguire questi pacchetti direttamente sul sistema operativo dell'host o in container non standardizzati introdurrebbe eterogeneità, rischi di sicurezza (esecuzione come root) e incompatibilità con ToolHive Operator.
 
@@ -61,7 +57,7 @@ Questo pattern stabilisce la **struttura canonica del Dockerfile**, le **politic
 ```mermaid
 flowchart TD
     subgraph Registry["Registro Pubblico Ufficiale (npm / PyPI)"]
-        PKG["Pacchetto con Versione Semantica Fissa\nes. ollama-mcp@2.1.0 o talos-mcp-server==0.3.10"]
+        PKG["Pacchetto con Versione Semantica Fissa\nes. @richard-stovall/opnsense-mcp-server@0.5.3 o talos-mcp-server==0.3.10"]
     end
 
     subgraph CI["GitHub Actions (k8s-lab CI/CD)"]
@@ -102,7 +98,7 @@ flowchart TD
     ARG TALOS_MCP_VERSION=0.3.10
     RUN pip install --no-cache-dir "talos-mcp-server==${TALOS_MCP_VERSION}" "mcp==1.3.0" "pydantic==2.10.6"
     ```
-* **Immagini nei Manifesti Kubernetes**: In `mcp-gateway-values.yaml` o in qualsiasi chart Helm è fatto divieto di puntare a `:latest`; utilizzare sempre il tag semantico fisso corrispondente alla release stabile (es. `ghcr.io/pindaroli/ollama-mcp:2.1.0`).
+* **Immagini nei Manifesti Kubernetes**: In `mcp-gateway-values.yaml` o in qualsiasi chart Helm è fatto divieto di puntare a `:latest`; utilizzare sempre il tag semantico fisso corrispondente alla release stabile (es. `ghcr.io/pindaroli/opnsense-mcp:0.5.3`).
 
 ### 2. Clausola di Ambiguità della Versione (Scelta Utente)
 Durante la ricerca e il censimento della versione del pacchetto sul registro pubblico:
@@ -126,7 +122,7 @@ I server MCP pacchettizzati devono comunicare nativamente tramite `stdio`. Qualo
 * Esempio: `talos_mcp_wrapper.py` reindirizza i log su `/dev/null` per rispettare il filesystem read-only.
 
 ### 5. Tag OCI Immutabili su GHCR e Rilascio Controllato
-La pipeline CI/CD (`.github/workflows/docker-<app>.yml`) deve taggare e pubblicare l'immagine su GHCR prioritariamente con la versione semantica del pacchetto (es. `ghcr.io/pindaroli/ollama-mcp:2.1.0`) e il commit short SHA (`sha-xxxxxxx`). L'eventuale tag `:latest` può essere aggiornato solo ad uso informativo, ma non deve mai essere referenziato nei valori GitOps di produzione.
+La pipeline CI/CD (`.github/workflows/docker-<app>.yml`) deve taggare e pubblicare l'immagine su GHCR prioritariamente con la versione semantica del pacchetto (es. `ghcr.io/pindaroli/opnsense-mcp:0.5.3`) e il commit short SHA (`sha-xxxxxxx`). L'eventuale tag `:latest` può essere aggiornato solo ad uso informativo, ma non deve mai essere referenziato nei valori GitOps di produzione.
 
 ### 6. Configurazione Dichiarativa Helm
 Nessun manifesto loose: il container compilato viene censito in [mcp-gateway-values.yaml](file:///Users/olindo/prj/k8s-lab/mcp-gateway/mcp-gateway-values.yaml) all'interno del blocco `servers`, specificando:

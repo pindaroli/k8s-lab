@@ -32,7 +32,7 @@ L'obiettivo di questo piano è dotare Mac Studio di un'interfaccia visiva unific
 - **Traefik Web Console** (`:8180`)
 - **OPNsense WebGUI** (`https://192.168.2.254`)
 - **Ollama Metal locale** (`:11434`)
-- **I 7 Server MCP attivi** (OPNsense, Ollama, KEF, Meross, Gemini DeepSearch, GitHub, NowAIkit).
+- **I 6 Server MCP attivi** (OPNsense, Ollama, KEF, Meross, Gemini DeepSearch, GitHub).
 
 ---
 

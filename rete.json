@@ -587,7 +587,7 @@
       "vm_id": "101",
       "hostname": "mcp-host",
       "domain": "pindaroli.org",
-      "model": "Debian 13 Trixie VM on pve-fw (4 vCPU host / 4 GB RAM / 50 GB LVM-thin)",
+      "model": "Debian 13 Trixie VM on pve-fw (4 vCPU host / 3 GB RAM / 50 GB LVM-thin)",
       "management_ip": "10.10.20.10",
       "default_gateway": "10.10.20.1",
       "dns": "192.168.2.254",
@@ -605,6 +605,30 @@
           "vlan_tag": "20",
           "connected_to": "pve-fw vmbr1 (tag=20)",
           "notes": "Host dedicato H24 per la flotta di 14 server MCP, homelab-executor (:2222 SSH, /executor) e mcp-traefik (:8100, :443)."
+        }
+      ]
+    },
+    {
+      "id": "antigravity",
+      "label": "Antigravity Headless (LXC 102 pve-fw)",
+      "type": "LXC (Unprivileged)",
+      "host_node": "pve-fw",
+      "vm_id": "102",
+      "hostname": "antigravity",
+      "domain": "pindaroli.org",
+      "model": "Debian 13 Trixie LXC on pve-fw (2 vCPU / 4 GB RAM / 2 GB Swap / 25 GB LVM-thin)",
+      "management_ip": "10.10.20.11",
+      "default_gateway": "10.10.20.1",
+      "dns": "192.168.2.254",
+      "interfaces": [
+        {
+          "interface": "eth0",
+          "network": "Client (VLAN 20)",
+          "ip": "10.10.20.11",
+          "subnet": "10.10.20.0/24",
+          "vlan_tag": "20",
+          "connected_to": "pve-fw vmbr1 (tag=20)",
+          "notes": "Daemon headless H24 Antigravity CLI (agy remote-control start --name pve-fw-antigravity). Backup PBS giornaliero alle 03:30."
         }
       ]
     },
@@ -669,23 +693,23 @@
           "notes": "Avviato come Elemento del Login con nohup + tail. Log: ~/Library/Logs/tdarr-node.log"
         },
         {
-          "id": "ollama",
-          "label": "Ollama LLM Engine (Apple Silicon Metal)",
-          "port": 11434,
+          "id": "strata",
+          "label": "Strata LLM Engine (Apple Silicon Metal)",
+          "port": 8080,
           "protocol": "HTTP",
           "api_base": "/v1",
           "memory": "64gb-unified",
           "hardware": "Apple Silicon M2 Ultra",
           "status": "active",
-          "notes": "Inferenza locale su macOS via Metal framework.",
-          "env": {
-            "OLLAMA_NUM_PARALLEL": "2",
-            "OLLAMA_MAX_LOADED_MODELS": "2",
-            "OLLAMA_KEEP_ALIVE": "15m",
-            "OLLAMA_FLASH_ATTENTION": "1",
-            "OLLAMA_KV_CACHE_TYPE": "q8_0",
-            "OLLAMA_MAX_QUEUE": "128",
-            "OLLAMA_LOAD_TIMEOUT": "10m"
+          "profile": "launch-q2_0-128k",
+          "model": "qwen3.8-flash-next-q2_0",
+          "parallel": 1,
+          "shutdown_timeout": 30,
+          "notes": "Inferenza locale su macOS via Metal framework (launchd org.pindaroli.strata). Qwen3.8-Flash-Next Q2_0 + Vision GPU, 128k context.",
+          "run_defaults": {
+            "idle_unload_s": 900,
+            "reasoning_budget_tokens": 4096,
+            "undeclared_tool_calls": "call"
           }
         }
       ]
@@ -1196,56 +1220,40 @@
       "notes": "Control Plane puro con taint node-role.kubernetes.io/control-plane:NoSchedule. Disco locale /dev/sdb evacuato."
     },
     {
-      "id": "lxc-ollama",
-      "label": "LXC Ollama LLM Inference",
+      "id": "lxc-strata",
+      "label": "LXC Strata LLM Inference",
       "type": "LXC",
       "host_node": "pve3",
       "vm_id": "300",
       "ip": "10.10.20.33",
       "mac": "bc:24:11:92:75:97",
-      "role": "Local LLM inference (Ollama / Vulkan RADV / Radeon 890M)",
+      "role": "Local LLM inference (Strata / ROCm HIP / Radeon 890M gfx1150)",
       "os": "Ubuntu 24.04 LTS",
       "network": "VLAN 20 (vmbr20)",
       "resources": "20 vCPU pinned 0-19 / 54 GB RAM",
       "host_node_sticky": true,
       "services": [
         {
-          "id": "ollama",
-          "label": "Ollama LLM Engine (AMD Radeon 890M APU)",
-          "port": 11434,
+          "id": "strata",
+          "label": "Strata LLM Engine (AMD Radeon 890M APU HIP)",
+          "port": 8080,
           "protocol": "HTTP",
           "api_base": "/v1",
           "memory": "54gb",
-          "hardware": "AMD Radeon 890M (Vulkan RADV)",
+          "hardware": "AMD Radeon 890M (ROCm HIP gfx1150)",
           "status": "active",
-          "notes": "Ollama 0.34.2 con 54 GB RAM, 20 vCPU (Zen 5 + Zen 5c), OLLAMA_IGPU_ENABLE=1, OLLAMA_FLASH_ATTENTION=1, OLLAMA_KV_CACHE_TYPE=q8_0 e mount NFS stripe/ollama.",
-          "env": {
-            "OLLAMA_HOST": "0.0.0.0:11434",
-            "OLLAMA_IGPU_ENABLE": "1",
-            "HSA_OVERRIDE_GFX_VERSION": "11.5.0",
-            "OLLAMA_FLASH_ATTENTION": "1",
-            "OLLAMA_KV_CACHE_TYPE": "q8_0",
-            "OLLAMA_KEEP_ALIVE": "-1",
-            "OLLAMA_NUM_PARALLEL": "1",
-            "OLLAMA_MAX_LOADED_MODELS": "1",
-            "OLLAMA_CONTEXT_LENGTH": "32768",
-            "OLLAMA_MAX_QUEUE": "128",
-            "OLLAMA_LOAD_TIMEOUT": "10m"
+          "profile": "qwen36-ud-q4_k_xl",
+          "model": "qwen3.6-35b-a3b-ud-q4_k_xl",
+          "parallel": 1,
+          "shutdown_timeout": 30,
+          "notes": "Strata 0.2.30 (build nativo gfx1150 con TheRock ROCm 7.10) su :8080, Qwen3.6-35B-A3B UD-Q4_K_XL + Vision GPU + MTP, 64k context, 100% in RAM/UMA senza spill NFS.",
+          "run_defaults": {
+            "reasoning_budget_tokens": 4096,
+            "undeclared_tool_calls": "call"
           }
-        },
-        {
-          "id": "llama-ocr",
-          "label": "Llama.cpp OCR & Vision Server (Qwen2.5-VL-7B-Instruct)",
-          "port": 8081,
-          "protocol": "HTTP",
-          "api_base": "/v1",
-          "memory": "7.5gb",
-          "hardware": "AMD Radeon 890M (Vulkan RADV)",
-          "status": "active",
-          "notes": "llama-server nativo b11559 con Vulkan RADV su :8081, modello Qwen2.5-VL-7B-Instruct Q4_K_M + mmproj F16 su TrueNAS NFS stripe/ollama per OCR/Document Understanding sidecar."
         }
       ],
-      "notes": "Ollama 0.34.2 on :11434 with OLLAMA_IGPU_ENABLE=1, HSA_OVERRIDE_GFX_VERSION=11.5.0, Flash Attention, KV Cache Q8, 20 vCPU. Vulkan RADV GFX1150 ~45.1 GiB."
+      "notes": "Strata HIP gfx1150 on :8080, 20 vCPU pinned 0-19, 54 GB UMA RAM, local-zfs:180 NVMe (/mnt/strata-data, backup=0)."
     },
     {
       "id": "lxc-steam",
@@ -1306,9 +1314,7 @@
         "talos-mcp-internal",
         "deepsearch-mcp-internal",
         "kubernetes-mcp-internal",
-        "ollama-mcp-internal",
         "kef-mcp-internal",
-        "nowaikit-mcp-internal",
         "headlamp",
         "headlamp-internal"
       ],
@@ -1408,28 +1414,16 @@
       "status": "Active"
     },
     {
-      "id": "ollama",
-      "label": "Ollama Distributed LLM Inference",
-      "role": "Local LLM Inference Engine (Homelab)",
-      "service_id": "ollama",
-      "port": 11434,
+      "id": "strata",
+      "label": "Strata Distributed LLM Inference",
+      "role": "Local LLM Inference & Vision Engine (Homelab)",
+      "service_id": "strata",
+      "port": 8080,
       "nodes": [
-        "lxc-ollama",
-        "mac studio"
+        "mac studio",
+        "lxc-strata"
       ],
-      "storage": "NFS stripe/ollama (TrueNAS SCALE 10.10.20.50)",
-      "status": "Active"
-    },
-    {
-      "id": "llama-ocr",
-      "label": "Llama.cpp OCR & Vision Sidecar",
-      "role": "Document Understanding & Vision-Language Inference Engine (Homelab)",
-      "service_id": "llama-ocr",
-      "port": 8081,
-      "nodes": [
-        "lxc-ollama"
-      ],
-      "storage": "NFS stripe/ollama/gguf (TrueNAS SCALE 10.10.20.50)",
+      "storage": "Local SSD NVMe (Mac + PVE3 local-zfs:180 backup=0)",
       "status": "Active"
     }
   ],

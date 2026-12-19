@@ -2,8 +2,8 @@
 # ==============================================================================
 # PROXMOX LXC HOOKSCRIPT: lxc-steam (CT 301)
 # ==============================================================================
-# - pre-start: ferma lxc-ollama (CT 300) con timeout, imposta gpu-turbo (2900MHz)
-# - post-stop: imposta gpu-eco (auto/600MHz), avvia lxc-ollama (CT 300)
+# - pre-start: ferma lxc-strata (CT 300) con timeout, imposta gpu-turbo (2900MHz)
+# - post-stop: imposta gpu-eco (auto/600MHz), avvia lxc-strata (CT 300)
 # - Segnalazioni su Telegram ed Email in caso di anomalie
 # ==============================================================================
 
@@ -12,7 +12,7 @@ set -u
 vmid="$1"
 phase="$2"
 
-OLLAMA_VMID=300
+STRATA_VMID=300
 SHUTDOWN_TIMEOUT=60
 POLL_INTERVAL=2
 
@@ -55,7 +55,7 @@ notify_error() {
 </tr>"
 
     local email_html
-    email_html="$(build_html_email_template "🎮" "$title" "Orchestrazione Carichi PVE3 (Steam / Ollama)" "ERRORE" "#ef4444" "$table_rows")"
+    email_html="$(build_html_email_template "🎮" "$title" "Orchestrazione Carichi PVE3 (Steam / Strata)" "ERRORE" "#ef4444" "$table_rows")"
 
     local tg_msg="🚨 <b>[PVE3 Alert] ${title}</b>%0A%0A🖥️ <b>Host:</b> pve3%0A📦 <b>Container:</b> CT ${vmid} (lxc-steam)%0A⚙️ <b>Fase:</b> ${phase}%0A⚠️ <b>Errore:</b> ${error_details}%0A🛡️ <b>Azione:</b> ${action_taken}"
 
@@ -80,19 +80,19 @@ is_container_stopped() {
 if [ "$phase" == "pre-start" ]; then
     echo "[$vmid] [HOOK] Inizio fase pre-start..."
 
-    # 1. Verifica e arresto di lxc-ollama (CT 300)
-    if is_container_running "$OLLAMA_VMID"; then
-        echo "[$vmid] [HOOK] CT $OLLAMA_VMID (Ollama) è in esecuzione. Richiesta shutdown controllato..."
-        if ! pct shutdown "$OLLAMA_VMID" --timeout "$SHUTDOWN_TIMEOUT" 2>&1; then
+    # 1. Verifica e arresto di lxc-strata (CT 300)
+    if is_container_running "$STRATA_VMID"; then
+        echo "[$vmid] [HOOK] CT $STRATA_VMID (Strata) è in esecuzione. Richiesta shutdown controllato..."
+        if ! pct shutdown "$STRATA_VMID" --timeout "$SHUTDOWN_TIMEOUT" 2>&1; then
             echo "[$vmid] [HOOK] pct shutdown fallito. Tentativo stop forzato..."
-            pct stop "$OLLAMA_VMID" 2>&1 || true
+            pct stop "$STRATA_VMID" 2>&1 || true
         fi
 
         # Polling attesa stato stopped
         start_time=$(date +%s)
         stopped=false
         while [ $(( $(date +%s) - start_time )) -lt "$SHUTDOWN_TIMEOUT" ]; do
-            if is_container_stopped "$OLLAMA_VMID"; then
+            if is_container_stopped "$STRATA_VMID"; then
                 stopped=true
                 break
             fi
@@ -100,14 +100,14 @@ if [ "$phase" == "pre-start" ]; then
         done
 
         if [ "$stopped" != "true" ]; then
-            notify_error "Errore Spegnimento Ollama" \
-                         "Timeout di ${SHUTDOWN_TIMEOUT}s: CT $OLLAMA_VMID non si è arrestato." \
+            notify_error "Errore Spegnimento Strata" \
+                         "Timeout di ${SHUTDOWN_TIMEOUT}s: CT $STRATA_VMID non si è arrestato." \
                          "Avvio di lxc-steam (CT $vmid) bloccato per prevenire contesa hardware."
             exit 1
         fi
-        echo "[$vmid] [HOOK] CT $OLLAMA_VMID arrestato con successo."
+        echo "[$vmid] [HOOK] CT $STRATA_VMID arrestato con successo."
     else
-        echo "[$vmid] [HOOK] CT $OLLAMA_VMID già spento."
+        echo "[$vmid] [HOOK] CT $STRATA_VMID già spento."
     fi
 
     # 2. Impostazione GPU in modalità TURBO
@@ -143,7 +143,7 @@ fi
 # FASE: POST-STOP (Dopo lo shutdown di lxc-steam)
 # ------------------------------------------------------------------------------
 if [ "$phase" == "post-stop" ]; then
-    echo "[$vmid] [HOOK] Inizio fase post-stop: ripristino GPU ECO e riavvio Ollama..."
+    echo "[$vmid] [HOOK] Inizio fase post-stop: ripristino GPU ECO e riavvio Strata..."
 
     # 1. Ripristino GPU ECO
     if [ -x /usr/local/bin/gpu-eco ]; then
@@ -158,18 +158,18 @@ if [ "$phase" == "post-stop" ]; then
                      "Impossibile ripristinare il profilo energetico eco."
     fi
 
-    # 2. Riavvio automatico di lxc-ollama (CT 300)
-    if is_container_stopped "$OLLAMA_VMID"; then
-        echo "[$vmid] [HOOK] Riavvio automatico di CT $OLLAMA_VMID (Ollama)..."
-        if ! pct start "$OLLAMA_VMID" 2>&1; then
-            notify_error "Errore Riavvio Ollama" \
-                         "Comando 'pct start $OLLAMA_VMID' fallito." \
-                         "LXC Ollama è rimasto nello stato spento."
+    # 2. Riavvio automatico di lxc-strata (CT 300)
+    if is_container_stopped "$STRATA_VMID"; then
+        echo "[$vmid] [HOOK] Riavvio automatico di CT $STRATA_VMID (Strata)..."
+        if ! pct start "$STRATA_VMID" 2>&1; then
+            notify_error "Errore Riavvio Strata" \
+                         "Comando 'pct start $STRATA_VMID' fallito." \
+                         "LXC Strata è rimasto nello stato spento."
         else
-            echo "[$vmid] [HOOK] CT $OLLAMA_VMID riavviato con successo."
+            echo "[$vmid] [HOOK] CT $STRATA_VMID riavviato con successo."
         fi
     else
-        echo "[$vmid] [HOOK] CT $OLLAMA_VMID non è in stato stopped (stato attuale: $(pct status "$OLLAMA_VMID"))."
+        echo "[$vmid] [HOOK] CT $STRATA_VMID non è in stato stopped (stato attuale: $(pct status "$STRATA_VMID"))."
     fi
 
     exit 0

@@ -232,32 +232,6 @@ servers:
       enabled: false
       clusterRole: cluster-admin
 
-  - name: ollama
-    url: "http://mcp-ollama-mcp-proxy.mcp-system.svc.cluster.local:8080/mcp"
-    hostname: "mcp-ollama-mcp-proxy.mcp-system.svc.cluster.local"
-    enabled: false
-    prefix: "ollama_"
-    ingress:
-      enabled: false
-      host: "ollama-mcp-internal.pindaroli.org"
-      port: 8080
-    toolhive:
-      enabled: false
-      name: ollama-mcp
-      image: ghcr.io/pindaroli/ollama-mcp:2.1.0
-      transport: stdio
-      proxyPort: 8080
-      env:
-        - name: OLLAMA_HOST
-          value: "http://10.10.20.100:11434"
-      resources:
-        limits:
-          cpu: "300m"
-          memory: "256Mi"
-        requests:
-          cpu: "50m"
-          memory: "64Mi"
-
   - name: kef
     url: "http://mcp-kef-mcp-proxy.mcp-system.svc.cluster.local:8080/mcp"
     hostname: "mcp-kef-mcp-proxy.mcp-system.svc.cluster.local"
@@ -291,46 +265,6 @@ servers:
         requests:
           cpu: "50m"
           memory: "64Mi"
-
-  - name: nowaikit
-    url: "http://mcp-nowaikit-mcp-proxy.mcp-system.svc.cluster.local:8080/mcp"
-    hostname: "mcp-nowaikit-mcp-proxy.mcp-system.svc.cluster.local"
-    enabled: false
-    prefix: "nowai_"
-    ingress:
-      enabled: false
-      host: "nowaikit-mcp-internal.pindaroli.org"
-      port: 8080
-    toolhive:
-      enabled: false
-      name: nowaikit-mcp
-      image: ghcr.io/pindaroli/nowaikit-mcp:4.15.1
-      transport: stdio
-      proxyPort: 8080
-      secrets:
-        - name: nowaikit-mcp-credentials
-          key: SERVICENOW_BASIC_PASSWORD
-          targetEnvName: SERVICENOW_BASIC_PASSWORD
-      env:
-        - name: SERVICENOW_INSTANCE_URL
-          value: "https://dev395227.service-now.com"
-        - name: SERVICENOW_AUTH_METHOD
-          value: "basic"
-        - name: SERVICENOW_BASIC_USERNAME
-          value: "admin"
-        - name: WRITE_ENABLED
-          value: "false"
-        - name: CMDB_WRITE_ENABLED
-          value: "false"
-        - name: MCP_TOOL_PACKAGE
-          value: "full"
-      resources:
-        limits:
-          cpu: "500m"
-          memory: "512Mi"
-        requests:
-          cpu: "100m"
-          memory: "128Mi"
 
 # Configurazione MCP Inspector (Web UI e File System Access)
 

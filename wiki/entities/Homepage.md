@@ -49,8 +49,8 @@ Homepage include un controllo interattivo per la gestione del container gaming `
 - **Architettura API**: Utilizza le API REST native di Proxmox VE (`/api2/json/nodes/pve3/lxc/301/status/...`) instradate via Traefik con middleware di riscrittura (`steam-api-rewrite`) e iniezione credenziali server-side (`steam-api-headers`).
 - **Sicurezza**: Utente dedicato `steam-ui@pve` con ruolo ristretto `SteamOperator` (`VM.PowerMgmt`, `VM.Audit`) vincolato all'oggetto `/vms/301`. Nessuna credenziale esposta nel client browser.
 - **Frontend**: Pillola nativa glassmorphism posizionata in basso a destra nella casella "Steam Host" (`custom.js` e `custom.css`):
-  - 🟢 **Spegni**: quando il container è online (cliccando arresta il container e avvia Ollama).
-  - 🔴 **Avvia**: quando il container è spento (cliccando avvia il container e arresta Ollama).
+  - 🟢 **Spegni**: quando il container è online (cliccando arresta il container e avvia Strata).
+  - 🔴 **Avvia**: quando il container è spento (cliccando avvia il container e arresta Strata).
   - 🟡 **Avvio... / Stop...**: stato transitorio con spinner.
 - Piano di riferimento: [[homepage-steam-lxc-control-button]].
 

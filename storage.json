@@ -106,27 +106,11 @@
           "*"
         ]
       },
-      "ollama": {
-        "path": "/mnt/stripe/ollama",
-        "description": "NFS Share for Ollama Models in Proxmox PVE3 LXC 300",
-        "protocol": "nfs",
-        "mount_options": [
-          "nfsvers=4.2",
-          "soft",
-          "timeo=50",
-          "retrans=3",
-          "noatime"
-        ],
-        "networks": [
-          "10.10.10.0/24",
-          "10.10.20.0/24"
-        ]
-      },
-      "garage_data": {
-        "path": "/mnt/oliraid/garage-data",
-        "description": "Dataset ZFS per Garage S3",
-        "protocol": "hostpath/docker",
-        "notes": "Mappato direttamente al container garage in /mnt/stripe/truenas-docker/docker-compose.yaml su TrueNAS. Buckets: postgres-wal, velero, ragflow-docs."
+      "truenas_s3": {
+        "path": "/mnt/stripe/s3",
+        "description": "Dataset ZFS NVMe per Servizio Object Storage S3 Nativo TrueNAS 27",
+        "protocol": "s3-native",
+        "notes": "managed_root_dataset del servizio s3d (10.10.20.50:3900, region wildcard ''). Compressione zstd, dnodesize=auto, snapshot orario (Task #6, 1 WEEK) e replica automatica su oliraid/backup-stripe (Replication Task #3). Buckets: postgres-wal, velero, ragflow-docs."
       },
       "hermes_agent": {
         "path": "/mnt/stripe/hermesAgent/HermesMain",

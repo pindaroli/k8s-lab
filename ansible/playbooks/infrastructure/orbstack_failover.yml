@@ -371,7 +371,7 @@
             olindo@{{ truenas_host }}:/mnt/stripe/truenas-docker/homepage/
           changed_when: true
 
-        - name: Self-healing porte TrueNAS (:8100, :9119, :4000, :8888)
+        - name: Self-healing porte TrueNAS (:9119, :4000, :8888)
           block:
             - name: Check rapido porte TrueNAS
               ansible.builtin.wait_for:
@@ -379,7 +379,7 @@
                 port: "{{ item }}"
                 timeout: 15
                 state: started
-              loop: [8100, 9119, 4000, 8888]
+              loop: [9119, 4000, 8888]
               register: truenas_ports_initial_check
               ignore_errors: true
 

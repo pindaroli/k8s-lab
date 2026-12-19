@@ -21,6 +21,10 @@
         description: Enterprise RAG & DeepDoc Document Intelligence
         icon: https://raw.githubusercontent.com/infiniflow/ragflow/main/web/public/logo.svg
         siteMonitor: http://ragflow.ragflow-system.svc.cluster.local:80/
+    - Antigravity (pve-fw):
+        href: https://antigravity.google.com
+        description: Antigravity Headless Remote Control — pve-fw-antigravity (LXC 102)
+        icon: sh-google-antigravity
     # - MCP Gateway & Fleet:
     #     href: https://mcp-ui.pindaroli.org
     #     description: Model Context Protocol Fleet Gateway & Web Console (Google OAuth2)
@@ -116,11 +120,6 @@
         description: Proxmox VE Firewall Host (pve-fw OOB)
         icon: proxmox.png
         siteMonitor: https://192.168.100.2:8006
-    - Garage:
-        href: http://10.10.20.50:3903/health
-        description: S3 Object Storage
-        icon: garage.png
-        siteMonitor: http://10.10.20.50:3903/health
     - Grafana:
         href: https://grafana.pindaroli.org
         description: Monitoring Dashboard

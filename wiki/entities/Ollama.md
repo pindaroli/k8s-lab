@@ -1,16 +1,16 @@
 ---
 title: "Ollama LLM Fleet"
 type: entity
+status: deprecated
+last_updated: "2026-12-13"
 tags:
   - "#llm"
   - "#ollama"
-  - "#ai"
-  - "#vulkan"
-  - "#metal"
-  - "#pve3"
-  - "#mac"
-  - "#ansible"
+  - "#deprecated"
 ---
+
+> [!WARNING]
+> **DISMESSO (2026-12-13)**: L'intera flotta Ollama e `ollama-mcp` sono stati sostituiti da **[[Strata]]** e dal sidecar `bge-m3-embed` (piano [[ollama-to-strata-fleet-migration]]). Questa pagina è mantenuta esclusivamente come riferimento storico.
 
 # Ollama LLM Fleet
 

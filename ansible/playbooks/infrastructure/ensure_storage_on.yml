@@ -66,7 +66,7 @@
         - { name: "Homepage Standalone", port: 3000 }
         - { name: "qBittorrent", port: 8080 }
         - { name: "Jellyfin", port: 8096 }
-        - { name: "Garage S3 API", port: 3900 }
+        - { name: "TrueNAS Native S3 API", port: 3900 }
         - { name: "Scrutiny WebUI", port: 31054 }
 
     - name: "✅ TrueNAS Operativo al 100%"

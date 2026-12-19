@@ -1,7 +1,7 @@
 ---
 title: "Piano: Migrazione Object Storage S3 da Garage al Servizio S3 Nativo di TrueNAS 27.0.0"
 type: plan
-status: active
+status: completed
 certified_for_ai: true
 created_at: 2026-12-12
 tags:
@@ -206,7 +206,7 @@ A seguito dell'upgrade di **TrueNAS SCALE (`10.10.20.50`)** alla versione **`27.
 ---
 
 ## 💾 Stato di Ripristino (AI Save-State)
-- **Fase Attiva**: Pianificazione Completata via `/grill-me` (Pronto per Fase 1: Creazione Dataset `stripe/s3` e Backup ZFS)
-- **Ultima Azione Completata**: Intervista `/grill-me` completata con tutte e 6 le decisioni architetturali approvate e verifiche live eseguite su TrueNAS `27.0.0`, Garage, PBS e cluster Kubernetes (`cnpg-system`, `velero`, `ragflow-system`).
-- **Prossimo Passo Operativo**: Attendere approvazione dell'utente per avviare la **Fase 1** (creazione `stripe/s3` con `compression=zstd`, Periodic Snapshot Task `1WEEK` e inclusione nel Replication Task #3 verso `oliraid/backup-stripe`).
-- **Blocchi/Decisioni Pendenti**: Attesa autorizzazione esplicita dell'utente per passare alla fase di esecuzione.
+- **Fase Attiva**: Completato (Tutte le 6 fasi eseguite e verificate al 100%)
+- **Ultima Azione Completata**: Dismissione definitiva Garage (Docker Compose, `ensure_storage_on.yml`, card Homepage, `zfs destroy -r oliraid/garage-data`) e aggiornamento SSoT (`storage.json`, `wiki/entities/TrueNAS.md`).
+- **Prossimo Passo Operativo**: Nessuno — migrazione conclusa.
+- **Blocchi/Decisioni Pendenti**: Nessuno.

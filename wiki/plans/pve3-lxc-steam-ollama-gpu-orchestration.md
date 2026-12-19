@@ -1,8 +1,9 @@
 ---
 title: "Piano: Orchestrazione Energetica GPU e Alternanza LXC Steam/Ollama su PVE3"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
+superseded_by: "[[ollama-to-strata-fleet-migration]]"
 created_at: 2026-10-06
 tags:
   - "#pve3"

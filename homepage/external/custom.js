@@ -44,7 +44,7 @@
   }
 
   async function stopSteam() {
-    if (!confirm('Vuoi arrestare lxc-steam? Ollama verra riavviato automaticamente.')) {
+    if (!confirm('Vuoi arrestare lxc-steam? Strata verra riavviato automaticamente.')) {
       return;
     }
     isTransitioning = true;

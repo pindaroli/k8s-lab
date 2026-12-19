@@ -1,22 +1,23 @@
 ---
 title: "LiteLLM (AI Inference Gateway & Router)"
-last_updated: "2026-10-22"
+last_updated: "2026-12-13"
 confidence: "High"
 tags:
   - "#litellm"
-  - "#ollama"
+  - "#strata"
   - "#hermes"
   - "#docker"
   - "#truenas"
 provenance:
-  - "servarr/truenas-docker/docker-compose.yaml"
-  - "servarr/truenas-docker/litellm/config.yaml"
-  - "wiki/plans/hermes-agent-truenas-docker-migration.md"
+  - "docker/truenas/docker-compose.yaml"
+  - "docker/truenas/litellm/config.yaml"
+  - "docker/orbstack/docker-compose.yaml"
+  - "wiki/plans/ollama-to-strata-fleet-migration.md"
 ---
 
 # LiteLLM (LLM Inference Gateway & High-Availability Router)
 
-**LiteLLM Proxy** è il gateway di inferenza e load balancer LLM centralizzato del lab. È in esecuzione come container Docker su **TrueNAS SCALE** (`10.10.20.50:4000`), integrato nello stack `servarr/truenas-docker/docker-compose.yaml`. Fornisce un'interfaccia compatibile con le OpenAI API (`/v1/chat/completions`, `/v1/models`, `/v1/embeddings`) con routing ad alta disponibilità e prioritario tra i server Ollama fisici del lab: Mac Studio (`olindo-macstudio.pindaroli.org:11434`, Metal 64GB) e `lxc-ollama` (`lxc-ollama.pindaroli.org:11434`, PVE3 Radeon 890M).
+**LiteLLM Proxy** è il gateway di inferenza e load balancer LLM centralizzato del lab. È in esecuzione come container Docker su **TrueNAS SCALE** (`10.10.20.50:4000`, modalità `FULL`/`ECO`) e su **Mac OrbStack** (`127.0.0.1:4000`, modalità `OFF`). Fornisce un'interfaccia compatibile con le OpenAI API (`/v1/chat/completions`, `/v1/models`, `/v1/embeddings`) con routing ad alta disponibilità verso i nodi **[[Strata]]** (`olindo-macstudio.pindaroli.org:8080` Order 1, `lxc-strata.pindaroli.org:8080` Order 2) e verso il sidecar CPU dedicato `bge-m3-embed` (`:8080`) per gli embeddings.
 
 ---
 
@@ -40,20 +41,20 @@ provenance:
 
 ## 3. Modelli & Logica di Routing (Fallback & Priorità)
 
-Insieme standard di 5 modelli con routing prioritario (Order 1: Mac Studio; Order 2: fallback automatico su `lxc-ollama`):
+Insieme standard di 5 modelli con routing prioritario (Order 1: Mac Studio Strata; Order 2: fallback automatico su `lxc-strata`):
 
-| Alias LiteLLM | Primario (Order 1, Mac Studio) | Fallback (Order 2, `lxc-ollama`) | Tipologia |
+| Alias LiteLLM | Primario (Order 1, Mac Studio) | Fallback (Order 2, `lxc-strata`) | Tipologia |
 |---|---|---|---|
-| `big-chat` | `ollama_chat/qwen2.5:32b-instruct-q5_K_M` | `ollama_chat/qwen2.5:32b-instruct-q5_K_M` | Chat / Reasoning |
-| `big-alt` | `ollama_chat/gemma4:31b` | `ollama_chat/gemma4:31b` | Chat / Multimodale |
-| `vision` | `ollama_chat/qwen3-vl:32b` | `ollama_chat/qwen3-vl:32b` | Vision 32B |
-| `vision-light` | `ollama_chat/qwen2.5vl:7b-q4_K_M` | `ollama_chat/qwen2.5vl:7b-q4_K_M` | Vision leggera |
-| `embed` | – | `ollama/bge-m3:latest` | Embedding vettoriale |
+| `big-chat` (`chat`) | `openai/qwen3.8-flash-next-q2_0` | `openai/qwen3.6-35b-a3b-ud-q4_k_xl` | Chat / Reasoning |
+| `big-alt` | `openai/qwen3.8-flash-next-q2_0` | `openai/qwen3.6-35b-a3b-ud-q4_k_xl` | Chat / Multimodale |
+| `vision` | `openai/qwen3.8-flash-next-q2_0` | `openai/qwen3.6-35b-a3b-ud-q4_k_xl` | Vision GPU nativa |
+| `vision-light` | `openai/qwen3.8-flash-next-q2_0` | `openai/qwen3.6-35b-a3b-ud-q4_k_xl` | Vision GPU nativa |
+| `embed` | `openai/bge-m3` (`http://bge-m3-embed:8080/v1`) | – | Embedding CPU (1024 dim) |
 
 ### Strategia di Cooldown & Failover
 - `routing_strategy: simple-shuffle` con `enable_pre_call_checks: true`.
 - `timeout: 5`, `stream_timeout: 10`, `allowed_fails: 1`, `cooldown_time: 60`.
-- Quando il Mac Studio è spento o non risponde entro il timeout, LiteLLM devia istantaneamente le chiamate su `lxc-ollama` e mantiene il cooldown di 60 secondi prima di ri-testare il Mac.
+- Quando il Mac Studio è spento o non risponde entro il timeout, LiteLLM devia istantaneamente le chiamate su `lxc-strata` e mantiene il cooldown di 60 secondi prima di ri-testare il Mac.
 
 ---
 

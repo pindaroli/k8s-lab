@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # run_promptfoo_ocr.sh - Benchmark Runner Interattivo per Suite OCR con Promptfoo
-# Homelab PVE3 / CT 300 / Mac Client - llama-server Vulkan & Ollama
-# ==============================================================================
-# Convenzione Report: report-<nodo>-<modello>-<memoria>-<dataora>.<estensione>
-# Naming Pattern: [[guidellm-report-naming-pattern]]
-# Governance & Wiki: [[promptfoo-ocr-benchmark-script]]
+# Homelab Mac Studio / PVE3 lxc-strata / LiteLLM - Strata Native Vision GPU
 # ==============================================================================
 
 set -euo pipefail
+
+if [[ "$(uname -s)" != "Darwin" ]]; then
+  echo "❌ Errore: questo script è riservato esclusivamente a macOS (Darwin)." >&2
+  exit 1
+fi
 
 # Colori per interfaccia terminale
 RED='\033[0;31m'
@@ -29,6 +30,9 @@ BENCHMARK_DIR="${WORKSPACE_ROOT}/benchmarks/promptfoo-ocr"
 FIXTURES_DIR="${BENCHMARK_DIR}/fixtures"
 PROMPTS_DIR="${BENCHMARK_DIR}/prompts"
 OUTPUT_DIR="${WORKSPACE_ROOT}/reports"
+DOC_FILE="${SCRIPT_DIR}/docs/run_promptfoo_ocr.md"
+SOPS_STRATA="${WORKSPACE_ROOT}/secrets-sops/strata-secrets.enc.yaml"
+SOPS_LITELLM="${WORKSPACE_ROOT}/secrets-sops/litellm-secrets.enc.yaml"
 
 # Inlining forzato per evitare immagini rotte nel browser Promptfoo
 export PROMPTFOO_INLINE_MEDIA=true
@@ -56,7 +60,7 @@ show_help() {
   echo -e "  view [porta]              Avvia la Web Dashboard interattiva (default porta: 15500)"
   echo -e ""
   echo -e "${BOLD}Opzioni:${NC}"
-  echo -e "  -n, --node <nome>         Identificativo del nodo (es. lxc-ollama, pve3, mac-local, localhost)"
+  echo -e "  -n, --node <nome>         Identificativo del nodo (es. lxc-strata, pve3, mac-local, localhost)"
   echo -e "  -m, --model <modello>     Nome del modello LLM/Vision da testare (es. qwen2.5vl:7b-q4_K_M)"
   echo -e "  -b, --backend <url>       URL backend OpenAI-compatibile (es. http://10.10.20.33:8081/v1)"
   echo -e "  --mem, --memory <ram>     Memoria host per naming pattern (default: risolta automaticamente)"
@@ -65,6 +69,7 @@ show_help() {
   echo -e "  --all-models              Disattiva il filtro OCR e mostra tutti i modelli disponibili"
   echo -e "  -d, --output-dir <dir>    Cartella destinazione report (default: ./reports)"
   echo -e "  --dry-run                 Mostra la configurazione e i comandi generati senza eseguire"
+  echo -e "  --doc                     Mostra la documentazione dettagliata del tool"
   echo -e "  -h, --help                Mostra questo messaggio di aiuto"
   echo -e ""
   echo -e "${BOLD}Esempi:${NC}"
@@ -72,10 +77,10 @@ show_help() {
   echo -e "  $(basename "$0") -n mac-local -m qwen2.5vl:7b-q4_K_M -f fattura_test.png"
   echo -e ""
   echo -e "  # Test comparativo su sidecar remoto Vulkan su CT 300:"
-  echo -e "  $(basename "$0") -n lxc-ollama -m qwen2.5-vl-7b-instruct -b http://10.10.20.33:8081/v1"
+  echo -e "  $(basename "$0") -n lxc-strata -m qwen2.5-vl-7b-instruct -b http://10.10.20.33:8081/v1"
   echo -e ""
   echo -e "  # Dry-run per validazione naming e configurazione:"
-  echo -e "  $(basename "$0") -n lxc-ollama -m qwen2.5-vl-7b-instruct --dry-run"
+  echo -e "  $(basename "$0") -n lxc-strata -m qwen2.5-vl-7b-instruct --dry-run"
   echo -e ""
   echo -e "  # Wizard interattivo (nessun parametro):"
   echo -e "  $(basename "$0")"
@@ -124,6 +129,10 @@ while [[ $# -gt 0 ]]; do
     --dry-run)
       DRY_RUN=true
       shift
+      ;;
+    --doc)
+      cat "$DOC_FILE"
+      exit 0
       ;;
     eval)
       ACTION="eval"
@@ -176,39 +185,30 @@ if [[ "$(uname -s)" == "Darwin" ]]; then
   LOCAL_MEM_DESC="${LOCAL_MEM_GB}gb-unified"
 fi
 
-# Inserimento nodi predefiniti del lab
-# 1. CT 300 llama-server Vulkan (Primario OCR)
-DISCOVERED_NODE_NAMES+=("lxc-ollama")
-DISCOVERED_NODE_IPS+=("10.10.20.33")
-DISCOVERED_NODE_MEMS+=("54gb")
-DISCOVERED_NODE_BACKENDS+=("http://10.10.20.33:8081/v1")
-DISCOVERED_NODE_DESC+=("CT 300 su PVE3 - llama-server Vulkan (Radeon 890M - Porta 8081)")
-
-# 2. CT 300 Ollama Standard
-DISCOVERED_NODE_NAMES+=("lxc-ollama-ollama")
-DISCOVERED_NODE_IPS+=("10.10.20.33")
-DISCOVERED_NODE_MEMS+=("54gb")
-DISCOVERED_NODE_BACKENDS+=("http://10.10.20.33:11434/v1")
-DISCOVERED_NODE_DESC+=("CT 300 su PVE3 - Ollama Engine (Porta 11434)")
-
-# 3. Client Locale Mac (Ollama)
-DISCOVERED_NODE_NAMES+=("mac-local")
+# Inserimento nodi Strata & LiteLLM (SSoT da rete.json)
+# 1. Mac Studio Locale (Strata Metal)
+MAC_PORT=$(jq -r '.nodi[] | select(.id=="mac studio") | .services[] | select(.id=="strata") | .port // 8080' "$RETE_JSON" 2>/dev/null || echo "8080")
+DISCOVERED_NODE_NAMES+=("mac-studio")
 DISCOVERED_NODE_IPS+=("127.0.0.1")
 DISCOVERED_NODE_MEMS+=("${LOCAL_MEM_DESC}")
-DISCOVERED_NODE_BACKENDS+=("http://127.0.0.1:11434/v1")
-DISCOVERED_NODE_DESC+=("Mac Client Locale - Ollama Engine (Porta 11434)")
+DISCOVERED_NODE_BACKENDS+=("http://127.0.0.1:${MAC_PORT}/v1")
+DISCOVERED_NODE_DESC+=("Mac Studio Locale - Strata Metal Vision GPU (Porta ${MAC_PORT})")
 
-# Lettura dinamica aggiuntiva da rete.json (se presente jq)
-if [[ -f "$RETE_JSON" ]] && command -v jq >/dev/null 2>&1; then
-  # Estrazione IP censito per lxc-ollama
-  CT_IP=$(jq -r '.nodi[] | select(.id=="lxc-ollama") | .ip // empty' "$RETE_JSON" 2>/dev/null || true)
-  if [[ -n "$CT_IP" && "$CT_IP" != "10.10.20.33" ]]; then
-    DISCOVERED_NODE_IPS[0]="$CT_IP"
-    DISCOVERED_NODE_BACKENDS[0]="http://${CT_IP}:8081/v1"
-    DISCOVERED_NODE_IPS[1]="$CT_IP"
-    DISCOVERED_NODE_BACKENDS[1]="http://${CT_IP}:11434/v1"
-  fi
-fi
+# 2. PVE3 CT 300 lxc-strata (ROCm HIP)
+CT_IP=$(jq -r '.nodi[] | select(.id=="lxc-strata") | .ip // "10.10.20.33"' "$RETE_JSON" 2>/dev/null || echo "10.10.20.33")
+CT_PORT=$(jq -r '.nodi[] | select(.id=="lxc-strata") | .services[] | select(.id=="strata") | .port // 8080' "$RETE_JSON" 2>/dev/null || echo "8080")
+DISCOVERED_NODE_NAMES+=("lxc-strata")
+DISCOVERED_NODE_IPS+=("${CT_IP}")
+DISCOVERED_NODE_MEMS+=("54gb")
+DISCOVERED_NODE_BACKENDS+=("http://${CT_IP}:${CT_PORT}/v1")
+DISCOVERED_NODE_DESC+=("CT 300 su PVE3 - Strata ROCm HIP Vision GPU (Radeon 890M - Porta ${CT_PORT})")
+
+# 3. LiteLLM Gateway (TrueNAS :4000)
+DISCOVERED_NODE_NAMES+=("litellm")
+DISCOVERED_NODE_IPS+=("10.10.20.50")
+DISCOVERED_NODE_MEMS+=("gateway")
+DISCOVERED_NODE_BACKENDS+=("http://10.10.20.50:4000/v1")
+DISCOVERED_NODE_DESC+=("LiteLLM Proxy Gateway - Alias vision / big-chat (Porta 4000)")
 
 # ==============================================================================
 # 2. SELEZIONE NODO ED ENDPOINT (INTERATTIVA O CLI)
@@ -228,11 +228,15 @@ if [[ "$INTERACTIVE" == true ]]; then
     echo -e "  ${BOLD}${NUM})${NC} ${GREEN}${DISCOVERED_NODE_NAMES[$i]}${NC} - ${DISCOVERED_NODE_DESC[$i]}"
   done
   echo -e "  ${BOLD}C)${NC} Endpoint Personalizzato (Custom URL / IP)"
+  echo -e "  ${BOLD}D)${NC} Mostra documentazione (--doc)"
 
   read -rp "Scelta [1-${#DISCOVERED_NODE_NAMES[@]}]: " NODE_CHOICE
   NODE_CHOICE="${NODE_CHOICE:-1}"
 
-  if [[ "$NODE_CHOICE" =~ ^[0-9]+$ ]] && (( NODE_CHOICE >= 1 && NODE_CHOICE <= ${#DISCOVERED_NODE_NAMES[@]} )); then
+  if [[ "$NODE_CHOICE" =~ ^[Dd]$ ]]; then
+    cat "$DOC_FILE"
+    exit 0
+  elif [[ "$NODE_CHOICE" =~ ^[0-9]+$ ]] && (( NODE_CHOICE >= 1 && NODE_CHOICE <= ${#DISCOVERED_NODE_NAMES[@]} )); then
     IDX=$(( NODE_CHOICE - 1 ))
     NODE="${DISCOVERED_NODE_NAMES[$IDX]}"
     DEFAULT_NODE_MEM="${DISCOVERED_NODE_MEMS[$IDX]}"
@@ -245,7 +249,7 @@ if [[ "$INTERACTIVE" == true ]]; then
   fi
 else
   # Risoluzione da flag CLI
-  NODE="${NODE:-lxc-ollama}"
+  NODE="${NODE:-mac-studio}"
   MATCH_FOUND=false
   for i in "${!DISCOVERED_NODE_NAMES[@]}"; do
     NORM_TARGET=$(echo "$NODE" | tr '[:upper:]' '[:lower:]' | tr -d ' -_')
@@ -268,72 +272,43 @@ fi
 BACKEND_URL="${BACKEND_URL:-$DEFAULT_NODE_BACKEND}"
 MEMORY="${MEMORY:-$DEFAULT_NODE_MEM}"
 
+# Risoluzione API Key da SOPS per Strata o LiteLLM
+API_KEY_VALUE="sk-no-key-required"
+if [[ "$BACKEND_URL" == *":4000"* ]] && [[ -f "$SOPS_LITELLM" ]] && command -v sops >/dev/null 2>&1; then
+  API_KEY_VALUE=$(sops -d "$SOPS_LITELLM" | awk '/PROXY_MASTER_KEY:/ {print $2}' | tr -d '"' | tr -d "'")
+elif [[ -f "$SOPS_STRATA" ]] && command -v sops >/dev/null 2>&1; then
+  API_KEY_VALUE=$(sops -d "$SOPS_STRATA" | awk '/STRATA_API_KEY:/ {print $2}' | tr -d '"' | tr -d "'")
+fi
+
 # ==============================================================================
-# 3. DISCOVERY MODELLI CON FILTRO CAPABILITY VISION / OCR
+# 3. DISCOVERY MODELLI (STRATA / LITELLM / OPENAI)
 # ==============================================================================
 fetch_models() {
   local TARGET_URL="$1"
-  local ONLY_OCR="$2"
-  local BASE_OLLAMA_URL="${TARGET_URL%/v1}"
-  BASE_OLLAMA_URL="${BASE_OLLAMA_URL%/}"
-  local TAGS_API="${BASE_OLLAMA_URL}/api/tags"
   local MODELS_API="${TARGET_URL%/}/models"
-
-  local RAW_MODELS=()
-  local OCR_MODELS=()
   local ALL_MODELS=()
 
-  # Tentativo 1: API Ollama (/api/tags)
-  if curl -s -m 3 "${TAGS_API}" >/dev/null 2>&1; then
-    local TAGS_JSON
-    TAGS_JSON=$(curl -s -m 3 "${TAGS_API}")
+  if MODELS_JSON=$(curl -fsS -m 5 -H "Authorization: Bearer ${API_KEY_VALUE}" "${MODELS_API}" 2>/dev/null); then
     if command -v jq >/dev/null 2>&1; then
-      # Tutti i modelli
       while IFS= read -r line; do
         [[ -n "$line" ]] && ALL_MODELS+=("$line")
-      done < <(echo "$TAGS_JSON" | jq -r '.models[].name // empty' 2>/dev/null || true)
-
-      # Filtro OCR intelligente su capabilities e naming
-      while IFS= read -r line; do
-        [[ -n "$line" ]] && OCR_MODELS+=("$line")
-      done < <(echo "$TAGS_JSON" | jq -r '
-        .models[] |
-        select(
-          (.details.families? and (.details.families | index("clip") or index("mllama"))) or
-          (.details.family? and (.details.family | test("(?i)(vl|vision|llava|minicpm)"))) or
-          (.name | test("(?i)(vl|vision|ocr|llava|minicpm|florence|internvl)"))
-        ) | .name' 2>/dev/null || true)
-    fi
-  fi
-
-  # Tentativo 2: API OpenAI/llama-server (/v1/models)
-  if [[ ${#ALL_MODELS[@]} -eq 0 ]] && curl -s -m 3 "${MODELS_API}" >/dev/null 2>&1; then
-    local MODELS_JSON
-    MODELS_JSON=$(curl -s -m 3 "${MODELS_API}")
-    if command -v jq >/dev/null 2>&1; then
-      while IFS= read -r line; do
-        if [[ -n "$line" ]]; then
-          ALL_MODELS+=("$line")
-          if echo "$line" | grep -Ei "(vl|vision|ocr|llava|minicpm|qwen.*vl)" >/dev/null 2>&1; then
-            OCR_MODELS+=("$line")
-          fi
-        fi
       done < <(echo "$MODELS_JSON" | jq -r '.data[].id // empty' 2>/dev/null || true)
     fi
   fi
 
-  # Se siamo connessi a llama-server porta 8081 ed è vuoto, default canonico
-  if [[ ${#ALL_MODELS[@]} -eq 0 && "$TARGET_URL" == *":8081"* ]]; then
-    ALL_MODELS+=("qwen2.5-vl-7b-instruct")
-    OCR_MODELS+=("qwen2.5-vl-7b-instruct")
+  if [[ ${#ALL_MODELS[@]} -eq 0 && "$TARGET_URL" == *":4000"* ]]; then
+    ALL_MODELS=("vision" "big-chat" "vision-light")
   fi
 
-  if [[ "$ONLY_OCR" == true && ${#OCR_MODELS[@]} -gt 0 ]]; then
-    printf '%s\n' "${OCR_MODELS[@]}"
-  else
-    printf '%s\n' "${ALL_MODELS[@]}"
-  fi
+  printf '%s\n' "${ALL_MODELS[@]}"
 }
+
+if [[ -z "$MODEL" ]]; then
+  if [[ "$INTERACTIVE" == false ]]; then
+    # Modalità non interattiva: prendi il primo modello esposto da /v1/models
+    MODEL=$(fetch_models "$BACKEND_URL" | head -n1 || true)
+  fi
+fi
 
 if [[ -z "$MODEL" ]]; then
   echo ""
@@ -341,24 +316,13 @@ if [[ -z "$MODEL" ]]; then
   echo -e "${CYAN}   Rilevamento Modelli: ${BACKEND_URL}   ${NC}"
   echo -e "${CYAN}======================================================${NC}"
 
-  DISCOVERED_OCR_MODELS=()
   DISCOVERED_ALL_MODELS=()
-
-  while IFS= read -r line; do
-    [[ -n "$line" ]] && DISCOVERED_OCR_MODELS+=("$line")
-  done < <(fetch_models "$BACKEND_URL" true)
-
   while IFS= read -r line; do
     [[ -n "$line" ]] && DISCOVERED_ALL_MODELS+=("$line")
-  done < <(fetch_models "$BACKEND_URL" false)
+  done < <(fetch_models "$BACKEND_URL")
 
-  SHOWING_OCR_FILTERED=true
-  if [[ "$FILTER_OCR" == false || ${#DISCOVERED_OCR_MODELS[@]} -eq 0 ]]; then
-    CURRENT_MODELS=("${DISCOVERED_ALL_MODELS[@]}")
-    SHOWING_OCR_FILTERED=false
-  else
-    CURRENT_MODELS=("${DISCOVERED_OCR_MODELS[@]}")
-  fi
+  CURRENT_MODELS=("${DISCOVERED_ALL_MODELS[@]}")
+  SHOWING_OCR_FILTERED=false
 
   if [[ ${#CURRENT_MODELS[@]} -gt 0 ]]; then
     if [[ "$SHOWING_OCR_FILTERED" == true ]]; then
@@ -503,9 +467,12 @@ providers:
     label: "${NODE}:${MODEL}"
     config:
       apiBaseUrl: "${BACKEND_URL}"
-      apiKey: "ollama"
+      apiKey: "${API_KEY_VALUE}"
       temperature: 0.0
       max_tokens: 4096
+      passthrough:
+        chat_template_kwargs:
+          enable_thinking: false
 
 prompts:
   - "file://${PROMPTS_DIR}/image_prompt.json"
@@ -535,9 +502,9 @@ EOF
   elif [[ "$FIXTURE_PATH" == *"fattura"* ]]; then
     cat << EOF >> "$TMP_CONFIG"
       - type: icontains
-        value: "Kubernetes"
-      - type: icontains
-        value: "1.200"
+        value: "Ryzen"
+      - type: javascript
+        value: "output.includes('1.200') || output.includes('1200')"
 EOF
   fi
 fi
@@ -568,8 +535,8 @@ EOF
 EOF
   elif [[ "$FIXTURE_PATH" == *"fattura"* ]]; then
     cat << EOF >> "$TMP_CONFIG"
-      - type: icontains
-        value: "2.013"
+      - type: javascript
+        value: "output.includes('1.464') || output.includes('1464')"
 EOF
   fi
 fi

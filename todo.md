@@ -1,5 +1,13 @@
 # 🚨 ACTIVE INCIDENTS (High Priority)
 
+## 📌 [ ] Antigravity Headless su `pve-fw` (LXC `102`, `10.10.20.11`) [[antigravity-headless-pve-fw-lxc]]
+- [ ] Fase 0: Ridimensionamento prudente RAM di `mcp-host` (VM 101: `4 GiB` → `3 GiB`) e verifica container healthy su `pve-fw`
+- [ ] Fase 1: Provisioning LXC Debian 13 `102` (`antigravity`, `4 GiB` RAM, `25 GiB` `local-lvm`, `10.10.20.11` VLAN 20, utente `olindo` + `linger`)
+- [ ] Fase 2: Installazione tool CLI DevOps (`kubectl`, `helm`, `talosctl`, `sops`, `age`) e Antigravity CLI (`agy`)
+- [ ] Fase 3: Chiave SSH dedicata LXC (solo nodi lab + GitHub, escluso `root@pve-fw`), copia segreti (`age`, `kubeconfig`, `talosconfig`), `agy login --no-browser` e `agy remote-control start --name "pve-fw-antigravity"`
+- [ ] Fase 4: Clone `k8s-lab` + `pindaroli-arr-helm` e creazione script `scripts/antigravity/sync-lxc-config.sh` (skill globali + `mcp_config.json` filtrato Linux)
+- [ ] Fase 5: Backup PBS `03:30` (`pbs-truenas`), DNS override `antigravity.pindaroli.org`, aggiornamento `rete.json`/`ansible/inventory.ini` e validazione finale
+
 ## 📌 [ ] Uniformazione e Hardening Wake-on-LAN (VLAN 99 OOB) [[wol-vlan99-oob-standardization]]
 - [x] Fase 1A: Rifattorizzazione `scripts/network/wake_node.py` (SSoT `rete.json`, binding `vlan0` con `IP_BOUND_IF = 25`, SSH L2 relay via TrueNAS `enp8s0`) ✅
 - [x] Fase 1B: Retry WoL (3 tentativi ogni 30s) e diagnostica OOB automatica condivisa in `ensure_compute_on.yml` ed `ensure_storage_on.yml` ✅
@@ -471,7 +479,7 @@
 
 ## 🚀 [x] ✅ COMPLETATO: Migrazione Server MCP su Docker TrueNAS SCALE [[mcp-servers-truenas-docker-migration]]
 - [x] Fase 1: Creazione directory `/mnt/stripe/truenas-docker/mcp/{talos,kubernetes}`, secret projection SOPS in `.env` e copia read-only config Talos/Kube (`chmod 644`).
-- [x] Fase 2: Preparazione e build immagini OCI AMD64 con wrapper di rete supergateway (`truenas`, `opnsense`, `talos`, `nowaikit`, `ollama`, `github`), SSE FastMCP (`gemini-deepsearch`), Streamable HTTP Uvicorn (`kef`) e Streamable HTTP (`kubernetes`).
+- [x] Fase 2: Preparazione e build immagini OCI AMD64 con wrapper di rete supergateway (`truenas`, `opnsense`, `talos`, `ollama`, `github`), SSE FastMCP (`gemini-deepsearch`), Streamable HTTP Uvicorn (`kef`) e Streamable HTTP (`kubernetes`).
 - [x] Fase 3: Deployment Docker Compose dello stack di 9 container in `/mnt/stripe/truenas-docker/mcp/docker-compose.yaml` su TrueNAS (`10.10.20.50`).
 - [x] Fase 4: Collaudo LAN HTTP porte 8101-8109 (100% responsive) e aggiornamento configurazione client `~/.gemini/antigravity/mcp_config.json`.
 - [x] Fase 5: Disabilitazione dichiarativa e non distruttiva dei pod in K8s `mcp-gateway-values.yaml` (`replicas: 0`, `enabled: false`) e consolidamento [[MCP_Platform]].

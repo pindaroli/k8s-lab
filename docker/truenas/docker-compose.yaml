@@ -274,6 +274,7 @@ services:
       - DOZZLE_IMAGE_CHECK_MODE=off
       - DOZZLE_LEVEL=info
       - DOCKER_HOST=tcp://socket-proxy:2375
+      - DOZZLE_REMOTE_AGENT=10.10.20.10:7007
     networks:
       - media-net
       - truenas-socket-proxy
@@ -366,6 +367,42 @@ services:
       retries: 5
 
   # --- LiteLLM Proxy ---
+  bge-m3-embed:
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:5fc51507788384a3ff965ce5a9e970a26e6d2d8a869c10447834c320018f5f2a
+    container_name: bge-m3-embed
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1200m
+    volumes:
+      - /mnt/stripe/truenas-docker/bge-m3-models:/models:ro
+    command:
+      - "--model"
+      - "/models/bge-m3-Q8_0.gguf"
+      - "--alias"
+      - "bge-m3"
+      - "--embedding"
+      - "--pooling"
+      - "cls"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "-c"
+      - "8192"
+      - "-b"
+      - "8192"
+      - "-ub"
+      - "8192"
+    networks:
+      - ai-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
   litellm:
     image: ghcr.io/berriai/litellm:1.106.2
     container_name: litellm
@@ -380,11 +417,14 @@ services:
       LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
       UI_USERNAME: ${LITELLM_UI_USERNAME}
       UI_PASSWORD: ${LITELLM_UI_PASSWORD}
+      STRATA_API_KEY: ${STRATA_API_KEY}
     volumes:
       - /mnt/stripe/truenas-docker/litellm/config.yaml:/app/config.yaml:ro
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     depends_on:
       litellm-postgres:
+        condition: service_healthy
+      bge-m3-embed:
         condition: service_healthy
     networks:
       - ai-net
@@ -442,25 +482,6 @@ services:
       timeout: 10s
       retries: 3
       start_period: 30s
-
-  # --- Garage S3 Object Storage ---
-  garage:
-    image: dxflrs/garage:v2.3.0
-    container_name: garage
-    network_mode: host
-    restart: unless-stopped
-    group_add:
-      - "568"
-    environment:
-      - TZ=Europe/Rome
-      - GARAGE_CONFIG_FILE=/var/lib/garage/garage.toml
-    volumes:
-      - /mnt/oliraid/garage-data:/var/lib/garage
-    healthcheck:
-      test: ["CMD", "/garage", "status"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
 
   # --- Scrutiny S.M.A.R.T. Disk Health & InfluxDB ---
   scrutiny:
@@ -538,12 +559,6 @@ services:
       - --redirect-url=https://auth.pindaroli.org/oauth2/callback
     networks:
       - media-net
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:4180/ping || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
 
 networks:
   media-net:

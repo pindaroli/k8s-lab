@@ -80,7 +80,7 @@ L'obiettivo di questo piano è formalizzare ed eseguire il **cross-hardening ord
 
 ### FASE 1: Hardening OrbStack (Memory Limits & Unificazione `.env`)
 1. Aggiornare `docker/orbstack/docker-compose.yaml` assegnando:
-   - `mem_limit: 512m` per container più corposi (`nowaikit-mcp`, `gemini-deepsearch-mcp`, `homepage-mac`, `litellm`).
+   - `mem_limit: 512m` per container più corposi (`gemini-deepsearch-mcp`, `homepage-mac`, `litellm`).
    - `mem_limit: 256m` per container leggeri (`opnsense-mcp`, `ollama-mcp`, `kef-mcp`, `github-mcp`, `meross-mcp`, `socket-proxy`, `dozzle`).
    - Sostituzione dei molteplici `env_file: .../.env.mcp` e `.../.env.ai` con un unico `env_file: ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/.env`.
 2. Aggiornare `scripts/infrastructure/orbstack_failover.sh` per generare il file aggregato `.env` in `~/.homelab-failover/`.

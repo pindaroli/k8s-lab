@@ -4,8 +4,8 @@
 #              Include:
 #              - socket-proxy (L7 Read-Only Docker Socket Proxy per Traefik e Dozzle)
 #              - traefik (:8100 Umbrella Gateway MCP)
-#              - I 7 Server MCP attivi a rack spento: opnsense, gemini-deepsearch,
-#                ollama (connesso a Ollama Metal locale :11434), kef, nowaikit, github, meross
+#              - I 5 Server MCP attivi a rack spento: opnsense, gemini-deepsearch,
+#                kef, github, meross
 #              - litellm (:4000 Stateless Zero-DB con LITELLM_MASTER_KEY=${HERMES_LITELLM_KEY})
 #              - hermes-agent (:9119 con stato sincronizzato via rsync in ~/.homelab-failover/hermes-data)
 #              - dozzle (:8888 Log Viewer connesso via socket-proxy)
@@ -141,8 +141,42 @@ services:
       start_period: 5s
 
   # ============================================================================
-  # 8. LITELLM PROXY STATELESS — Porta Host 4000 (Zero Postgres)
+  # 8. SIDECAR EMBEDDINGS BGE-M3 & LITELLM PROXY STATELESS — Porta Host 4000
   # ============================================================================
+  bge-m3-embed:
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:5fc51507788384a3ff965ce5a9e970a26e6d2d8a869c10447834c320018f5f2a
+    container_name: bge-m3-embed
+    restart: "no"
+    mem_limit: 1200m
+    volumes:
+      - ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/bge-m3-models:/models:ro
+    command:
+      - "--model"
+      - "/models/bge-m3-Q8_0.gguf"
+      - "--alias"
+      - "bge-m3"
+      - "--embedding"
+      - "--pooling"
+      - "cls"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "-c"
+      - "8192"
+      - "-b"
+      - "8192"
+      - "-ub"
+      - "8192"
+    networks:
+      - ai-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
   litellm:
     image: ghcr.io/berriai/litellm:1.106.2
     container_name: litellm
@@ -156,12 +190,16 @@ services:
       LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
       UI_USERNAME: ${LITELLM_UI_USERNAME:-admin}
       UI_PASSWORD: ${LITELLM_UI_PASSWORD}
+      STRATA_API_KEY: ${STRATA_API_KEY}
     extra_hosts:
       - "host.docker.internal:host-gateway"
       - "olindo-macstudio.pindaroli.org:host-gateway"
     volumes:
       - ${ROOT_DIR:-/Users/olindo/prj/k8s-lab}/docker/truenas/litellm/config.yaml:/app/config.yaml:ro
     command: ["--config", "/app/config.yaml", "--port", "4000"]
+    depends_on:
+      bge-m3-embed:
+        condition: service_healthy
     networks:
       - ai-network
     labels:

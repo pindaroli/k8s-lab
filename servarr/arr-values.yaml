@@ -177,6 +177,7 @@ qbittorrent:
     enabled: true
     entries:
       BitTorrent:
+        Session\BTProtocol: "Both"
         Session\DiskIOType: "Posix"
         Session\DiskIOReadMode: "DisableOSCache"
         Session\DiskIOWriteMode: "DisableOSCache"

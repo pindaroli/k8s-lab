@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Ansible Managed - DO NOT EDIT MANUALLY -->
+<!-- Sourced declaratively from rete.json (Node: mac studio -> Service: strata) -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>{{ plist_label }}</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{{ home_dir }}/.local/bin/strata</string>
+        <string>serve</string>
+        <string>--profile</string>
+        <string>{{ strata_svc.profile }}</string>
+        <string>--host</string>
+        <string>0.0.0.0</string>
+        <string>--port</string>
+        <string>{{ strata_svc.port }}</string>
+        <string>--shutdown-timeout</string>
+        <string>{{ strata_svc.shutdown_timeout | default(30) }}</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>{{ home_dir }}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>STRATA_API_KEY</key>
+        <string>{{ strata_api_key }}</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardOutPath</key>
+    <string>{{ home_dir }}/Library/Logs/strata.log</string>
+    <key>StandardErrorPath</key>
+    <string>{{ home_dir }}/Library/Logs/strata.err.log</string>
+</dict>
+</plist>

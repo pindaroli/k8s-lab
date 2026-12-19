@@ -120,9 +120,7 @@ Lo stack Docker Compose in `/opt/mcp-fleet/` (VM `101` su `pve-fw`) ospita i 14 
 | **`talos`** | `ghcr.io/pindaroli/talos-mcp:2.5.1-r1` | Streamable HTTP `/mcp` (Supergateway) | **`8100`** | `http://10.10.20.50:8100/talos/mcp` | Talos Control Plane gRPC API (`10.10.20.141/55:50000`) |
 | **`gemini-deepsearch`** | `ghcr.io/pindaroli/gemini-deepsearch-mcp:0.2.0` | Nativo FastMCP Streamable HTTP `/mcp` | **`8100`** | `http://10.10.20.50:8100/gemini/mcp` | Google Gemini Cloud API |
 | **`kubernetes`** | `ghcr.io/containers/kubernetes-mcp-server@sha256:6992...` | Nativo Go Streamable HTTP `/mcp` | **`8100`** | `http://10.10.20.50:8100/kubernetes/mcp` | Kubernetes API Server VIP (`10.10.20.55:6443`) |
-| **`ollama`** | `ghcr.io/pindaroli/ollama-mcp:2.1.0-r1` | Streamable HTTP `/mcp` (Supergateway) | **`8100`** | `http://10.10.20.50:8100/ollama/mcp` | Demone Ollama Mac Studio (`10.10.20.100:11434`) |
 | **`kef`** | `ghcr.io/pindaroli/kef-mcp:1.0.0` | Nativo FastMCP Streamable HTTP `/mcp` | **`8100`** | `http://10.10.20.50:8100/kef/mcp` | Casse KEF LSX II LT (`10.10.20.210`) |
-| **`nowaikit`** | `ghcr.io/pindaroli/nowaikit-mcp:4.15.1-r1` | Streamable HTTP `/mcp` (Supergateway) | **`8100`** | `http://10.10.20.50:8100/nowaikit/mcp` | ServiceNow Cloud REST API (`dev395227.service-now.com`) |
 | **`github-mcp-server`** | `ghcr.io/pindaroli/github-mcp-server:0.7.0-r1` | Streamable HTTP `/mcp` (Supergateway) | **`8100`** | `http://10.10.20.50:8100/github/mcp` | GitHub Cloud REST/GraphQL API (`api.github.com`) |
 | **`arrstack-mcp`** | `ghcr.io/pindaroli/arrstack-mcp:1.3.0` | Nativo FastMCP Streamable HTTP `/mcp` | **`8100`** | `http://10.10.20.50:8100/arrstack/mcp` | Radarr, Lidarr, Prowlarr, qBittorrent, Bitmagnet (61 tool: indexers, apps, categories, trackers, tags, interactive releases, GraphQL DHT search) |
 | **`ragflow-local`** | `ghcr.io/pindaroli/ragflow-mcp:1.0.0` | Streamable HTTP `/mcp` (Supergateway) | **`8100`** | `http://10.10.20.50:8100/ragflow/mcp` | RAGFlow Server (`https://ragflow-internal.pindaroli.org`) |
@@ -170,7 +168,7 @@ Server autonomi distribuiti ed eseguiti on-demand come pacchetti effimeri senza 
 
 I sorgenti e i `Dockerfile` di compilazione della flotta MCP sono organizzati nel monorepo sotto la radice `docker/mcp/` secondo le tre categorie del **Pattern di Packaging & Ingestion degli Artefatti**:
 
-- **`docker/mcp/registry-package/`**: per server distribuiti tramite pacchetti ufficiali su npm/PyPI o container ufficiali (`github-mcp-server`, `nowaikit-mcp`, `ollama-mcp`, `opnsense-mcp`, `talos-mcp`, `truenas-mcp`).
+- **`docker/mcp/registry-package/`**: per server distribuiti tramite pacchetti ufficiali su npm/PyPI o container ufficiali (`github-mcp-server`, `opnsense-mcp`, `talos-mcp`, `truenas-mcp`).
 - **`docker/mcp/upstream-tracking/`**: per server che compilano codice da repository Git upstream senza release ufficiali (`kef-mcp`).
 - **`docker/mcp/in-house/`**: per server con codebase interna al monorepo (`arrstack-mcp`, `gemini-deepsearch-mcp`, `ragflow-mcp`).
 - **`docker/mcp/docker-compose.yaml`**: orchestratore di flotta a livello root per il runtime su TrueNAS SCALE.

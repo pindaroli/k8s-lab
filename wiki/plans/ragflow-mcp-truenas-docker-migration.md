@@ -37,7 +37,6 @@ Questo piano definisce la containerizzazione e il deployment permanente di **`ra
 | `8105` | `kubernetes-mcp` | Talos Kubernetes API Server VIP |
 | `8106` | `ollama-mcp` | Ollama LLM su Mac Studio / PVE3 |
 | `8107` | `kef-mcp` | Casse KEF LSX II LT REST API |
-| `8108` | `nowaikit-mcp` | ServiceNow Cloud REST API |
 | `8109` | `github-mcp-server` | GitHub Cloud API |
 | `8110` | `arrstack-mcp` | Radarr, Lidarr, Prowlarr, qBittorrent |
 | **`8111`** | **`ragflow-mcp`** | **RAGFlow Server (`https://ragflow-internal.pindaroli.org`)** |

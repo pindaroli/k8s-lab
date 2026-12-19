@@ -50,7 +50,6 @@ La riorganizzazione persegue i seguenti obiettivi:
 | Percorso Attuale | Categoria Pattern | Nuovo Percorso Canonico | Origine Software & Base Image |
 | :--- | :--- | :--- | :--- |
 | `docker/github-mcp-server/` | `registry-package` | `docker/mcp/registry-package/github-mcp-server/` | Binario ufficiale `ghcr.io/github/github-mcp-server` + Supergateway Alpine |
-| `docker/nowaikit-mcp/` | `registry-package` | `docker/mcp/registry-package/nowaikit-mcp/` | Pacchetto npm `nowaikit@4.15.1` + Supergateway Alpine |
 | `docker/ollama-mcp/` | `registry-package` | `docker/mcp/registry-package/ollama-mcp/` | Pacchetto npm `ollama-mcp@2.1.0` + Supergateway Alpine |
 | `docker/opnsense-mcp/` | `registry-package` | `docker/mcp/registry-package/opnsense-mcp/` | Pacchetto npm `@richard-stovall/opnsense-mcp-server@0.5.3` + Supergateway Alpine |
 | `docker/talos-mcp/` | `registry-package` | `docker/mcp/registry-package/talos-mcp/` | Release tarball GitHub Nosmoht `v2.5.1` + Supergateway Alpine |
@@ -76,7 +75,6 @@ Esecuzione puntuale di `git mv` per preservare lo storico dei commit:
 ```bash
 # 1. Server basati su pacchetti di registro e binari ufficiali (registry-package)
 git mv docker/github-mcp-server docker/mcp/registry-package/github-mcp-server
-git mv docker/nowaikit-mcp docker/mcp/registry-package/nowaikit-mcp
 git mv docker/ollama-mcp docker/mcp/registry-package/ollama-mcp
 git mv docker/opnsense-mcp docker/mcp/registry-package/opnsense-mcp
 git mv docker/talos-mcp docker/mcp/registry-package/talos-mcp
@@ -94,7 +92,6 @@ git mv docker/ragflow-mcp docker/mcp/in-house/ragflow-mcp
 ### Fase 3: Riallineamento Pipeline CI/CD GitHub Actions (`.github/workflows/`)
 Aggiornare i percorsi nei 10 file workflow:
 - `.github/workflows/docker-github-mcp-server.yml`: trigger path, context, Dockerfile, VERSION (`docker/mcp/registry-package/github-mcp-server/**`)
-- `.github/workflows/docker-nowaikit-mcp.yml`: trigger path, context, Dockerfile, VERSION (`docker/mcp/registry-package/nowaikit-mcp/**`)
 - `.github/workflows/docker-ollama-mcp.yml`: trigger path, context, Dockerfile, VERSION (`docker/mcp/registry-package/ollama-mcp/**`)
 - `.github/workflows/docker-opnsense-mcp.yml`: trigger path, context, Dockerfile, VERSION (`docker/mcp/registry-package/opnsense-mcp/**`)
 - `.github/workflows/docker-talos-mcp.yml`: trigger path, context, Dockerfile, VERSION (`docker/mcp/registry-package/talos-mcp/**`)

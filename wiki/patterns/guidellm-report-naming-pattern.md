@@ -2,15 +2,11 @@
 id: guidellm-report-naming-pattern
 title: "Pattern: Convenzione di Naming dei Report Benchmark GuideLLM"
 type: pattern
-status: active
-certified_for_ai: true
+status: deprecated
+certified_for_ai: false
 created_at: 2026-10-11
-last_updated: 2026-10-11
-in_use_by:
-  - project: "k8s-lab"
-    paths:
-      - "wiki/patterns/guidellm-report-naming-pattern.md"
-      - "scripts/benchmarks/run_guidellm_benchmark.sh"
+last_updated: 2026-12-13
+in_use_by: []
 tags:
   - "#pattern"
   - "#guidellm"

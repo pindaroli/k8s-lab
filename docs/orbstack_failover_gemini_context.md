@@ -439,31 +439,6 @@ services:
       start_period: 10s
 
   # ============================================================================
-  # 8. NOWAIKIT MCP — ServiceNow REST API (Supergateway Stateful)
-  # ============================================================================
-  nowaikit-mcp:
-    container_name: mcp-nowaikit
-    image: ghcr.io/pindaroli/nowaikit-mcp:4.15.1-r1
-    restart: unless-stopped
-    env_file: .env
-    networks:
-      - mcp-network
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.mcp-nowaikit.entrypoints=mcp"
-      - "traefik.http.routers.mcp-nowaikit.rule=PathPrefix(`/nowaikit`)"
-      - "traefik.http.middlewares.strip-nowaikit.stripprefix.prefixes=/nowaikit"
-      - "traefik.http.routers.mcp-nowaikit.middlewares=strip-nowaikit"
-      - "traefik.http.services.mcp-nowaikit.loadbalancer.server.port=8080"
-      - "traefik.http.services.mcp-nowaikit.loadbalancer.responseforwarding.flushinterval=-1ms"
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/healthz || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-
-  # ============================================================================
   # 9. GITHUB MCP — GitHub Cloud REST/GraphQL (Supergateway Stateful)
   # ============================================================================
   github-mcp:
@@ -1082,9 +1057,6 @@ fi
     },
     "gemini-deepsearch": {
       "serverUrl": "http://10.10.20.50:8100/gemini/mcp"
-    },
-    "nowaikit": {
-      "serverUrl": "http://10.10.20.50:8100/nowaikit/mcp"
     },
     "arrstack-mcp": {
       "serverUrl": "http://10.10.20.50:8100/arrstack/mcp"

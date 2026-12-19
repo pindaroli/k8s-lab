@@ -6,7 +6,7 @@ Aggrega i tempi di ingestion dei documenti RAGFlow via REST API LAN.
 
 Usa i secondi in progress_msg (`Task done (Xs)`) come metrica primaria:
 process_duration è wall-clock dal primo tentativo e include coda Redis,
-retry e pause (es. Ollama irraggiungibile), quindi può essere fuorviante.
+retry e pause (es. backend LLM/embedding irraggiungibile), quindi può essere fuorviante.
 
 Auth: variabile d'ambiente RAGFLOW_API_KEY (stessa chiave del MCP ragflow-local).
 URL:  RAGFLOW_BASE_URL (default https://ragflow-internal.pindaroli.org).

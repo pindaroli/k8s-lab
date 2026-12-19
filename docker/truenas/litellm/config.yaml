@@ -1,83 +1,83 @@
 model_list:
-  # 1. big-chat (qwen2.5:32b-instruct-q5_K_M)
+  # 1. big-chat (alias: chat) — Mac Studio Order 1, PVE3 lxc-strata Order 2
   - model_name: big-chat
     litellm_params:
-      model: ollama_chat/qwen2.5:32b-instruct-q5_K_M
-      api_base: http://olindo-macstudio.pindaroli.org:11434
+      model: openai/qwen3.8-flash-next-q2_0
+      api_base: http://olindo-macstudio.pindaroli.org:8080/v1
+      api_key: os.environ/STRATA_API_KEY
       order: 1
       timeout: 120
       stream_timeout: 60
   - model_name: big-chat
     litellm_params:
-      model: ollama_chat/qwen2.5:32b-instruct-q5_K_M
-      api_base: http://lxc-ollama.pindaroli.org:11434
+      model: openai/qwen3.6-35b-a3b-ud-q4_k_xl
+      api_base: http://lxc-strata.pindaroli.org:8080/v1
+      api_key: os.environ/STRATA_API_KEY
       order: 2
       timeout: 10
       stream_timeout: 15
 
-  # 2. big-alt (gemma4:31b)
+  # 2. big-alt — Mac Studio Order 1, PVE3 lxc-strata Order 2
   - model_name: big-alt
     litellm_params:
-      model: ollama_chat/gemma4:31b
-      api_base: http://olindo-macstudio.pindaroli.org:11434
+      model: openai/qwen3.8-flash-next-q2_0
+      api_base: http://olindo-macstudio.pindaroli.org:8080/v1
+      api_key: os.environ/STRATA_API_KEY
       order: 1
       timeout: 120
       stream_timeout: 60
   - model_name: big-alt
     litellm_params:
-      model: ollama_chat/gemma4:31b
-      api_base: http://lxc-ollama.pindaroli.org:11434
+      model: openai/qwen3.6-35b-a3b-ud-q4_k_xl
+      api_base: http://lxc-strata.pindaroli.org:8080/v1
+      api_key: os.environ/STRATA_API_KEY
       order: 2
       timeout: 10
       stream_timeout: 15
 
-  # 3. vision (qwen3-vl:32b)
+  # 3. vision — Strata Native Vision GPU (Mac Studio Order 1, PVE3 lxc-strata Order 2)
   - model_name: vision
     litellm_params:
-      model: ollama_chat/qwen3-vl:32b
-      api_base: http://olindo-macstudio.pindaroli.org:11434
+      model: openai/qwen3.8-flash-next-q2_0
+      api_base: http://olindo-macstudio.pindaroli.org:8080/v1
+      api_key: os.environ/STRATA_API_KEY
       order: 1
       timeout: 120
       stream_timeout: 60
   - model_name: vision
     litellm_params:
-      model: ollama_chat/qwen3-vl:32b
-      api_base: http://lxc-ollama.pindaroli.org:11434
+      model: openai/qwen3.6-35b-a3b-ud-q4_k_xl
+      api_base: http://lxc-strata.pindaroli.org:8080/v1
+      api_key: os.environ/STRATA_API_KEY
       order: 2
       timeout: 10
       stream_timeout: 15
 
-  # 4. vision-light (qwen2.5vl:7b-q4_K_M)
+  # 4. vision-light — Strata Native Vision GPU
   - model_name: vision-light
     litellm_params:
-      model: ollama_chat/qwen2.5vl:7b-q4_K_M
-      api_base: http://olindo-macstudio.pindaroli.org:11434
+      model: openai/qwen3.8-flash-next-q2_0
+      api_base: http://olindo-macstudio.pindaroli.org:8080/v1
+      api_key: os.environ/STRATA_API_KEY
       order: 1
       timeout: 60
       stream_timeout: 30
   - model_name: vision-light
     litellm_params:
-      model: ollama_chat/qwen2.5vl:7b-q4_K_M
-      api_base: http://lxc-ollama.pindaroli.org:11434
+      model: openai/qwen3.6-35b-a3b-ud-q4_k_xl
+      api_base: http://lxc-strata.pindaroli.org:8080/v1
+      api_key: os.environ/STRATA_API_KEY
       order: 2
       timeout: 10
       stream_timeout: 15
 
-  # 5. embed (bge-m3:latest) — Mac Studio order 1 (attivo anche in lab_mode_off) + lxc-ollama order 2
+  # 5. embed — Sidecar CPU dedicato llama-server (BAAI/bge-m3 Q8_0, 1024 dim)
   - model_name: embed
     litellm_params:
-      model: ollama/bge-m3:latest
-      api_base: http://olindo-macstudio.pindaroli.org:11434
-      order: 1
+      model: openai/bge-m3
+      api_base: http://bge-m3-embed:8080/v1
+      api_key: "sk-no-key-required"
       timeout: 60
-      stream_timeout: 30
-  - model_name: embed
-    litellm_params:
-      model: ollama/bge-m3:latest
-      api_base: http://lxc-ollama.pindaroli.org:11434
-      order: 2
-      timeout: 10
-      stream_timeout: 15
 
 router_settings:
   model_group_alias:

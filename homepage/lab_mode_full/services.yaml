@@ -31,6 +31,20 @@
         description: LLM Gateway & Model Proxy Admin UI (TrueNAS Docker)
         icon: sh-litellm
         siteMonitor: http://10.10.20.50:4000/health/liveliness
+    - Strata (Mac Studio):
+        href: http://10.10.20.100:8080
+        description: Strata Web UI — Qwen3.8-Flash-Next Q2_0 (Metal 64GB)
+        icon: mdi-brain
+        siteMonitor: http://10.10.20.100:8080/
+    - Strata (PVE3 CT 300):
+        href: http://10.10.20.33:8080
+        description: Strata Web UI — Qwen3.6-35B-A3B (ROCm HIP Radeon 890M)
+        icon: mdi-chip
+        siteMonitor: http://10.10.20.33:8080/
+    - Antigravity (pve-fw):
+        href: https://antigravity.google.com
+        description: Antigravity Headless Remote Control — pve-fw-antigravity (LXC 102)
+        icon: sh-google-antigravity
     # - MCP Gateway & Fleet:
     #     href: https://mcp-ui-internal.pindaroli.org
     #     description: Model Context Protocol Fleet Gateway & Web Console (Internal)
@@ -126,11 +140,6 @@
         description: Proxmox VE Firewall Host (pve-fw OOB)
         icon: proxmox.png
         siteMonitor: https://192.168.100.2:8006
-    - Garage:
-        href: http://10.10.20.50:3903/health
-        description: S3 Object Storage (Internal)
-        icon: garage.png
-        siteMonitor: http://10.10.20.50:3903/health
     - Grafana:
         href: https://grafana-internal.pindaroli.org
         description: Monitoring Dashboard (Internal)

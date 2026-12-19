@@ -33,7 +33,7 @@ Questo documento definisce il piano operativo per la transizione dell'intera flo
 In seguito agli aggiornamenti del runtime Antigravity e all'adozione dello standard ufficiale MCP 2025 (Streamable HTTP RFC):
 1. **Divergenza di Protocollo**: Il client invia le richieste di handshake JSON-RPC (`initialize`) tramite chiamate **HTTP POST** direttamente all'endpoint `/mcp`.
 2. **Server Funzionanti**: `kubernetes-mcp` (porta `8105`) e `arrstack-mcp` (porta `8110`) espongono nativamente Streamable HTTP su `/mcp` e usano la sintassi `"serverUrl"`. Risultano stabili e operativi al 100%.
-3. **Server Falliti con 404 Not Found**: I server wrappati con `supergateway` (`truenas-master-mcp`, `opnsense`, `talos`, `ollama`, `nowaikit`, `github-mcp-server`, `ragflow-local`) sono stati configurati con `--ssePath /mcp --messagePath /message`. Supergateway gestisce GET su `/mcp`, ma accetta POST esclusivamente su `/message`: l'invio di `POST /mcp` causa l'errore `sending "initialize": Not Found`.
+3. **Server Falliti con 404 Not Found**: I server wrappati con `supergateway` (`truenas-master-mcp`, `opnsense`, `talos`, `ollama`, `github-mcp-server`, `ragflow-local`) sono stati configurati con `--ssePath /mcp --messagePath /message`. Supergateway gestisce GET su `/mcp`, ma accetta POST esclusivamente su `/message`: l'invio di `POST /mcp` causa l'errore `sending "initialize": Not Found`.
 4. **Server Fallito con 405 Method Not Allowed**: `gemini-deepsearch` è esposto con FastMCP su `/sse`, dove accetta solo GET e rifiuta la richiesta POST con HTTP 405.
 
 ### Soluzione Architetturale
@@ -55,7 +55,6 @@ Unificare l'intera flotta su **Streamable HTTP**:
 | **`kubernetes`** | `8105` | Go nativo | Nativo Streamable HTTP | `http://10.10.20.50:8105/mcp` |
 | **`ollama`** | `8106` | Node.js / Supergateway | `--streamableHttpPath /mcp` | `http://10.10.20.50:8106/mcp` |
 | **`kef`** | `8107` | Python Uvicorn | Nativo Streamable HTTP | `http://10.10.20.50:8107/mcp` |
-| **`nowaikit`** | `8108` | Node.js / Supergateway | `--streamableHttpPath /mcp` | `http://10.10.20.50:8108/mcp` |
 | **`github-mcp-server`**| `8109` | Go / Supergateway | `--streamableHttpPath /mcp` | `http://10.10.20.50:8109/mcp` |
 | **`arrstack-mcp`** | `8110` | Python nativo | `--transport streamable-http` | `http://10.10.20.50:8110/mcp` |
 | **`ragflow-local`** | `8111` | Python / Supergateway | `--streamableHttpPath /mcp` | `http://10.10.20.50:8111/mcp` |
@@ -71,7 +70,6 @@ Unificare l'intera flotta su **Streamable HTTP**:
   - `local/github-mcp-server:latest`
   - `local/opnsense-mcp:latest`
   - `local/ollama-mcp:latest`
-  - `local/nowaikit-mcp:latest`
 - [x] Aggiornamento di `docker/ragflow-mcp/` con `--streamableHttpPath /mcp`.
 - [x] Riconfigurazione di `gemini-deepsearch-mcp` in `docker/mcp/docker-compose.yaml` su Streamable HTTP `/mcp`.
 
