@@ -1,8 +1,8 @@
 ---
 title: "Piano: Migrazione Ansible Integrale per GPU PVE3, Failover OrbStack e Portabilità Docker per go.py"
 type: plan
-status: completed
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-10-27
 completed_at: 2026-10-27
 tags:

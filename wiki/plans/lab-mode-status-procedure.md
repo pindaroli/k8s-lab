@@ -1,7 +1,7 @@
 ---
 title: "Piano: Procedura Diagnostica di Stato Homelab (lab_mode_status.sh)"
 type: plan
-status: completed
+status: archived
 certified_for_ai: false
 created_at: 2026-10-25
 completed_at: 2026-10-25

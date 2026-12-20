@@ -1,8 +1,8 @@
 ---
 title: "Piano: Migrazione Hermes Agent e LiteLLM da Kubernetes a Docker su TrueNAS SCALE"
 type: plan
-status: completed
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-10-22
 updated_at: 2026-10-25
 completed_at: 2026-10-25

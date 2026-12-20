@@ -1,8 +1,8 @@
 ---
 title: "Piano: Migrazione Object Storage S3 da Garage al Servizio S3 Nativo di TrueNAS 27.0.0"
 type: plan
-status: completed
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-12-12
 tags:
   - "#plan"

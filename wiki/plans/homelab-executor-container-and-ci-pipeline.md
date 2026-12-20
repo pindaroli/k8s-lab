@@ -2,8 +2,8 @@
 id: homelab-executor-container-and-ci-pipeline
 title: "Piano: Pipeline DevOps CI/CD e Container Immutabile Homelab Executor per scripts/go.py"
 type: plan
-status: completed
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-10-28
 last_updated: 2026-10-28
 tags:

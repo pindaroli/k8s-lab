@@ -1,7 +1,7 @@
 ---
 title: Integrazione Locale MCP Microsoft Office (office_mac + macos_automator) e Skill macos-office-automation
-status: completed
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 author: Gemini
 created_at: 2026-10-25
 category: operational_plan

@@ -1,8 +1,8 @@
 ---
 title: "Piano: Convergenza Wiki Karpathy llmwiki (Fork Multi-Cartella Locale stdio) e Hardening mcp_tools.yaml"
 type: plan
-status: completed
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-10-27
 last_updated: 2026-10-27
 tags:

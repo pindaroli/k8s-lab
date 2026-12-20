@@ -1,7 +1,8 @@
 ---
 title: "Migrazione Permanente Stack MCP & Homelab Executor su pve-fw (VM 101 mcp-host)"
 date: "2026-12-12"
-status: "completed"
+status: archived
+certified_for_ai: false
 tags:
   - "#plan"
   - "#mcp"
