@@ -1,5 +1,14 @@
 # 🚨 ACTIVE INCIDENTS (High Priority)
 
+## 📌 [ ] Dismissione Switch Extreme X620-X10 e Migrazione 10G Hub su `pve2` (Intel X710-DA4) [[extreme-decommission-pve2-x710-da4]]
+- [ ] Fase 0: Pre-flight & backup preventivi (`interfaces`, `corosync.conf`, `config.xml`, PBS, test SSH OOB VLAN 99)
+- [ ] Fase 1: Attivazione Corosync dual-ring `knet` (`link0` primario VLAN 99 OOB Horaco ASIC + `link1` backup VLAN 10 10G) a zero downtime
+- [ ] Fase 2 (Sub-piano Hardware `pve2`): Stop ordinato VM `2300`/`2301`/`2400`, sostituzione fisica `X710-DA2` → `X710-DA4`, boot via OOB `192.168.100.21`, verifica PCIe `8GT/s x8`, mappatura porte e config `vmbr1`/`vmbr1.10`
+- [ ] Fase 3: Cutover `pve-fw` (`nic4` in `vmbr1`, `10.10.10.31` su `vmbr1.10`, isolamento VLAN 100) + `pve1` (`bond0 active-backup` su `pve2`/`pve-fw` + `vmbr1`/`vmbr1.10`) + ricablaggio 4 DAC (Extreme spento come rollback)
+- [ ] Fase 4: Collaudo E2E (`iperf3` 10G multi-flusso, PBS, failover reboot `pve2` `<1s`, ciclo `lab_mode_full → eco → off → full`)
+- [ ] Fase 5: Dismissione completa Extreme (`lab_mode_*`, `lab_mode_status.sh`, Homepage 4 modalità, MCP `exos`, `presa-extreme`, DNS/DHCP, playbook EXOS, fix `rete.json` `pve1` DA4 e `TrueNAS.md` DA2 + validazione)
+- [ ] Fase 6 (Opzionale — 20 Gbps TrueNAS): Split attivo-attivo su bridge dedicato `vmbr50` (MTU 9000, `pve2 P4 ↔ pve1 P2` con 1 DAC di scorta) per K8s NFS/S3 (`10.10.50.50`), lasciando `10.10.20.50` + PBS H24 su `pve-fw nic3`
+
 ## 📌 [ ] Integrazione Bifrost MCP Gateway (Code Mode + Profili Header) in `cline-sync` [[cline-sync-bifrost-mcp-integration]]
 - [ ] Fase 1: Abilitazione `is_code_mode_client: true` (`truenas`, `github`, `arrstack`) in `docker/mcp/bifrost/config.json`, creazione `docker/mcp/bifrost/cline-profiles.json`, deploy su `mcp-host` e verifica live `/mcp`
 - [ ] Fase 2: Estensione data-driven di `cline-sync` (`sync_cline.py` + `SKILL.md`) con auto-dedup via path URL da `bifrost/config.json`, profili `bifrost-{infra,dev,home,all}` e guardrail nuovi client
