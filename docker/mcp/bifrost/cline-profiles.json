@@ -1,0 +1,21 @@
+{
+  "bifrost_url": "https://bifrost-internal.pindaroli.org/mcp",
+  "profiles": {
+    "bifrost-infra": {
+      "description": "Homelab infrastructure, K8s/Talos, TrueNAS and RAGFlow KB",
+      "include_clients": ["opnsense", "kubernetes", "talos", "truenas", "ragflow"]
+    },
+    "bifrost-dev": {
+      "description": "GitHub, RAGFlow KB and Gemini DeepSearch",
+      "include_clients": ["github", "ragflow", "gemini_deepsearch"]
+    },
+    "bifrost-home": {
+      "description": "Media stack (Servarr), KEF audio, Meross/Tuya smart plugs and Contacts",
+      "include_clients": ["arrstack", "kef", "meross", "tuya", "google_contacts"]
+    },
+    "bifrost-all": {
+      "description": "All active Bifrost MCP clients (mode-aware FULL/ECO/OFF)",
+      "include_clients": null
+    }
+  }
+}
