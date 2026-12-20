@@ -1,10 +1,8 @@
 ---
 title: "Wiki Plan: Classical Homelab Integration & GitOps Orchestration"
+type: plan
 status: archived
 certified_for_ai: false
-type: plan
-status: draft
-certified_for_ai: true
 created_at: 2026-06-27
 tags:
   - "#plan"
