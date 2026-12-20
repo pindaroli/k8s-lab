@@ -359,6 +359,8 @@ services:
     container_name: mcp-ragflow
     image: ghcr.io/pindaroli/ragflow-mcp:1.0.0
     restart: unless-stopped
+    init: true
+    pids_limit: 256
     entrypoint:
       - supergateway
       - --port

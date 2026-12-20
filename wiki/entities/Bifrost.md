@@ -2,7 +2,7 @@
 title: "Bifrost (AI Inference & MCP Gateway H24)"
 status: active
 certified_for_ai: true
-last_updated: "2026-12-19"
+last_updated: "2026-12-20"
 confidence: "High"
 tags:
   - "#bifrost"
@@ -14,6 +14,7 @@ tags:
 provenance:
   - "docker/mcp/docker-compose.yaml"
   - "docker/mcp/bifrost/config.json"
+  - "docker/mcp/bifrost/cline-profiles.json"
   - "docker/mcp/dynamic.yaml"
   - "scripts/infrastructure/sync_bifrost_mcp_mode.py"
 ---
@@ -36,7 +37,7 @@ provenance:
   - Healthcheck nativo: `GET http://10.10.20.10:4000/health` → `{"components":{"db_pings":"ok"},"status":"ok"}`.
   - Web UI Admin: `http://10.10.20.10:4000/` protetta da `governance.auth_config`.
   - API inferenza `/v1/*`: aperte in LAN (`enforce_auth_on_inference: false`), `disable_auto_tool_inject: true` così le chat completion standard non ricevono i 362 tool MCP.
-  - Endpoint MCP unificato: `http://10.10.20.10:4000/mcp` (Streamable HTTP, usato da Hermes Agent; Antigravity resta diretto su `mcp-traefik :8100`).
+  - Endpoint MCP unificato: `http://10.10.20.10:4000/mcp` / `https://bifrost-internal.pindaroli.org/mcp` (Streamable HTTP, usato da Hermes Agent e da Cline tramite `cline-sync`; Antigravity resta diretto su `mcp-traefik :8100` come piano di gestione e recovery indipendente).
 
 ---
 
@@ -44,12 +45,11 @@ provenance:
 
 | Provider | Base URL (senza `/v1`) | Modello | Timeout / Retry | Ruolo |
 | :--- | :--- | :--- | :--- | :--- |
-| `mac-strata` | `http://olindo-macstudio.pindaroli.org:8080` | `qwen3.8-flash-next-q2_0` | `300s` (stream idle `180s`), `max_retries: 0` | Primario (Order 1) |
-| `lxc-strata` | `http://lxc-strata.pindaroli.org:8080` | `qwen3.6-35b-a3b-ud-q4_k_xl` | `300s` (stream idle `180s`), `max_retries: 0` | Fallback |
+| `mac-strata` | `http://olindo-macstudio.pindaroli.org:8080` | `qwen4-35b-a3b-ud-q4_k_xl` (rollback: `qwen3.8-flash-next-q2_0`) | `300s` (stream idle `180s`), `max_retries: 0` | Primario (Order 1) |
 | `bge-m3` | `http://bge-m3-embed:8080` | `bge-m3` | `60s`, `max_retries: 0` | Embedding CPU sidecar (`cpus: "2.0"`) |
 
 Regole di routing CEL (`governance.routing_rules`):
-- `route-chat-models` (priorità 1): `big-chat`, `chat`, `big-alt`, `vision`, `vision-light` → `mac-strata/qwen3.8-flash-next-q2_0`, fallback `lxc-strata/qwen3.6-35b-a3b-ud-q4_k_xl`.
+- `route-chat-models` (priorità 1): `big-chat`, `chat`, `big-alt`, `vision`, `vision-light` → `mac-strata/qwen4-35b-a3b-ud-q4_k_xl`.
 - `route-embed` (priorità 2): `embed` → `bge-m3/bge-m3`.
 
 ---
@@ -62,3 +62,20 @@ Regole di routing CEL (`governance.routing_rules`):
 - **`off`**: solo H24 ON; TrueNAS + K8s OFF.
 
 Nota: i nomi client in Bifrost non ammettono trattini (`gemini_deepsearch`, `google_contacts`), e `kubernetes` usa `max_protocol_version: "2025-06-18"`.
+
+---
+
+## 4. Code Mode Selettivo & Profili Header per Cline
+
+Per evitare di saturare il context window dei client MCP, Bifrost espone:
+- **Code Mode (`is_code_mode_client: true`)** sui 3 server più verbosi (`truenas`, `github`, `arrstack`), sostituendo 262 tool con i 4 meta-tool (`executeToolCode`, `getToolDocs`, `listToolFiles`, `readToolFile`). I restanti 9 server leggeri restano in modalità MCP standard (1-hop diretto). Risultato in `FULL`: da `379` a **`121` tool**.
+- **Profili tematici dichiarativi** (`docker/mcp/bifrost/cline-profiles.json`), sincronizzati in Cline dalla skill globale `cline-sync` tramite header `x-bf-mcp-include-clients` su `https://bifrost-internal.pindaroli.org/mcp`:
+
+| Profilo Cline | Client inclusi | Tool in `FULL` |
+| :--- | :--- | :--- |
+| `bifrost-infra` | `opnsense`, `kubernetes`, `talos`, `truenas`, `ragflow` | **78** |
+| `bifrost-dev` | `github`, `ragflow`, `gemini_deepsearch` | **13** |
+| `bifrost-home` | `arrstack`, `kef`, `meross`, `tuya`, `google_contacts` | **46** |
+| `bifrost-all` | tutti i client attivi nella modalità corrente (nessun filtro header) | **121** |
+
+`cline-sync` deduplica automaticamente via path URL i 11 server remoti in `~/.gemini/config/mcp_config.json` già coperti da Bifrost (mantenendo in Cline solo i 13 server non-Bifrost: `uml-mcp` + 12 `stdio` locali) e preserva lo stato `disabled` / `autoApprove` / `timeout` per ogni profilo.

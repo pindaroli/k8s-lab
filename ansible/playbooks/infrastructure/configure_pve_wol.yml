@@ -2,8 +2,8 @@
 # ==============================================================================
 # ⚡ CONFIGURE PVE WOL: PERSISTENZA SYSTEMD WAKE-ON-LAN SU VLAN 99 OOB (nic0)
 # ==============================================================================
-# Uniforma la persistenza WoL su pve1, pve2, pve3 mantenendo i driver in-kernel
-# (r8169 per pve1/pve2, igc per pve3) e armando nic0 (`wol g`) sia al boot sia
+# Uniforma la persistenza WoL su pve1, pve2 mantenendo i driver in-kernel
+# (r8169 per pve1/pve2) e armando nic0 (`wol g`) sia al boot sia
 # immediatamente prima dello shutdown/reboot tramite unit systemd dedicata.
 # ==============================================================================
 

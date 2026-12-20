@@ -52,7 +52,7 @@ Dopo aver riacceso il nodo e verificato che sia `Ready` in Kubernetes:
 ---
 
 ## 💾 Proxmox Cluster Backup & Disaster Recovery
-Per garantire la possibilità di un disaster recovery completo o di un rollback delle modifiche alle configurazioni del cluster ipervisore Proxmox VE (PVE1, PVE2, PVE3):
+Per garantire la possibilità di un disaster recovery completo o di un rollback delle modifiche alle configurazioni del cluster ipervisore Proxmox VE (PVE1, PVE2, PVE-FW):
 
 ### 1. Locazione Fisica dei Backup (Mac Studio)
 Tutti i backup di configurazione e di rete fisica dei nodi Proxmox vengono archiviati esternamente al cluster sul Mac Studio all'interno della directory:
@@ -62,7 +62,7 @@ La struttura delle sottocartelle è organizzata per host:
 *   `/global/`: Contiene l'archivio `.tar.gz` di `/etc/pve/` (il cluster filesystem `pmxcfs` distribuito).
 *   `/pve1/`: Contiene i file di configurazione locali e di rete fisica di PVE1.
 *   `/pve2/`: Contiene i file di configurazione locali e di rete fisica di PVE2.
-*   `/pve3/`: Contiene i file di configurazione locali e di rete fisica di PVE3.
+*   `/pve-fw/`: Contiene i file di configurazione locali e di rete fisica di PVE-FW.
 
 ### 2. Procedura di Backup Manuale (Configurazioni)
 Per eseguire un backup fresco delle configurazioni ed esportarlo sul Mac Studio:
@@ -76,7 +76,7 @@ scp "root@192.168.100.11:/root/proxmox_cluster_backup_*.tar.gz" /Users/olindo/de
 # 3. Scarica i file locali dei nodi (es. interfaces e hosts)
 scp root@192.168.100.11:/etc/{hostname,hosts,network/interfaces,resolv.conf} /Users/olindo/devices-backup/proxmox-cluster-config/pve1/
 scp root@10.10.10.21:/etc/{hostname,hosts,network/interfaces,resolv.conf} /Users/olindo/devices-backup/proxmox-cluster-config/pve2/
-scp root@10.10.10.31:/etc/{hostname,hosts,network/interfaces,resolv.conf} /Users/olindo/devices-backup/proxmox-cluster-config/pve3/
+scp root@10.10.10.31:/etc/{hostname,hosts,network/interfaces,resolv.conf} /Users/olindo/devices-backup/proxmox-cluster-config/pve-fw/
 ```
 
 ### 3. Procedura di Ripristino (Disaster Recovery)

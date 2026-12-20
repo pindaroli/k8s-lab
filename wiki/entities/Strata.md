@@ -2,7 +2,7 @@
 title: "Strata LLM Fleet"
 type: entity
 status: active
-date: "2026-12-13"
+date: "2026-12-19"
 tags:
   - "#llm"
   - "#strata"
@@ -10,7 +10,6 @@ tags:
   - "#rocm"
   - "#hip"
   - "#metal"
-  - "#pve3"
   - "#mac"
   - "#ansible"
 provenance:
@@ -23,18 +22,17 @@ provenance:
 
 ## 1. Censimento Nodi e Risorse
 
-| Parametro | Mac Studio (`mac studio`, Order 1) | PVE3 CT 300 (`lxc-strata`, Order 2) |
-| :--- | :--- | :--- |
-| **Identificativo `rete.json`** | `mac studio` | `lxc-strata` |
-| **Endpoint HTTP (Bearer SOPS)** | `http://10.10.20.100:8080/v1` | `http://10.10.20.33:8080/v1` (`lxc-strata.pindaroli.org`) |
-| **Backend Calcolo** | Apple Metal (64 GB Unified Memory) | ROCm HIP nativo `gfx1150` (TheRock 7.10, Radeon 890M 54 GB UMA) |
-| **Modello Attivo** | `qwen3.8-flash-next-q2_0` (128k, `--vision gpu`) | `qwen3.6-35b-a3b-ud-q4_k_xl` (64k, `--vision gpu`, MTP, 100% RAM) |
-| **Storage Modelli** | SSD NVMe interno (`/Users/olindo/Strata-data/`) | NVMe locale `pve3` (`local-zfs:180`, `/mnt/strata-data`, `backup=0`) |
-| **Gestione Servizio** | `launchd` (`~/Library/LaunchAgents/org.pindaroli.strata.plist`) | `systemd` (`/etc/systemd/system/strata.service`) |
-| **Playbook Ansible** | `ansible/playbooks/infrastructure/configure_strata_fleet.yml` | `ansible/playbooks/infrastructure/configure_strata_fleet.yml` |
-| **Suite Operativa Locale Mac** | `scripts/strata-mac/` (`go.py`, solo Darwin) | `scripts/benchmarks/` (`strata-bench-*`, `strata-tune`, `run_promptfoo_ocr`) |
+| Parametro | Mac Studio (`mac studio`, Order 1) |
+| :--- | :--- |
+| **Identificativo `rete.json`** | `mac studio` |
+| **Endpoint HTTP (Bearer SOPS)** | `http://10.10.20.100:8080/v1` |
+| **Backend Calcolo** | Apple Metal (64 GB Unified Memory) |
+| **Modello Attivo** | `qwen4-35b-a3b-ud-q4_k_xl` (128k, `--vision gpu`, MTP, Strata `0.2.35` / Engine Metal `0.1.85`; fallback locale su disco: `qwen3.8-flash-next-q2_0`) |
+| **Storage Modelli** | SSD NVMe interno (`/Users/olindo/Strata-data/`) |
+| **Gestione Servizio** | `launchd` (`~/Library/LaunchAgents/org.pindaroli.strata.plist`) |
+| **Playbook Ansible** | `ansible/playbooks/infrastructure/configure_strata_fleet.yml` |
+| **Suite Operativa Locale Mac** | `scripts/strata-mac/` (`go.py`, solo Darwin) |
 
 ## 2. Sicurezza & Orchestrazione
-- **Autenticazione**: `STRATA_API_KEY` cifrata in `secrets-sops/strata-secrets.enc.yaml` e proiettata in `/etc/strata/strata.env` (CT 300) e nel plist `launchd` (Mac Studio).
-- **Orchestrazione PVE3 (`lxc-steam`)**: `scripts/infrastructure/lxc-steam-hook.sh` arresta automaticamente CT 300 all'avvio di `lxc-steam` (CT 301) e lo riavvia allo stop.
+- **Autenticazione**: `STRATA_API_KEY` cifrata in `secrets-sops/strata-secrets.enc.yaml` e proiettata nel plist `launchd` (Mac Studio).
 - **Embeddings**: gestiti dal sidecar CPU `bge-m3-embed` (`llama.cpp:server` con `bge-m3-Q8_0.gguf`, `--pooling cls`, 1024 dimensioni) accanto a Bifrost in `docker/truenas` e `docker/orbstack`.

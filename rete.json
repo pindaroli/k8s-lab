@@ -395,7 +395,7 @@
       "ports": [
         {
           "id": "1",
-          "role": "LAN Server (VLAN 10) - PVE3 Port 1 (enp5s0f0)",
+          "role": "LAN Server (VLAN 10) - pve-fw nic4 (Corosync ring0, 10.10.10.31/24)",
           "mode": "ACCESS",
           "speed": "10Gbs",
           "pvid": 10
@@ -702,11 +702,11 @@
           "memory": "64gb-unified",
           "hardware": "Apple Silicon M2 Ultra",
           "status": "active",
-          "profile": "launch-q2_0-128k",
-          "model": "qwen3.8-flash-next-q2_0",
+          "profile": "launch-ud-q4_k_xl-128k",
+          "model": "qwen4-35b-a3b-ud-q4_k_xl",
           "parallel": 1,
           "shutdown_timeout": 30,
-          "notes": "Inferenza locale su macOS via Metal framework (launchd org.pindaroli.strata). Qwen3.8-Flash-Next Q2_0 + Vision GPU, 128k context.",
+          "notes": "Inferenza locale su macOS via Metal framework (launchd org.pindaroli.strata). Qwen4-35B-A3B UD-Q4_K_XL + MTP + Vision GPU, 128k context.",
           "run_defaults": {
             "idle_unload_s": 900,
             "reasoning_budget_tokens": 4096,
@@ -732,7 +732,7 @@
     },
     {
       "id": "pve-fw",
-      "label": "Proxmox Firewall Host (Stand-Alone)",
+      "label": "Proxmox Firewall & Quorum Host (HomeLab Cluster)",
       "type": "Hypervisor",
       "aliases": [
         "pve-fw-direct"
@@ -743,7 +743,7 @@
       "nic_card": "Intel Ethernet Controller X710 for 10GbE SFP+ (quad port 8086:1572) - driver i40e",
       "management_ip": "192.168.100.2",
       "webui_port": 8006,
-      "notes": "Nodo Proxmox VE stand-alone (non in cluster) dedicato a VM 100 OPNsense 26.7 e bridge VLAN-aware vmbr1. OOB isolata su vmbr0/nic0.",
+      "notes": "Nodo Proxmox VE nel cluster HomeLab (con pve1 e pve2, quorum_votes=3 su 5 totali -> quorate da solo in ECO/OFF). Ospita VM 100 OPNsense 26.7, VM 101 mcp-host e CT 102 antigravity. OOB isolata su vmbr0/nic0; Corosync ring0 dedicato su nic4 (10.10.10.31/24 -> Extreme Port 1).",
       "ports": [
         {
           "id": "nic0",
@@ -801,7 +801,10 @@
           "mac": "3c:fd:fe:a1:42:db",
           "driver": "i40e",
           "speed": "10Gbs",
-          "note": "Intel X710 Port 4 (Spare / Spenta amministrativamente)"
+          "note": "Intel X710 Port 4 (Corosync ring0 dedicato HomeLab, 10.10.10.31/24, NO bridge)",
+          "connected_to": "extreme Port 1",
+          "ip": "10.10.10.31",
+          "vlan": "10"
         }
       ],
       "disks": [
@@ -812,7 +815,10 @@
           "serial": "BTHP9525074Q512C",
           "type": "disk"
         }
-      ]
+      ],
+      "cluster": "HomeLab",
+      "corosync_ip": "10.10.10.31",
+      "quorum_votes": 3
     },
     {
       "id": "pve1",
@@ -960,80 +966,6 @@
         "port": 9,
         "controller": "Realtek RTL8125 2.5G onboard",
         "switch_port": "switch-25g-server Port 2"
-      }
-    },
-    {
-      "id": "pve3",
-      "label": "Proxmox Node 3",
-      "type": "Hypervisor",
-      "aliases": [
-        "pve3-direct"
-      ],
-      "version": "Proxmox VE 9.2",
-      "OS": "Debian 13 (Trixie)",
-      "hardware": "64GB RAM, 1TB NVMe (Micron 2550), AMD Ryzen AI (Strix)",
-      "nic_card": "Intel Corporation 82599ES (Intel X520) (2x 10G SFP+) via OCuLink PCIe x8",
-      "management_ip": "10.10.10.31",
-      "ports": [
-        {
-          "id": "1",
-          "os_name": "enp5s0f0",
-          "pci": "05:00.0",
-          "mac": "f4:4c:7f:1d:a2:68",
-          "driver": "ixgbe",
-          "speed": "10Gbs",
-          "bridge": "vmbr10",
-          "connected_to": "extreme Port 1",
-          "vlan": "10",
-          "status": "UP",
-          "note": "Intel X520 Port 1 → DAC → Extreme Port 1. 10G Access for VLAN 10 (Server)."
-        },
-        {
-          "id": "2",
-          "os_name": "enp5s0f1",
-          "pci": "05:00.1",
-          "mac": "f4:4c:7f:1d:a2:69",
-          "driver": "ixgbe",
-          "speed": "10Gbs",
-          "bridge": "vmbr20",
-          "connected_to": "extreme Port 5",
-          "vlan": "20",
-          "status": "UP",
-          "note": "Intel X520 Port 2 → DAC → Extreme Port 5. 10G Access for VLAN 20 (Client)."
-        },
-        {
-          "id": "3",
-          "os_name": "nic0",
-          "pci": "03:00.0",
-          "mac": "c8:ff:bf:05:50:24",
-          "driver": "igc",
-          "speed": "2.5Gbs",
-          "connected_to": "switch-25g-server Port 3",
-          "ip": "192.168.100.31/24",
-          "vlan": "99",
-          "status": "UP",
-          "note": "OOB Service Port (VLAN 99 - No Gateway)"
-        }
-      ],
-      "disks": [
-        {
-          "name": "nvme0n1",
-          "size": "931.5G",
-          "model": "CT1000P3PSSD8",
-          "serial": "25074E23D6AE",
-          "type": "disk"
-        }
-      ],
-      "wol": {
-        "supported": true,
-        "enabled": true,
-        "primary_interface": "nic0",
-        "target_mac": "c8:ff:bf:05:50:24",
-        "broadcast_address": "192.168.100.255",
-        "vlan": 99,
-        "port": 9,
-        "controller": "Intel I226-V 2.5G onboard",
-        "switch_port": "switch-25g-server Port 3"
       }
     },
     {
@@ -1205,8 +1137,8 @@
       "id": "talos-cp-03",
       "label": "Talos Control Plane 03",
       "type": "VM",
-      "host_node": "pve3",
-      "vm_id": "3200",
+      "host_node": "pve2",
+      "vm_id": "2301",
       "ip": "10.10.20.143",
       "mac": "bc:24:11:0b:e0:61",
       "aliases": [
@@ -1217,59 +1149,8 @@
       "os": "Talos Linux 1.13.5",
       "network": "VLAN 20 (vmbr20)",
       "host_node_sticky": true,
-      "resources": "2 vCPU / 4 GB RAM (affinity 20-23, cpuunits 2048)",
-      "notes": "Control Plane puro con taint node-role.kubernetes.io/control-plane:NoSchedule. Disco locale /dev/sdb evacuato."
-    },
-    {
-      "id": "lxc-strata",
-      "label": "LXC Strata LLM Inference",
-      "type": "LXC",
-      "host_node": "pve3",
-      "vm_id": "300",
-      "ip": "10.10.20.33",
-      "mac": "bc:24:11:92:75:97",
-      "role": "Local LLM inference (Strata / ROCm HIP / Radeon 890M gfx1150)",
-      "os": "Ubuntu 24.04 LTS",
-      "network": "VLAN 20 (vmbr20)",
-      "resources": "20 vCPU pinned 0-19 / 54 GB RAM",
-      "host_node_sticky": true,
-      "services": [
-        {
-          "id": "strata",
-          "label": "Strata LLM Engine (AMD Radeon 890M APU HIP)",
-          "port": 8080,
-          "protocol": "HTTP",
-          "api_base": "/v1",
-          "memory": "54gb",
-          "hardware": "AMD Radeon 890M (ROCm HIP gfx1150)",
-          "status": "active",
-          "profile": "qwen36-ud-q4_k_xl",
-          "model": "qwen3.6-35b-a3b-ud-q4_k_xl",
-          "parallel": 1,
-          "shutdown_timeout": 30,
-          "notes": "Strata 0.2.30 (build nativo gfx1150 con TheRock ROCm 7.10) su :8080, Qwen3.6-35B-A3B UD-Q4_K_XL + Vision GPU + MTP, 64k context, 100% in RAM/UMA senza spill NFS.",
-          "run_defaults": {
-            "reasoning_budget_tokens": 4096,
-            "undeclared_tool_calls": "call"
-          }
-        }
-      ],
-      "notes": "Strata HIP gfx1150 on :8080, 20 vCPU pinned 0-19, 54 GB UMA RAM, local-zfs:180 NVMe (/mnt/strata-data, backup=0)."
-    },
-    {
-      "id": "lxc-steam",
-      "label": "LXC Steam Direct-HDMI",
-      "type": "LXC",
-      "host_node": "pve3",
-      "vm_id": "301",
-      "ip": "10.10.20.34",
-      "mac": "bc:24:11:23:b1:91",
-      "role": "Steam on physical HDMI via KVM IP Streamer (VLAN 40)",
-      "os": "Ubuntu 24.04 LTS",
-      "network": "VLAN 20 (vmbr20)",
-      "resources": "8 vCPU pinned 0-7 / 16 GB RAM",
-      "host_node_sticky": true,
-      "notes": "Mesa RADV 890M + steam-installer + NFS /mnt/games (stripe/games). gamescope assente nei repo Ubuntu 24.04; Steam Big Picture su HDMI nativo. Nessun Sunshine/Moonlight."
+      "resources": "2 vCPU / 4 GB RAM (cpuunits 2048)",
+      "notes": "Control Plane puro con taint node-role.kubernetes.io/control-plane:NoSchedule. Migrato da pve3 (VM 3200) a pve2 (VM 2301, local-lvm-2tb) il 2026-12-20."
     },
     {
       "id": "traefik-lb",

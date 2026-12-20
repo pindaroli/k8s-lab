@@ -28,7 +28,7 @@ La configurazione base è `talos-config/controlplane.yaml`.
 > Ogni nodo ha il suo file dedicato:
 > - **CP-01**: `talos-config/controlplane-cp-01.yaml` (su PVE1, VM `1300`)
 > - **CP-02**: `talos-config/controlplane-cp-02.yaml` (su PVE2, VM `2300`)
-> - **CP-03**: `talos-config/controlplane-cp-03.yaml` (su PVE3, VM `3200`)
+> - **CP-03**: `talos-config/controlplane-cp-03.yaml` (su PVE2, VM `2301`, migrato da PVE3 il 2026-12-20)
 >
 > In caso di reinstallazione da zero, la procedura corretta è:
 > `talosctl apply-config -n <IP> -f talos-config/controlplane-cp-<XX>.yaml`
@@ -39,11 +39,11 @@ La configurazione base è `talos-config/controlplane.yaml`.
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **talos-cp-01** | `10.10.20.141` | Leader / Etcd + Worker | **Ready** | **8 vCPU / 28 GB RAM** | PVE1 (VM 1300) |
 | **talos-cp-02** | `10.10.20.142` | Member / Etcd + Worker | **Ready** | **8 vCPU / 36 GB RAM** | PVE2 (VM 2300) |
-| **talos-cp-03** | `10.10.20.143` | Member / Etcd **Control Plane Puro** | **Ready** | **2 vCPU / 4 GB RAM** (affinity 20-23, `cpuunits: 2048`) | PVE3 (VM 3200) |
+| **talos-cp-03** | `10.10.20.143` | Member / Etcd **Control Plane Puro** | **Ready** | **2 vCPU / 4 GB RAM** (`cpuunits: 2048`) | PVE2 (VM 2301) |
 
 > [!IMPORTANT]
 > **Topologia 2 Worker + 1 Pure CP (2026-09-21)**
-> `talos-cp-03` ha taint permanente `node-role.kubernetes.io/control-plane:NoSchedule`. I workload applicativi e lo storage locale sono stati evacuati verso `talos-cp-01`/`talos-cp-02` e TrueNAS NFS. Su PVE3 convivono LXC `300` (`lxc-strata`, `10.10.20.33`) e LXC `301` (`lxc-steam`, `10.10.20.34`). Piano: [[pve3-hybrid-controlplane-lxc-convergence]].
+> `talos-cp-03` ha taint permanente `node-role.kubernetes.io/control-plane:NoSchedule`. Migrato da `pve3` (dismesso) a `pve2` (`local-lvm-2tb`, VM `2301`) il 2026-12-20: coabita con `talos-cp-02` (VM `2300`). Piano: [[pve-fw-cluster-join-replace-pve3]].
 
 - **Virtual IP (VIP)**: `10.10.20.55` (Punto di ingresso per `kubectl`).
 
@@ -63,7 +63,7 @@ In caso di crash di un nodo (come successo con PVE2), il quorum deve essere mant
 
 > [!CAUTION]
 > **ANTI-PATTERN: PROXMOX HA DISABILITATO**
-> Le VM del Control Plane di Talos (`vm:1300`, `vm:2300`, `vm:3200`) **NON** devono mai essere configurate sotto l'HA Manager di Proxmox VE. 
+> Le VM del Control Plane di Talos (`vm:1300`, `vm:2300`, `vm:2301`) **NON** devono mai essere configurate sotto l'HA Manager di Proxmox VE. 
 > 
 > *Motivazione*: I dischi virtuali OS e dati (`etcd`) di queste macchine risiedono su storage fisico locale (`local-lvm` / `local-zfs`). Se un host si guasta, Proxmox non può migrare i dischi, causando loop di errore, fallimenti del watchdog e potenziali split-brain.
 > L'intera logica di High Availability e quorum è demandata **esclusivamente** a livello applicativo (Kubernetes/Talos "shared-nothing").

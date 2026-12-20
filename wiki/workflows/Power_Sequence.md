@@ -43,8 +43,8 @@ Porta l'intero rack a regime operativo completo.
    - Verifica servizi (3000 Homepage, 8080 qBittorrent, 8096 Jellyfin) ed export NFS.
    - *Se TrueNAS fallisce o non è sano, la procedura scatta in errore immediato e NON sveglia Proxmox*.
 2. **Gate Compute (`ensure_compute_on.yml`)**:
-   - WoL mirato solo ai nodi Proxmox spenti (`pve1`, `pve2`, `pve3`).
-   - Verifica via SSH dello stato delle VM Talos (`1300`, `2300`, `3200`): se `stopped`, avvio automatico (`qm start`).
+   - WoL mirato solo ai nodi Proxmox compute spenti (`pve1`, `pve2`; `pve-fw` è H24).
+   - Verifica via SSH dello stato delle VM Talos (`1300` su `pve1`, `2300` e `2301` su `pve2`): se `stopped`, avvio automatico (`qm start`).
    - Attesa porte API Talos (50000) e API Server K8s (VIP `10.10.20.55:6443`).
    - **Sync Barrier**: attesa contemporanea `Ready=True` su tutti e 3 i nodi Talos + 10s stabilizzazione CNI Flannel.
    - **Uncordon Atomico Parallelo**: apertura bilanciata dello scheduling (preservando taint protettivo su `cp-03`).
@@ -72,7 +72,7 @@ Arresta l'intero rack in sicurezza per portare l'assorbimento a standby / zero w
 1. Esegue prima `ensure_compute_off.yml`:
    - Cordon K8s e checkpoint database PostgreSQL CNPG (`CHECKPOINT;`).
    - `talosctl shutdown` e verifica porte chiuse.
-   - Shutdown ACPI satelliti Proxmox (`pve3`, `pve2`) e successivamente del master (`pve1`).
+   - Shutdown ACPI satellite Proxmox (`pve2`) e successivamente del master (`pve1`). **`pve-fw` (`10.10.10.31`, `quorum_votes=3`) è ESCLUSO da qualsiasi shutdown.**
    - Attesa porte 22 e 8006 PVE STOPPED (tutti i client NFS rilasciano i lock in modo pulito).
 2. Solo a Compute spento, esegue `ensure_storage_off.yml`:
    - Flush preventivo I/O ZFS (`sync`).

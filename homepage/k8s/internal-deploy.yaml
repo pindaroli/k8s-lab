@@ -122,18 +122,6 @@ spec:
   entryPoints:
     - websecure
   routes:
-    - match: Host(`home-internal.pindaroli.org`) && PathPrefix(`/api/steam`)
-      kind: Rule
-      services:
-        - name: proxmox-pve3
-          port: 8006
-          scheme: https
-          serversTransport: skip-verify
-      middlewares:
-        - name: steam-api-rewrite
-          namespace: default
-        - name: steam-api-headers
-          namespace: default
     - match: Host(`home-internal.pindaroli.org`)
       kind: Rule
       services:

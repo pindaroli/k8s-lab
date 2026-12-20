@@ -2,9 +2,9 @@
 # ==============================================================================
 # ⚡ ENSURE COMPUTE ON: AVVIO E SINCRONIZZAZIONE PROXMOX VE + TALOS KUBERNETES
 # ==============================================================================
-# 1. WoL Idempotente Hypervisor Proxmox VE (pve1, pve2, pve3)
+# 1. WoL Idempotente Hypervisor Proxmox VE (pve1, pve2) — pve-fw escluso (H24)
 # 2. Gate SSH (22) e WebUI (8006) Proxmox VE
-# 3. Verifica e auto-avvio idempotente VM Talos (1300, 2300, 3200) se spente
+# 3. Verifica e auto-avvio idempotente VM Talos (1300 su pve1; 2300 e 2301 su pve2) se spente
 # 4. Gate Talos API (50000) e Kubernetes VIP (10.10.20.55:6443)
 # 5. Sync Barrier: attesa contemporanea Ready=True su tutti i nodi Talos
 # 6. Uncordon atomico parallelo (apertura bilanciata dello scheduling K8s)
@@ -19,11 +19,13 @@
     pve_nodes_map:
       - { name: "pve1", ip: "10.10.10.11", oob_ip: "192.168.100.11", vmid: "1300" }
       - { name: "pve2", ip: "10.10.10.21", oob_ip: "192.168.100.21", vmid: "2300" }
-      - { name: "pve3", ip: "10.10.10.31", oob_ip: "192.168.100.31", vmid: "3200" }
+    talos_vms_map:
+      - { name: "talos-cp-01", host_ip: "10.10.10.11", vmid: "1300" }
+      - { name: "talos-cp-02", host_ip: "10.10.10.21", vmid: "2300" }
+      - { name: "talos-cp-03", host_ip: "10.10.10.21", vmid: "2301" }
     pve_hosts:
       - 10.10.10.11 # pve1
       - 10.10.10.21 # pve2
-      - 10.10.10.31 # pve3
     talos_nodes:
       - 10.10.20.141 # talos-cp-01
       - 10.10.20.142 # talos-cp-02
@@ -56,19 +58,30 @@
 
     - name: "✅ Gate 1 Superato: Gli Hypervisor Proxmox VE sono online"
       debug:
-        msg: "Hypervisor pve1, pve2 e pve3 operativi."
+        msg: "Hypervisor pve1 e pve2 operativi (pve-fw H24)."
 
     # --------------------------------------------------------------------------
     # FASE 1.5: AUTO-START IDEMPOTENTE VM TALOS SE SPENTE
     # --------------------------------------------------------------------------
     - name: "🔍 Idempotenza VM Talos: Verifica e avvio VM su Proxmox se spente"
-      shell: ssh -o BatchMode=yes -o ConnectTimeout=5 root@{{ item.ip }} "qm status {{ item.vmid }} | grep -q running || qm start {{ item.vmid }}"
-      loop: "{{ pve_nodes_map }}"
+      shell: |
+        ssh -o BatchMode=yes -o ConnectTimeout=5 root@{{ item.host_ip }} '
+          if qm status {{ item.vmid }} | grep -q running; then
+            exit 0
+          fi
+          out=$(qm start {{ item.vmid }} 2>&1) && exit 0
+          if echo "$out" | grep -qi "already running"; then
+            exit 0
+          fi
+          echo "$out" >&2
+          exit 1
+        '
+      loop: "{{ talos_vms_map }}"
       changed_when: false
 
     - name: "🔔 Notifica Telegram: Hypervisor PVE Online"
       command: >
-        bash -c 'source {{ playbook_dir }}/../../../scripts/infrastructure/utils.sh && send_telegram "✅ <b>PVE Hypervisors Online</b>: pve1, pve2, pve3 operativi (SSH 22 e WebUI 8006)"'
+        bash -c 'source {{ playbook_dir }}/../../../scripts/infrastructure/utils.sh && send_telegram "✅ <b>PVE Hypervisors Online</b>: pve1 e pve2 operativi (SSH 22 e WebUI 8006)"'
       changed_when: false
 
     # --------------------------------------------------------------------------
@@ -172,7 +185,7 @@
           ============================================================
           🎉 COMPUTE ONLINE: PROXMOX VE E TALOS KUBERNETES OPERATIVI
           ============================================================
-          - Hypervisor PVE: ONLINE (pve1, pve2, pve3)
+          - Hypervisor PVE: ONLINE (pve1, pve2; pve-fw H24)
           - Talos Nodi:     READY & UNCORDONATI (Scheduling bilanciato)
           - Ingress VIP:    ONLINE (https://10.10.20.56)
           - Database CNPG:  {{ cnpg_status.stdout | default('Verificato') }}

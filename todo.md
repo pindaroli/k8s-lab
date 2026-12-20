@@ -1,16 +1,33 @@
 # 🚨 ACTIVE INCIDENTS (High Priority)
 
+## 📌 [ ] Integrazione Bifrost MCP Gateway (Code Mode + Profili Header) in `cline-sync` [[cline-sync-bifrost-mcp-integration]]
+- [ ] Fase 1: Abilitazione `is_code_mode_client: true` (`truenas`, `github`, `arrstack`) in `docker/mcp/bifrost/config.json`, creazione `docker/mcp/bifrost/cline-profiles.json`, deploy su `mcp-host` e verifica live `/mcp`
+- [ ] Fase 2: Estensione data-driven di `cline-sync` (`sync_cline.py` + `SKILL.md`) con auto-dedup via path URL da `bifrost/config.json`, profili `bifrost-{infra,dev,home,all}` e guardrail nuovi client
+- [ ] Fase 3: Verifica `--dry-run` / `--apply` / idempotenza, collaudo in Cline (VS Code) e consolidamento Wiki (`Bifrost.md`, chiusura piani)
+
+## 📌 [ ] Cutover Strata Mac Studio a `Qwen4-35B-A3B UD-Q4_K_XL` (128k) + Allineamento Bifrost [[strata-mac-qwen4-35b-cutover]]
+- [x] Prerequisito: Upgrade Strata Mac Studio `0.2.29` → `0.2.35` (Engine Metal `0.1.85`, Control `0.1.85`) ✅
+- [ ] Fase 1: Download e preparazione `Qwen4-35B-A3B UD-Q4_K_XL` (`128k`, `--vision on`, MTP on; `qwen3.8-flash-next-q2_0` tenuto su disco per rollback)
+- [ ] Fase 2: Aggiornamento `rete.json`, `configure_strata_fleet.yml`, `launchd` (`org.pindaroli.strata`) e smoke test locale
+- [ ] Fase 3: Aggiornamento `docker/mcp/bifrost/config.json` (`mac-strata` + `route-chat-models`), deploy su `mcp-host` (`10.10.20.10`) e test E2E su alias `chat`
+- [ ] Fase 4: Aggiornamento `wiki/entities/{Strata,Bifrost}.md` e validazione (`validate_network.py` + `build_wiki_context.py`)
+
 ## 📌 [ ] pve-fw nel cluster al posto di pve3 (quorum 3/5, cp-03 su pve2, dismissione pve3) [[pve-fw-cluster-join-replace-pve3]]
-- [ ] Fase 1: Pre-flight (vzdump VM 100/101 + LXC 102 su PBS, export config.xml OPNsense, restore di prova)
-- [ ] Fase 2: Migrazione `talos-cp-03` su `pve2` (etcd 3 membri)
-- [ ] Fase 3: Dismissione `pve3` (`pvecm delnode`)
-- [ ] Fase 4: Cablaggio `nic4` → Extreme Port 1 (`10.10.10.31`) + reinstall `pve-fw` + join (CONFERMA ESPLICITA)
-- [ ] Fase 5: `quorum_votes=3` su `pve-fw` (Expected 5, Quorum 3)
-- [ ] Fase 6: Restore VM 100/101 + LXC 102 da PBS e job backup
-- [ ] Fase 7: Aggiornamento script `lab_mode_*` / `ensure_compute_*` (rimozione pve3)
-- [ ] Fase 8: Test full → eco → off → reboot pve-fw con pve1/2 spenti
-- [ ] Fase 9: Documentazione SSoT (`rete.json`, wiki) e pulizia riferimenti `pve3`/Strata
-- [x] Pulizia riferimenti Ollama ✅
+- [x] Fase 1: Pre-flight (vzdump VM 100/101 + LXC 102 su PBS, export config.xml OPNsense, restore di prova `ct/102`→`999`) ✅
+- [x] Fase 2: Migrazione `talos-cp-03` su `pve2` (VM `2301`, `local-lvm-2tb`, etcd 3/3 membri, VM `3200` rimossa da `pve3`) ✅
+- [x] Fase 3: Dismissione `pve3` (`lxc-strata` fermato, `pve3` spento, `pvecm delnode pve3` → cluster 2 nodi quorate) ✅
+- [x] Fase 4: Join diretto `pve-fw` senza reinstall (`nic4` `10.10.10.31/24` → Extreme Port 1, `pvecm add 10.10.10.11 --link0 10.10.10.31`) ✅
+- [x] Fase 5: `quorum_votes=3` su `pve-fw` (`Config Version: 16`, Expected `5`, Total `5`, Quorum `3`, Quorate) ✅
+- [x] Fase 6: Restore VM `100` (`order=1`), VM `101` (`order=2,up=20`), LXC `102` (`order=3,up=30`) da PBS e job backup `03:00`/`03:15`/`03:30` ✅
+- [x] Fase 7: Aggiornamento script `lab_mode_*` / `ensure_compute_*` (`pve3` rimosso, `pve-fw` escluso da shutdown, `cp-03` → `pve2` VM `2301`) ✅
+- [x] Fase 9: Documentazione SSoT (`rete.json`, `ansible/inventory.ini`, `PVE_FW.md`, `Talos_Cluster.md`, `Power_Sequence.md`) + `validate_network.py` & `build_wiki_context.py` ✅
+- [x] Fase 10: Pulizia riferimenti Ollama ✅
+- [ ] Fase 11A: Pulizia Proxmox (`/etc/pve/nodes/pve3`, `storage.cfg`, utente/token `steam-ui@pve`) e snapshot PBS (`ct/300`, `ct/301`, `vm/3200`)
+- [ ] Fase 11B: `configure_strata_fleet.yml` Mac-only + verifica esecuzione + rimozione `lxc-strata` da Bifrost e `Strata.md`/`Bifrost.md`
+- [ ] Fase 11C: Eliminazione Steam Host & Strata (PVE3) da Homepage (`services.yaml`, `custom.js`/`custom.css`, `steam-proxy.yaml`, risorse K8s) + rollout
+- [ ] Fase 11D: `git rm` script/playbook `pve3-gpu-*`/`lxc-steam-hook.sh`/`pve3_gpu_power.yml`, aggiornamento `check_lab.py`/`configure_pve_wol.yml`/`setup_ups.yml`/`test_*.sh`, pulizia DNS/DHCP OPNsense
+- [ ] Fase 11E: Consolidamento wiki + `validate_network.py` & `build_wiki_context.py`
+- [ ] Fase 8: Test `eco` → `off` → reboot `pve-fw` con `pve1`/`pve2` spenti → `full` (gate esplicito prima del reboot)
 
 ## 📌 [ ] Bifrost H24 su `mcp-host` (`10.10.20.10`) + MCP Gateway Mode-Aware (`FULL` / `ECO` / `OFF`) [[bifrost-h24-mcp-gateway-mode-aware]]
 - [ ] Fase 0: Adeguamento RAM `VM 101` (`mcp-host`: `3 GiB` → `5 GiB` / `6 GiB` in coordinamento con `LXC 102`) e preparazione `/opt/mcp-fleet/{bifrost,bge-m3-models}`

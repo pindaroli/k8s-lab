@@ -38,30 +38,8 @@
           "name": "mac-strata-key",
           "value": "env.STRATA_API_KEY",
           "models": [
+            "qwen4-35b-a3b-ud-q4_k_xl",
             "qwen3.8-flash-next-q2_0"
-          ],
-          "weight": 1.0,
-          "enabled": true
-        }
-      ]
-    },
-    "lxc-strata": {
-      "custom_provider_config": {
-        "base_provider_type": "openai"
-      },
-      "network_config": {
-        "base_url": "http://lxc-strata.pindaroli.org:8080",
-        "default_request_timeout_in_seconds": 300,
-        "stream_idle_timeout_in_seconds": 180,
-        "max_retries": 0,
-        "allow_private_network": true
-      },
-      "keys": [
-        {
-          "name": "lxc-strata-key",
-          "value": "env.STRATA_API_KEY",
-          "models": [
-            "qwen3.6-35b-a3b-ud-q4_k_xl"
           ],
           "weight": 1.0,
           "enabled": true
@@ -102,7 +80,7 @@
       {
         "id": "route-chat-models",
         "name": "route-chat-models",
-        "description": "Route big-chat, chat, big-alt, vision, vision-light to Mac Studio with failover to lxc-strata",
+        "description": "Route big-chat, chat, big-alt, vision, vision-light to Mac Studio",
         "enabled": true,
         "scope": "global",
         "priority": 1,
@@ -110,12 +88,9 @@
         "targets": [
           {
             "provider": "mac-strata",
-            "model": "qwen3.8-flash-next-q2_0",
+            "model": "qwen4-35b-a3b-ud-q4_k_xl",
             "weight": 1.0
           }
-        ],
-        "fallbacks": [
-          "lxc-strata/qwen3.6-35b-a3b-ud-q4_k_xl"
         ]
       },
       {
@@ -172,6 +147,7 @@
         "auth_type": "none",
         "tools_to_execute": ["*"],
         "allow_by_default": true,
+        "is_code_mode_client": true,
         "disabled": false
       },
       {
@@ -227,6 +203,7 @@
         "auth_type": "none",
         "tools_to_execute": ["*"],
         "allow_by_default": true,
+        "is_code_mode_client": true,
         "disabled": false
       },
       {
@@ -238,6 +215,7 @@
         "auth_type": "none",
         "tools_to_execute": ["*"],
         "allow_by_default": true,
+        "is_code_mode_client": true,
         "disabled": false
       },
       {

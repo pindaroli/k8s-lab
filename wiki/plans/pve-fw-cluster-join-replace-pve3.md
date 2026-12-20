@@ -1,8 +1,9 @@
 ---
 title: "Piano di Fattibilità: pve-fw nel cluster al posto di pve3"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
+completed_at: 2026-12-20
 created_at: 2026-12-19
 tags:
   - "#plan"
@@ -19,7 +20,11 @@ tags:
 2. `pve3` viene **dismesso**; `lxc-strata` e `lxc-steam` (GPU Strix) vengono **abbandonati**.
 3. Continuità in `lab_mode_eco`/`lab_mode_off`: `pve-fw` con **`quorum_votes=3`** (totale 5, maggioranza 3).
 4. `talos-cp-03` migra su **`pve2`** (coabita con `cp-02`). RAM di `pve-fw` NON upgradabile (16 GB).
-5. Reinstall di `pve-fw` accettato; durante il downtime Internet via hotspot del Mac.
+5. Join eseguito con **Opzione A (join diretto senza reinstall da ISO)** + restore guest da PBS.
+6. **Pulizia Proxmox & PBS (revisione 2026-12-20)**: rimuovere il nodo fantasma `/etc/pve/nodes/pve3` (con `300.conf`/`301.conf`), pulire `/etc/pve/storage.cfg`, revocare utente/token `steam-ui@pve!btn` e **cancellare i vecchi snapshot PBS** (`ct/300`, `ct/301`, `vm/3200`).
+7. **Strata & Bifrost (revisione 2026-12-20)**: rendere `configure_strata_fleet.yml` **Mac-only** (rimuovendo Play 1 su `10.10.10.31` — ora `pve-fw` — Play 2 su `lxc-strata`, template `strata.service.j2` e connessione `pve3-strata`), eseguirlo per verifica sul Mac e rimuovere `lxc-strata` anche da Bifrost (`config.json` + reload) e `wiki/entities/Strata.md`.
+8. **Steam Host, vecchi script & OPNsense (revisione 2026-12-20)**: rimozione completa di `steam-proxy.yaml` + risorse K8s/Traefik, card `Steam Host` e `Strata (PVE3 CT 300)` + JS/CSS `steam-control-pill` da Homepage (con rollout), `git rm` degli script/playbook `pve3-gpu-*`/`lxc-steam-hook.sh`/`pve3_gpu_power.yml`, aggiornamento `check_lab.py`/`configure_pve_wol.yml`/`setup_ups.yml`/`test_*.sh` e pulizia record DNS/DHCP obsoleti su OPNsense.
+9. **Ordine finale (revisione 2026-12-20)**: prima eseguire tutta la **Fase 11 (11A–11E)**, poi eseguire la **Fase 8 completa** (`eco → off → reboot pve-fw → full`) con conferma esplicita prima del reboot.
 
 ## Fattibilità: esito
 **FATTIBILE** con questi vincoli:
@@ -52,20 +57,76 @@ tags:
 - Ollama è un residuo di vecchia configurazione (decisione utente): **eliminare ogni riferimento** (fase 10).
 
 10. **Pulizia Ollama** — **COMPLETATA (2026-12-19)**: `git rm` di tutti i file con "ollama" nel nome (entity, 8 piani, incidente, ~35 report), rimozione delle righe residue in 38 file `.md`, rigenerazione `wiki_context.md` e indice llmwiki. Resta solo `scripts/ragflow/ingestion-report.html` (report generato). Recuperabile da git.
-11. **Pulizia `pve3`/Strata**: dopo la dismissione rimuovere in `rete.json`, `Talos_Cluster.md`, `Strata.md`, `Power_Sequence.md`, `todo.md` e negli script (`ensure_compute_*`, `lab_mode_*`, Homepage) ogni riferimento a `pve3`, `lxc-strata`, `lxc-steam` (LXC 300/301), VM `3200` e relative regole WoL/GPU.
+11. **Pulizia completa `pve3`, Strata, Steam Host e vecchi script** *(rivista il 2026-12-20)*:
+    - **11A — Proxmox & PBS** *(gate di verifica lista prima della cancellazione)*:
+      - Rimuovere `/etc/pve/nodes/pve3` (elimina il nodo fantasma `pve3` e i container `300`/`301` dalla UI Proxmox).
+      - Pulire `/etc/pve/storage.cfg`: rimuovere `local-zfs` (`nodes pve3`) e togliere `pve3` da `truenas-media`.
+      - Revocare utente/token Proxmox `steam-ui@pve` / `steam-ui@pve!btn` (via `pveum`).
+      - Cancellare su PBS (`pbs-truenas`) i vecchi gruppi backup `ct/300` (`lxc-strata`), `ct/301` (`lxc-steam`) e `vm/3200` (vecchio `talos-cp-03`), previa ispezione esatta del perimetro.
+    - **11B — Strata & Bifrost (`configure_strata_fleet.yml` Mac-only)**:
+      - Rimuovere da `ansible/playbooks/infrastructure/configure_strata_fleet.yml` il Play 1 (`hosts: 10.10.10.31`, oggi IP di `pve-fw`!), il Play 2 (`hosts: lxc-strata`) e la creazione della connessione `pve3-strata` nel Play 3 (`localhost` Mac Studio), preservando le modifiche locali già presenti per Mac Studio.
+      - `git rm ansible/playbooks/infrastructure/templates/strata.service.j2`.
+      - Rimuovere la connessione `pve3-strata` sul Mac (`strata connection delete pve3-strata` se presente), eseguire `ansible-playbook ansible/playbooks/infrastructure/configure_strata_fleet.yml` e verificare `/v1/status` su Mac Studio.
+      - Rimuovere provider e failover `lxc-strata` da `docker/mcp/bifrost/config.json` e `docker/truenas/bifrost/config.json`, applicare/ricaricare Bifrost su `mcp-host` e verificare health.
+      - Aggiornare `wiki/entities/Strata.md` e `wiki/entities/Bifrost.md`.
+    - **11C — Eliminazione Steam Host & Strata (PVE3) da Homepage e Kubernetes**:
+      - Rimuovere `homepage/k8s/steam-proxy.yaml` (verificando prima se `ServersTransport/skip-verify` è usato da altri Ingress), rimuovere il riferimento da `homepage/kustomization.yaml` e le route `/api/steam` da `homepage/k8s/external-deploy.yaml` e `internal-deploy.yaml`; eliminare da K8s le risorse orfane (`Service/proxmox-pve3`, `EndpointSlice/proxmox-pve3-1`, `Middleware/steam-api-rewrite`, `Middleware/steam-api-headers`).
+      - Rimuovere le card `Steam Host` e `Strata (PVE3 CT 300)` da `homepage/{external,lab_mode_full,lab_mode_eco}/services.yaml` (e verificare `lab_mode_off`).
+      - Rimuovere il widget JS/CSS `steam-control-pill` da `homepage/{external,lab_mode_full,lab_mode_eco}/custom.{js,css}`.
+      - Eseguire il rollout Homepage (Kustomize K8s + sync Docker/TrueNAS secondo `homepage-manager`) e verificare assenza errori 500 / N/D.
+    - **11D — Pulizia vecchi script, playbook e OPNsense DNS/DHCP**:
+      - `git rm` dei file obsoleti: `scripts/infrastructure/lxc-steam-hook.sh`, `scripts/infrastructure/pve3-gpu-eco.sh`, `scripts/infrastructure/pve3-gpu-mode.sh`, `scripts/infrastructure/pve3-gpu-turbo.sh`, `scripts/infrastructure/pve3-gpu-eco.service`, `ansible/playbooks/infrastructure/pve3_gpu_power.yml`.
+      - Aggiornare i riferimenti a `pve3`/`lxc-steam`/`lxc-strata` in `ansible/playbooks/infrastructure/configure_pve_wol.yml`, `ansible/playbooks/infrastructure/setup_ups.yml`, `scripts/infrastructure/check_lab.py`, `scripts/network/test_dns.sh`, `scripts/network/test_dhcp.sh`.
+      - Pulire su OPNsense (via MCP `opnsense`) gli host override DNS Unbound e gli static lease DHCP obsoleti di `pve3`, `pve3-direct`, `lxc-steam`, `lxc-strata`.
+    - **11E — Consolidamento Wiki & Validazione**:
+      - Pulire i riferimenti residui a `pve3`/`lxc-steam`/`lxc-strata` nelle entità/workflow wiki attivi (`Homepage.md`, `NUT_UPS.md`, `Network_Registry.md`, `Storage_Registry.md`, `Node_Maintenance.md`, ecc.).
+      - Eseguire `python3 scripts/network/validate_network.py && python3 scripts/wiki/build_wiki_context.py`.
 
 ## Ordine di esecuzione e rollback
-Fasi 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 11. Rollback fino alla fase 3: `pve3` resta recuperabile finché non viene spento. Dalla fase 4 il rollback è il restore da PBS su `pve-fw` stand-alone (config.xml OPNsense come ultima risorsa). Le fasi 4 e 5 richiedono conferma esplicita (reinstall = azione ad alto rischio).
+Fasi 1–7, 9, 10 **COMPLETATE** → **Fase 11 (11A → 11B → 11C → 11D → 11E)** → **Fase 8 (`eco → off → reboot pve-fw → full`, con conferma esplicita prima del reboot)** → **Archiviazione piano**.
+Rollback: file rimossi nel repo recuperabili da `git`; per la cancellazione PBS (11A) e il reboot `pve-fw` (Fase 8) sono previsti gate espliciti di conferma.
 
 ## Criteri di accettazione
-- `pvecm status`: Nodes 3, Expected votes 5, Quorum 3; `pve-fw` quorate da solo.
-- `lab_mode_off`/`eco` completati con `pve-fw` + VM 100/101/LXC 102 attivi e `/etc/pve` scrivibile; reboot di `pve-fw` con pve1/pve2 spenti → autostart OK.
-- `talosctl etcd members` = 3 (`cp-01`, `cp-02`, `cp-03` su `pve2`), nodi K8s Ready.
-- Backup PBS giornalieri 03:00/03:15 eseguiti; `validate_network.py` e `build_wiki_context.py` verdi.
+- `pvecm status`: Nodes 3, Expected votes 5, Quorum 3; UI Proxmox pulita (nessun nodo `pve3` né `300`/`301`, `storage.cfg` senza `pve3`, utente `steam-ui@pve` revocato); snapshot PBS `ct/300`, `ct/301`, `vm/3200` rimossi.
+- `configure_strata_fleet.yml` Mac-only eseguito con successo (`changed=0` al secondo run, `/v1/status` OK); Bifrost senza `lxc-strata` e sano.
+- Homepage aggiornata su K8s/Docker senza card `Steam Host` né `Strata (PVE3 CT 300)` e senza risorse K8s `steam-proxy`/`proxmox-pve3`.
+- OPNsense senza record DNS/DHCP obsoleti per `pve3`/`lxc-steam`/`lxc-strata`; vecchi script `pve3-gpu-*`/`lxc-steam-hook.sh` rimossi.
+- `lab_mode_off`/`eco` completati con `pve-fw` + VM 100/101/LXC 102 attivi e `/etc/pve` scrivibile; reboot di `pve-fw` con pve1/pve2 spenti → autostart OK; rientro `lab_mode_full` con `talosctl etcd members` = 3 e nodi K8s Ready.
+- Backup PBS giornalieri 03:00/03:15/03:30 configurati; `validate_network.py` e `build_wiki_context.py` verdi.
 
 ## 💾 Stato di Ripristino (AI Save-State)
-- **Data**: 2026-12-19. **Stato**: piano approvato, nessuna fase infrastrutturale ancora eseguita (solo fase 10 pulizia Ollama completata, non committata).
-- **Prossimo passo**: Fase 1 (backup PBS VM 100/101 + LXC 102, export `config.xml`, restore di prova).
-- **Decisioni vincolanti**: cluster `pve1`/`pve2`/`pve-fw`; `pve-fw` `quorum_votes=3` (totale 5); `cp-03` su `pve2` (rischio etcd accettato); `pve3` dismesso con strata/steam; ring corosync su `nic4` → Extreme Port 1, IP `10.10.10.31/24`; RAM `pve-fw` fissa a 16 GB; downtime accettato con hotspot Mac; Ollama eliminato ovunque.
-- **Gate**: fasi 4-5 solo con conferma esplicita utente. Task list sincronizzata in `todo.md`.
-- **Non fatto**: commit git (pulizia Ollama + piano + todo restano da committare).
+- **Data**: 2026-12-20. **Stato**: **COMPLETATO E ARCHIVIATO** — tutte le Fasi 1–11 eseguite e verificate end-to-end.
+- **Esito Fase 11 (Pulizia `pve3`, Strata, Steam Host, OPNsense & Wiki)**:
+  - **11A**: rimosso `/etc/pve/nodes/pve3`, pulito `/etc/pve/storage.cfg` (`local-zfs` rimosso, `pve3` tolto da `truenas-media`), revocato `steam-ui@pve!btn` / `steam-ui@pve`, eliminati definitivamente tutti i 22 snapshot PBS (`ct/300`: 5, `ct/301`: 4, `vm/3200`: 13).
+  - **11B**: `configure_strata_fleet.yml` reso Mac-only (rimossi Play 1/2, `strata.service.j2` e connessione `pve3-strata`), verificato `changed=0`; rimosso `lxc-strata` da `docker/mcp/bifrost/config.json` e `docker/truenas/bifrost/config.json`, riavviato Bifrost su `mcp-host` (`status: ok`); aggiornati `Strata.md` e `Bifrost.md`.
+  - **11C**: rimosso `steam-proxy.yaml` (preservato `ServersTransport/skip-verify` in `external-deploy.yaml`), puliti `services.yaml` e `custom.{js,css}` su `external`/`lab_mode_full`/`lab_mode_eco`, applicato rollout Kustomize + eliminate risorse K8s orfane (`proxmox-pve3`, `proxmox-pve3-1`, `steam-api-rewrite`, `steam-api-headers`) + sync ECO su TrueNAS (`200 OK`).
+  - **11D**: `git rm` di 6 script/playbook obsoleti (`lxc-steam-hook.sh`, `pve3-gpu-*`, `pve3_gpu_power.yml`), aggiornati `configure_pve_wol.yml`, `check_lab.py`, `test_dns.sh`, `test_dhcp.sh`, ed eliminati su OPNsense i 7 override DNS Unbound (`pve3`, `pve3-direct`, `lxc-steam`, `lxc-strata`) e le 2 reservation DHCP Kea (`lxc-steam`, `lxc-ollama`).
+  - **11E**: aggiornati `Homepage.md` e `Node_Maintenance.md`; eseguiti `validate_network.py` e `build_wiki_context.py` con esito positivo.
+- **Esito Fase 8 (Test `eco → off → reboot pve-fw → full`)**:
+  - `lab_mode_eco.sh` → `exit 0`; `pve-fw` solo (`pve1`/`pve2`/Extreme spenti): `Quorate: Yes` (3/5), `/etc/pve` scrivibile, VM 100/101 e CT 102 `running`.
+  - `lab_mode_off.sh` → TrueNAS spento, OrbStack avviato healthy (segnalato healthcheck obsoleto `:4000/health/liveliness` e `:8100` in `orbstack_failover.yml:223`).
+  - Reboot reale di `pve-fw` in `OFF` (`uptime 0 min`): rientrato `Quorate: Yes` (3/5), `/etc/pve` scrivibile, autostart ordinato VM 100 → VM 101 → CT 102 OK, OPNsense `:443 UP`.
+  - `lab_mode_full.sh` → `exit 0` al secondo run idempotente (primo run fermato su innocua race `VM 2300 already running` in `ensure_compute_on.yml:66`).
+  - Verifica finale: `pvecm status` 3 nodi / 5 voti / Quorum 3 / `Quorate: Yes`; K8s 3/3 `Ready` (`v1.36.2`); `etcd` 3/3 membri; `jobs.cfg` 03:00/03:15/03:30 confermati.
+- **Esito Fase 1 (Pre-flight)**:
+  - Backup PBS freschi su `pbs-truenas`: `vm/100/2026-12-20T08:22:08Z`, `vm/101/2026-12-20T08:22:20Z`, `ct/102/2026-12-20T08:22:22Z`, più snapshot finali pre-join `vm/100/2026-12-20T14:49:05Z`, `vm/101/2026-12-20T14:49:06Z`, `ct/102/2026-12-20T14:49:08Z`.
+  - Config locali salvate in `backups/pve-fw-preflight-2026-12-20/` (`chmod 600`) e in `/root/pre-join-backup/` su `pve-fw`.
+  - Test restore verificato: `ct/102` → `ct/999` (`15.1s`), poi `pct destroy 999 --purge`.
+- **Esito Fase 2 (`talos-cp-03` → `pve2`)**:
+  - Backup `stop` (`pbs:backup/vm/3200/2026-12-20T08:23:57Z`) e `qmrestore` su `pve2` (`local-lvm-2tb`) come **VM `2301`** (rimossa `affinity: 20-23`, preservati MAC `BC:24:11:0B:E0:61`, UUID, disco e taint `NoSchedule`).
+  - Verifica: `talos-cp-01`, `talos-cp-02`, `talos-cp-03` tutti `Ready`; `etcd` 3/3 membri sincronizzati. Vecchia VM `3200` distrutta da `pve3`.
+- **Esito Fase 3 (Dismissione `pve3`)**:
+  - Arrestato `lxc-strata` (`300`), spento `pve3`, eseguito `pvecm delnode pve3` da `pve1`.
+- **Esito Fasi 4, 5 e 6 (Join diretto senza reinstall da ISO, voti, restore)**:
+  - Cablaggio DAC `pve-fw` `nic4` (`3c:fd:fe:a1:42:db`) ↔ Extreme Porta `1`: `10000Mb/s Full Duplex`, `Link detected: yes`; reso persistente `10.10.10.31/24` in `/etc/network/interfaces` e aggiornato `/etc/hosts` su `pve-fw`/`pve1`/`pve2`.
+  - Script autonomo `/root/join-and-restore.sh` su `pve-fw` (log `/root/join-and-restore.log`, durata `3m23s`): rimossi `102`/`101`/`100` → `pvecm add 10.10.10.11 --link0 10.10.10.31 --use_ssh --force` → aggiunto `local-lvm` (`nodes pve-fw`) e `pve-fw` su `pbs` in `/etc/pve/storage.cfg` → ripristinati e avviati `VM 100` (`opnsense`, `order=1`), `VM 101` (`mcp-host`, `order=2,up=20`, 29.5s @ 1.7 GB/s) e `CT 102` (`antigravity`, `order=3,up=30`, 10.7s).
+  - Fase 5: `corosync.conf` aggiornato con `quorum_votes: 3` per `pve-fw` (`Config Version: 16`, Expected `5`, Total `5`, Quorum `3`, **`Quorate: Yes`**).
+  - Fase 6: ripristinati job giornalieri `backup-opnsense-daily` (`03:00`), `backup-mcp-host-daily` (`03:15`), `backup-antigravity-daily` (`03:30`) in `/etc/pve/jobs.cfg` (`node pve-fw`, `storage pbs`).
+  - Verifica live: `10.10.20.1`, `10.10.20.10`, `10.10.20.11` raggiungibili; `pve-fw` RAM `10 GiB` usati / `5.0 GiB` disponibili; K8s 3/3 `Ready`, `etcd` 3/3 membri.
+- **Prossimi passi (in attesa di approvazione)**:
+  - **Fase 11A**: pulizia `/etc/pve/nodes/pve3`, `/etc/pve/storage.cfg`, utente/token `steam-ui@pve` e snapshot PBS (`ct/300`, `ct/301`, `vm/3200`).
+  - **Fase 11B**: `configure_strata_fleet.yml` Mac-only + esecuzione verifica + pulizia `lxc-strata` su Bifrost e `Strata.md`/`Bifrost.md`.
+  - **Fase 11C**: eliminazione Steam Host (`steam-proxy.yaml`, K8s, Homepage 4 modalità + JS/CSS + rollout).
+  - **Fase 11D**: `git rm` script/playbook `pve3-gpu-*`/`lxc-steam-hook.sh`/`pve3_gpu_power.yml`, aggiornamento `check_lab.py`/`configure_pve_wol.yml`/`setup_ups.yml`/`test_*.sh`, pulizia DNS/DHCP OPNsense.
+  - **Fase 11E**: consolidamento wiki + `validate_network.py && build_wiki_context.py`.
+  - **Fase 8**: test ciclo `eco → off → reboot pve-fw → full` (conferma esplicita richiesta prima del reboot), poi archiviazione piano.

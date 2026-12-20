@@ -137,11 +137,6 @@
         description: Strata Web UI — Qwen3.8-Flash-Next Q2_0 (Metal 64GB)
         icon: mdi-brain
         siteMonitor: http://10.10.20.100:8080/
-    - Strata (PVE3 CT 300):
-        href: http://10.10.20.33:8080
-        description: Strata Web UI — Qwen3.6-35B-A3B (ROCm HIP Radeon 890M)
-        icon: mdi-chip
-        siteMonitor: http://10.10.20.33:8080/
     - Antigravity (pve-fw):
         href: https://antigravity.google.com
         description: Antigravity Headless Remote Control — pve-fw-antigravity (LXC 102)

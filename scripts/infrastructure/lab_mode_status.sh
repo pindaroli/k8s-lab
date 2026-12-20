@@ -55,7 +55,6 @@ EXTREME_HOST="192.168.2.1"
 TRUENAS_HOST="10.10.20.50"
 PVE1_HOST="10.10.10.11"
 PVE2_HOST="10.10.10.21"
-PVE3_HOST="10.10.10.31"
 K8S_VIP="10.10.20.55"
 TRAEFIK_VIP="10.10.20.56"
 MAC_STUDIO_IP="10.10.20.100"
@@ -95,7 +94,6 @@ _probe "tn_ssh" "$TRUENAS_HOST" 22 &
 _probe "tn_web" "$TRUENAS_HOST" 443 &
 _probe "pve1" "$PVE1_HOST" 8006 &
 _probe "pve2" "$PVE2_HOST" 8006 &
-_probe "pve3" "$PVE3_HOST" 8006 &
 _probe "k8s_vip" "$K8S_VIP" 6443 &
 _probe "traefik_vip" "$TRAEFIK_VIP" 443 &
 
@@ -128,7 +126,6 @@ except Exception:
 TN_WEB=$(cat "$TMP_DIR/tn_web" 2>/dev/null || echo "0")
 PVE1_UP=$(cat "$TMP_DIR/pve1" 2>/dev/null || echo "0")
 PVE2_UP=$(cat "$TMP_DIR/pve2" 2>/dev/null || echo "0")
-PVE3_UP=$(cat "$TMP_DIR/pve3" 2>/dev/null || echo "0")
 K8S_VIP_UP=$(cat "$TMP_DIR/k8s_vip" 2>/dev/null || echo "0")
 TRAEFIK_VIP_UP=$(cat "$TMP_DIR/traefik_vip" 2>/dev/null || echo "0")
 
@@ -139,13 +136,12 @@ else
     STORAGE_UP=false
 fi
 
-# Valutazione aggregata PVE
+# Valutazione aggregata PVE (compute nodes pve1, pve2; pve-fw H24 monitorato separatamente)
 PVE_ONLINE_COUNT=0
 [ "$PVE1_UP" = "1" ] && ((PVE_ONLINE_COUNT++)) || true
 [ "$PVE2_UP" = "1" ] && ((PVE_ONLINE_COUNT++)) || true
-[ "$PVE3_UP" = "1" ] && ((PVE_ONLINE_COUNT++)) || true
 
-if [ "$PVE_ONLINE_COUNT" -eq 3 ]; then
+if [ "$PVE_ONLINE_COUNT" -eq 2 ]; then
     PVE_STATE="ALL_UP"
 elif [ "$PVE_ONLINE_COUNT" -eq 0 ]; then
     PVE_STATE="ALL_DOWN"
@@ -218,7 +214,7 @@ fi
 
 # 1. Controlli PVE e Storage
 if [ "$PVE_STATE" = "PARTIAL" ]; then
-    CONTRADICTIONS+=("Nodi PVE solo parzialmente accesi ($PVE_ONLINE_COUNT/3 online: pve1=$PVE1_UP, pve2=$PVE2_UP, pve3=$PVE3_UP)")
+    CONTRADICTIONS+=("Nodi PVE compute solo parzialmente accesi ($PVE_ONLINE_COUNT/2 online: pve1=$PVE1_UP, pve2=$PVE2_UP)")
 fi
 
 if [ "$PVE_STATE" != "ALL_DOWN" ] && [ "$STORAGE_UP" = false ]; then
@@ -313,7 +309,7 @@ if [ "$VERBOSE" = true ]; then
     echo "OPNsense ($OPNSENSE_HOST:443): $([ "$OPNSENSE_UP" = "1" ] && echo "ONLINE" || echo "OFFLINE")"
     echo "Switch Extreme ($EXTREME_HOST:22): $([ "$EXTREME_UP" = "1" ] && echo "ONLINE" || echo "OFFLINE") (smart_plug=$EXTREME_POWER_CONTROL_ENABLED)"
     echo "Storage TrueNAS ($TRUENAS_HOST): SSH=$TN_SSH, WebUI=$TN_WEB -> $([ "$STORAGE_UP" = true ] && echo "ONLINE" || echo "OFFLINE")"
-    echo "Hypervisors PVE: pve1=$PVE1_UP, pve2=$PVE2_UP, pve3=$PVE3_UP -> $PVE_STATE ($PVE_ONLINE_COUNT/3)"
+    echo "Hypervisors PVE compute: pve1=$PVE1_UP, pve2=$PVE2_UP -> $PVE_STATE ($PVE_ONLINE_COUNT/2)"
     echo "Kubernetes Talos: API VIP ($K8S_VIP)=$K8S_VIP_UP, Ingress VIP ($TRAEFIK_VIP)=$TRAEFIK_VIP_UP -> $K8S_STATE"
     echo "OrbStack Failover (Mac Studio): $([ "$ORBSTACK_ACTIVE" = true ] && echo "ATTIVO" || echo "STANDBY")"
     echo "DNS Unbound ($DNS_SERVER): home-internal=${DNS_HOME_INTERNAL:-N/D}, mcp=${DNS_MCP:-N/D}"

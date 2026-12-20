@@ -4,7 +4,7 @@
 # ==============================================================================
 # 1. Shutdown Graceful Kubernetes (Cordon, CNPG DB Checkpoint, talosctl shutdown)
 # 2. Gate chiusura porte Talos e API Server K8s (VIP 10.10.20.55:6443)
-# 3. Shutdown Fisico ACPI Hypervisor Proxmox VE (PVE3, PVE2 poi PVE1)
+# 3. Shutdown Fisico ACPI Hypervisor Proxmox VE (PVE2 poi PVE1) — pve-fw (10.10.10.31) ESCLUSO (H24)
 # 4. Gate spegnimento porte SSH (22) e WebUI (8006) Proxmox VE
 # ==============================================================================
 
@@ -113,16 +113,15 @@
   hosts: localhost
   gather_facts: no
   vars:
+    # NB: pve-fw (10.10.10.31, quorum_votes=3) è H24 ed ESPLICITAMENTE ESCLUSO da qualsiasi shutdown!
     pve_satellites:
-      - { name: "pve3", ip: "10.10.10.31" }
       - { name: "pve2", ip: "10.10.10.21" }
     pve_master: { name: "pve1", ip: "10.10.10.11" }
     pve_all_hosts:
-      - "10.10.10.31"
       - "10.10.10.21"
       - "10.10.10.11"
   tasks:
-    - name: "🔍 Probe Idempotente: Verifica stato nodi Satellite (PVE3, PVE2) (Porta 22)"
+    - name: "🔍 Probe Idempotente: Verifica stato nodi Satellite (PVE2) (Porta 22)"
       wait_for:
         host: "{{ item.ip }}"
         port: 22
@@ -178,14 +177,14 @@
       loop: "{{ pve_all_hosts }}"
       when: pve_any_online
 
-    - name: "✅ Gate 2 Superato: Tutti i 3 server fisici Proxmox sono spenti"
+    - name: "✅ Gate 2 Superato: Tutti i 2 server compute Proxmox sono spenti (pve-fw resta H24)"
       debug:
-        msg: "Hypervisor pve1, pve2 e pve3 disattivati con successo."
+        msg: "Hypervisor pve1 e pve2 disattivati con successo (pve-fw escluso)."
       when: pve_any_online
 
     - name: "🔔 Notifica Telegram: Hypervisors PVE Spenti"
       command: >
-        bash -c 'source {{ playbook_dir }}/../../../scripts/infrastructure/utils.sh && send_telegram "⚫ <b>Hypervisors PVE Spenti</b>: pve1, pve2, pve3 disattivati in sicurezza"'
+        bash -c 'source {{ playbook_dir }}/../../../scripts/infrastructure/utils.sh && send_telegram "⚫ <b>Hypervisors PVE Spenti</b>: pve1 e pve2 disattivati in sicurezza (pve-fw H24 online)"'
       when: pve_any_online
       changed_when: false
 
@@ -196,5 +195,5 @@
           🌙 COMPUTE OFFLINE: KUBERNETES E PROXMOX VE DISATTIVATI
           ============================================================
           - Kubernetes:    OFFLINE (Talos spento)
-          - Hypervisors:   OFFLINE (pve1, pve2, pve3 spenti)
+          - Hypervisors:   OFFLINE (pve1, pve2 spenti; pve-fw H24 online)
           ============================================================

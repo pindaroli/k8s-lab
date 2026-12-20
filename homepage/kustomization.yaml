@@ -3,7 +3,6 @@ kind: Kustomization
 
 resources:
   - k8s/rbac.yaml
-  - k8s/steam-proxy.yaml
   - k8s/external-deploy.yaml
   - k8s/internal-deploy.yaml
 
