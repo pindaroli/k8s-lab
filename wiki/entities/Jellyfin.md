@@ -1,106 +1,66 @@
 ---
 title: "Jellyfin Media Server"
-last_updated: "2026-09-12"
+last_updated: "2026-12-20"
 confidence: "High"
 tags:
   - "#jellyfin"
   - "#media"
   - "#gpu"
-  - "#rdna35"
-  - "#proxmox"
-  - "#nfs"
+  - "#truenas"
+  - "#docker"
 provenance:
-  - "wiki/plans/jellyfin-12-clean-slate-rdna35.md"
+  - "docker/truenas/docker-compose.yaml"
+  - "wiki/plans/servarr-truenas-permanent-migration.md"
+  - "wiki/patterns/movie-metadata-and-artwork-architecture.md"
 ---
 
 # Jellyfin Media Server
 
-Jellyfin è la piattaforma di media streaming centrale dell'homelab. A partire da Settembre 2026, è migrato a **Jellyfin 12.0** su runtime **.NET 10** ed è ospitato su container LXC unprivileged su Proxmox VE (`pve3`), sfruttando l'accelerazione hardware della iGPU AMD Radeon 890M (RDNA 3.5).
+Jellyfin è la piattaforma di media streaming centrale dell'homelab. Gira in **Docker Compose su TrueNAS SCALE** (`10.10.20.50`, pool ZFS locale), dopo la migrazione permanente dello stack Servarr e la dismissione dell'host legacy `pve3` (LXC `2200` `jellyfin-srv`).
 
 ---
 
-## 1. Collocazione & Dimensionamento Risorse
+## 1. Collocazione & Configurazione Container
 
-- **Host Fisico**: Proxmox VE `pve3` (`10.10.10.31`).
-- **Container LXC**: ID `2200` (`jellyfin-srv`).
-- **Dimensionamento Compute**:
-  - **RAM**: **8192 MB (8 GB)** (Allocazione minima stabile convalidata a fronte di incidenti OOM-killer con 2 GB durante scansioni massive con decine di migliaia di brani e film).
-  - **Swap**: **2048 MB (2 GB)**.
-  - **CPU Cores**: 2 core.
-- **Indirizzo IP LAN**: `10.10.20.32/24` (VLAN 20 Client/App).
-- **Porta Web & API**: `8096/TCP`.
-- **Sistema Operativo**: Ubuntu 24.04 LTS (`noble`), kernel Linux 7.0.14-14-pve.
-- **Repository Software**: Official Jellyfin APT deb822 (`/etc/apt/sources.list.d/jellyfin.sources`).
-- **Stack Transcodifica**: `jellyfin-ffmpeg8` (v8.1.2-4-noble).
+- **Host**: TrueNAS SCALE (`10.10.20.50`), definito in [`docker/truenas/docker-compose.yaml`](file:///Users/olindo/prj/k8s-lab/docker/truenas/docker-compose.yaml).
+- **Immagine**: `lscr.io/linuxserver/jellyfin:12.0ubu2604-ls48`.
+- **Container**: `jellyfin` (rete Docker `media-net`, `PUID=1000`, `PGID=1000`, `TZ=Europe/Rome`, `security_opt: no-new-privileges:true`, `restart: unless-stopped`).
+- **Porta Web & API**: `8096:8096/TCP`.
+- **Healthcheck**: `curl -fsS http://127.0.0.1:8096/health` (`interval: 30s`, `timeout: 10s`, `retries: 3`, `start_period: 40s`).
+- **Accelerazione Hardware**: passthrough `/dev/dri/renderD128:/dev/dri/renderD128`.
 
 ---
 
-## 2. Accelerazione Hardware (AMD Radeon 890M / RDNA 3.5)
+## 2. Architettura Storage Locale ZFS & Policy Metadati
 
-L'host `pve3` monta una APU AMD Strix Point con grafica integrata **Radeon 890M** (architettura `gfx1150` / RDNA 3.5). I nodi di rendering GPU sono passati all'LXC tramite configurazione Proxmox (`/etc/pve/lxc/2200.conf`):
+Tutti i volumi applicativi risiedono localmente su TrueNAS (nessun hop NFS né `lxc.idmap`):
 
-- **Dispositivo**: `/dev/dri/renderD128` (gid 107 `render`, uid/gid mapping LXC).
-- **Backend Driver**: VA-API con driver Mesa Gallium `radeonsi` (Mesa 26.0.8).
-- **Profili Hardware Convalidati**:
-  - **H.264 / AVC**: Decodifica e codifica hardware fino a 4K.
-  - **HEVC / H.265**: Decodifica e codifica hardware 8-bit e 10-bit (Main 10) 4K 60fps.
-  - **AV1**: Decodifica e codifica hardware nativa VA-API (`av1_vaapi`).
-  - **VP9**: Decodifica hardware.
-  - **Tonemapping HDR**: VPP Tonemapping hardware attivo.
-
----
-
-## 3. Architettura Storage Ibrida & Policy Metadati
-
-Per bilanciare prestazioni SQLite e scalabilità delle librerie multimediali, lo storage è strutturato su tre livelli:
-
-| Percorso LXC | Tipo Mount | Storage Fisico | Descrizione |
+| Percorso Container | Mount Host TrueNAS | Pool ZFS | Descrizione |
 | :--- | :--- | :--- | :--- |
-| `/` (rootfs) | ZFS Subvolume | `rpool/data/subvol-2200-disk-0` (NVMe Crucial P3 Plus 1TB su PVE3) | Sistema operativo LXC |
-| `/var/lib/jellyfin/data` | ZFS Dataset (`mp3`) | `rpool/data/jellyfin-db` (NVMe locale PVE3) | Database SQLite .NET 10 (`jellyfin.db`), journal WAL e task |
-| `/etc/jellyfin` | NFSv4 (`mp1`) | TrueNAS Enterprise (`/mnt/stripe/k8s-arr/servarr-jellyfin-config`) | File XML di configurazione (`system.xml`, `encoding.xml`) |
-| `/var/lib/jellyfin/metadata` | NFSv4 (`mp2`) | TrueNAS Enterprise (`/mnt/stripe/k8s-arr/servarr-jellyfin-config/metadata`) | Immagini, artwork e metadati estratti su pool NVMe |
-| `/var/lib/jellyfin/metadata/trickplay` | Symlink locale | TrueNAS Enterprise (`/mnt/media/jellyfin-trickplay`) | File `.bif` anteprime scrubbing indirizzati al dataset ZFS dedicato |
-| `/mnt/media` | NFSv4 (`mp0`) | TrueNAS Enterprise (`/mnt/oliraid/arrdata/media`) | Librerie multimediali pure (`movies`, `music`, ecc.) |
+| `/config` | `/mnt/stripe/truenas-docker/jellyfin` | `stripe` (NVMe) | Configurazione principale container LinuxServer |
+| `/var/lib/jellyfin/data` | `/mnt/stripe/truenas-docker/jellyfin/data/data` | `stripe` (NVMe) | Database SQLite (`jellyfin.db`) e task |
+| `/var/lib/jellyfin/metadata` | `/mnt/stripe/truenas-docker/jellyfin/metadata` | `stripe` (NVMe) | Immagini, artwork e metadati estratti |
+| `/var/lib/jellyfin/root` | `/mnt/stripe/truenas-docker/jellyfin/root` | `stripe` (NVMe) | Root librerie / stato interno Jellyfin |
+| `/custom-cont-init.d` | `/mnt/stripe/truenas-docker/jellyfin/custom-cont-init.d` (`ro`) | `stripe` (NVMe) | Script init custom all'avvio container |
+| `/media`, `/mnt/media` | `/mnt/oliraid/arrdata/media` | `oliraid` (HDD) | Librerie multimediali (`movies`, `music`, ecc.) |
 
 ### Standard Operativo Metadati & Artwork (Pattern: [[movie-metadata-and-artwork-architecture]])
-- **Architettura Metadati Ibrida**: Governa l'ingestion sinergica tra Radarr, FileBot e Jellyfin. Vedere pattern [[movie-metadata-and-artwork-architecture]].
-- **Metadata Savers (NFO)**: **DISABILITATO**. È categoricamente vietata la presenza di file `.nfo` sul filesystem. Jellyfin memorizza i metadati unicamente nel database SQLite locale (`jellyfin.db`) interrogando TMDb online via ID cartella/file. Questo risolve i conflitti documentati nell'incidente [[2026-09-13-jellyfin-duplicate-posters-and-nfo-metadata-conflict]].
+- **Metadata Savers (NFO)**: **DISABILITATO**. È vietata la presenza di file `.nfo` sul filesystem; Jellyfin memorizza i metadati unicamente nel database SQLite (`jellyfin.db`) interrogando TMDb online via ID cartella/file (previene i conflitti documentati in [[2026-09-13-jellyfin-duplicate-posters-and-nfo-metadata-conflict]]).
 - **Artwork Locali**: Jellyfin legge prioritariamente le immagini locali (`folder.jpg`, `backdrop.jpg`, `logo.png`) depositate da Radarr o FileBot.
-- **Save trickplay images next to media**: **DISABILITATO**. I file `.bif` vengono instradati tramite symlink verso `/mnt/media/jellyfin-trickplay`, sfruttando il dataset dedicato ZFS con recordsize 1M e compressione zstd.
+- **Save trickplay images next to media**: **DISABILITATO**. I file `.bif` non vanno salvati accanto ai media.
 
 ---
 
-## 4. Integrazione Kubernetes & Stack Servarr
+## 3. Accesso, Routing & Integrazione
 
-Nonostante Jellyfin risieda su un LXC esterno al cluster Talos K8s, è integrato nell'ecosistema di cluster tramite Traefik e CoreDNS:
-
-### Routing Esterno & Interno (Traefik IngressRoute)
-- **Dominio Pubblico**: `https://jellyfin.pindaroli.org` (terminato da Traefik con certificati Cloudflare e autenticazione).
-- **Dominio Interno**: `https://jellyfin-internal.pindaroli.org` (LAN fidata, no OAuth).
-- **Service K8s**: `jellyfin-external-svc` nel namespace `arr`, con Endpoint statico che punta a `10.10.20.32:8096`.
-
-### Integrazione Radarr (Servarr Stack)
-- Nel container Radarr (`servarr-radarr`), la notifica *Connect -> Jellyfin* è configurata verso l'host:
-  `jellyfin-external-svc` (porta `8096`).
-- Quando un nuovo film viene scaricato e importato, Radarr invia una notifica HTTP API a Jellyfin per aggiornare istantaneamente la libreria.
-
-### Monitoraggio Homepage
-- Il widget Jellyfin su Homepage (`https://homepage.pindaroli.org`) interroga l'endpoint:
-  `http://jellyfin-external-svc.arr.svc.cluster.local:8096/health`
-  e riporta lo stato in tempo reale.
+- **Accesso Esterno (eccezione approvata in `GEMINI.md`)**: `https://jellyfin.pindaroli.org` in **Direct DNS** (senza Cloudflare Proxy / OAuth2), con autenticazione nativa Jellyfin, middleware `jellyfin-ratelimit` Traefik e filtro GeoIP/WAN su OPNsense.
+- **Accesso Interno (LAN)**: `https://jellyfin-internal.pindaroli.org` / `http://10.10.20.50:8096`.
+- **Integrazione Servarr**: Jellyfin condivide la rete Docker `media-net` con lo stack Servarr su TrueNAS (`qbittorrent`, `radarr`, ecc.) e monta lo stesso dataset `/mnt/oliraid/arrdata/media`.
+- **Backup**: snapshot ZFS nativi su TrueNAS per `/mnt/stripe/truenas-docker/jellyfin` prima di ogni aggiornamento di immagine.
 
 ---
 
-## 5. Manutenzione & Procedure di Backup
-
-- **Backup ZFS Atomico**: Prima di ogni aggiornamento applicativo, creare snapshot su `pve3`:
-  ```bash
-  zfs snapshot rpool/data/jellyfin-db@pre-upgrade-$(date +%F)
-  zfs snapshot rpool/data/subvol-2200-disk-0@pre-upgrade-$(date +%F)
-  ```
-- **Backup Configurazioni NFS**: Creare tarball di sicurezza di `/etc/jellyfin`:
-  ```bash
-  tar -czvf /root/pre-upgrade-backup/etc-jellyfin-backup-$(date +%F).tar.gz -C /etc/jellyfin .
-  ```
-- **Ripristino Rapido Emergenza**: Procedura documentata nel piano [[jellyfin-12-clean-slate-rdna35]] (rollback ZFS in < 2 minuti).
+## 4. Riferimenti Storici
+- Piano archiviato LXC `2200` (`pve3`, dismesso): [[jellyfin-srv-storage-migration]]
+- Piano migrazione Servarr su TrueNAS Docker: [[servarr-truenas-permanent-migration]]
+- Pattern metadati: [[movie-metadata-and-artwork-architecture]]

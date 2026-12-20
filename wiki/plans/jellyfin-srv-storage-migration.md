@@ -1,8 +1,9 @@
 ---
 title: "Piano: Migrazione Storage Ibrido Jellyfin LXC"
 type: plan
-status: draft
-certified_for_ai: true
+status: archived
+certified_for_ai: false
+superseded_by: "[[servarr-truenas-permanent-migration]]"
 created_at: 2026-06-27
 ---
 
