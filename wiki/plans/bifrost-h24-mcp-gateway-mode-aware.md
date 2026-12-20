@@ -1,8 +1,8 @@
 ---
 title: "Bifrost H24 su mcp-host + MCP Gateway Mode-Aware (FULL / ECO / OFF)"
 date: "2026-12-19"
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 tags:
   - "#plan"
   - "#bifrost"

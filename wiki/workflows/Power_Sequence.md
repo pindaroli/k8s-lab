@@ -1,6 +1,6 @@
 ---
 title: "Workflow: Safe Shutdown & Startup Sequence"
-last_updated: "2026-12-12"
+last_updated: "2026-12-20"
 confidence: "High"
 tags:
   - "#workflow"
@@ -22,9 +22,9 @@ L'infrastruttura è governata da tre entrypoint principali che eseguono la conve
 
 | Modalità Target | Script Eseguibile | Mattoni Atomici Eseguiti | Core (`pve-fw` + `Extreme`) | Storage TrueNAS | Compute (PVE + K8s) | OrbStack Failover | Notifiche Start & Stop |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Full Lab (Tutto Attivo)** | [`lab_mode_full.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_full.sh) | 0. `ensure_core_network_on`<br>1. `ensure_storage_on`<br>2. `orbstack_failover` (`deactivate`)<br>3. `ensure_switch_on`<br>4. `ensure_compute_on`<br>5. `orbstack_failover` (`set_backend=full`) | `pve-fw` **ONLINE**<br>`Extreme` **ONLINE** | **ONLINE** (ZFS sani, primary Extreme P8) | **ONLINE** (3 nodi Ready, uncordoned) | **STANDBY** | Start: Telegram<br>Stop: TG + Email HTML |
-| **Eco Lab (Solo TrueNAS)** | [`lab_mode_eco.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_eco.sh) | 0. `ensure_core_network_on`<br>1. `ensure_storage_on`<br>2. `orbstack_failover` (`deactivate`)<br>3. `ensure_compute_off`<br>4. `ensure_switch_off` (`verify_truenas_failover=true`) | `pve-fw` **ONLINE**<br>`Extreme` **OFFLINE** | **ONLINE** (failover `enp1s0f1np1` → `pve-fw` X710 P3) | **OFFLINE** (PVE e K8s spenti) | **STANDBY** | Start: Telegram<br>Stop: TG + Email HTML |
-| **Rack Dark (Tutto Spento)** | [`lab_mode_off.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_off.sh) | 0. `ensure_core_network_on`<br>1. `ensure_compute_off`<br>2. `orbstack_failover` (`sync_from_truenas`)<br>3. `ensure_storage_off`<br>4. `orbstack_failover` (`activate`)<br>5. `ensure_switch_off` | `pve-fw` **ONLINE H24**<br>`Extreme` **OFFLINE** | **OFFLINE** (Bare metal spento) | **OFFLINE** (PVE e K8s spenti) | **ONLINE** (`10.10.20.100`: MCP, Hermes, LiteLLM, Dozzle) | Start: Telegram<br>Stop: TG + Email HTML |
+| **Full Lab (Tutto Attivo)** | [`lab_mode_full.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_full.sh) | 0. `ensure_core_network_on`<br>1. `ensure_storage_on`<br>2. `orbstack_failover` (`deactivate`)<br>3. `ensure_switch_on`<br>4. `ensure_compute_on`<br>5. `orbstack_failover` (`set_backend=full`)<br>6. `sync_bifrost_mcp_mode.py --mode full` | `pve-fw` **ONLINE**<br>`mcp-host` (`Bifrost` + `bge-m3-embed` + MCP) **H24**<br>`Extreme` **ONLINE** | **ONLINE** (ZFS sani, primary Extreme P8) | **ONLINE** (3 nodi Ready, uncordoned) | **STANDBY** | Start: Telegram<br>Stop: TG + Email HTML |
+| **Eco Lab (Solo TrueNAS)** | [`lab_mode_eco.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_eco.sh) | 0. `ensure_core_network_on`<br>1. `ensure_storage_on`<br>2. `orbstack_failover` (`deactivate`)<br>3. `ensure_compute_off`<br>4. `ensure_switch_off` (`verify_truenas_failover=true`)<br>5. `sync_bifrost_mcp_mode.py --mode eco` | `pve-fw` **ONLINE**<br>`mcp-host` (`Bifrost` + `bge-m3-embed` + MCP) **H24**<br>`Extreme` **OFFLINE** | **ONLINE** (failover `enp1s0f1np1` → `pve-fw` X710 P3) | **OFFLINE** (PVE e K8s spenti) | **STANDBY** | Start: Telegram<br>Stop: TG + Email HTML |
+| **Rack Dark (Tutto Spento)** | [`lab_mode_off.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_off.sh) | 0. `ensure_core_network_on`<br>1. `ensure_compute_off`<br>2. `orbstack_failover` (`sync_from_truenas`)<br>3. `ensure_storage_off`<br>4. `orbstack_failover` (`activate`)<br>5. `ensure_switch_off`<br>6. `sync_bifrost_mcp_mode.py --mode off` | `pve-fw` **ONLINE H24**<br>`mcp-host` (`Bifrost` + `bge-m3-embed` + MCP) **H24**<br>`Extreme` **OFFLINE** | **OFFLINE** (Bare metal spento) | **OFFLINE** (PVE e K8s spenti) | **ONLINE** (`10.10.20.100`: Hermes, Dozzle — usa Bifrost H24 su `10.10.20.10:4000`) | Start: Telegram<br>Stop: TG + Email HTML |
 
 ---
 
@@ -79,6 +79,11 @@ Arresta l'intero rack in sicurezza per portare l'assorbimento a standby / zero w
    - Shutdown controllato TrueNAS (`shutdown -h now`).
    - Verifica chiusura porta SSH 22 STOPPED.
 
+### 1.4 Bifrost H24 & Sincronizzazione MCP Mode-Aware (`sync_bifrost_mcp_mode.py`)
+`bifrost` e `bge-m3-embed` girano **H24** su `pve-fw` → `VM 101 mcp-host` (`10.10.20.10:4000`) e non vengono mai spenti nelle transizioni `FULL` / `ECO` / `OFF`.
+- Al termine di ogni `lab_mode_{full,eco,off}.sh`, lo script idempotente [`sync_bifrost_mcp_mode.py`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/sync_bifrost_mcp_mode.py) (`--mode full|eco|off`) legge le credenziali UI da `secrets-sops/bifrost-secrets.enc.yaml` e aggiorna via API (`PUT /api/mcp/client/{id}`) solo i client MCP il cui stato `disabled` differisce dalla matrice della modalità target (`kubernetes`, `talos`, `ragflow` spenti in `ECO`/`OFF`; `truenas`, `arrstack` spenti in `OFF`).
+- Riferimento architetturale: [[Bifrost]] e [[bifrost-h24-mcp-gateway-mode-aware]].
+
 ---
 
 ## 🛡️ Gestione Errori e Notifiche
@@ -96,4 +101,4 @@ Arresta l'intero rack in sicurezza per portare l'assorbimento a standby / zero w
 - Pattern Launcher CLI: [[go-launcher-script-pattern]]
 - Launcher Interattivo: [`scripts/go.py`](file:///Users/olindo/prj/k8s-lab/scripts/go.py)
 - Utilità WoL: [`wake_node.py`](file:///Users/olindo/prj/k8s-lab/scripts/network/wake_node.py)
-- Componenti: [[TrueNAS]], [[Talos_Cluster]], [[OPNsense]], [[sops-secret-sovereignty]]
+- Componenti: [[TrueNAS]], [[Talos_Cluster]], [[OPNsense]], [[Bifrost]], [[sops-secret-sovereignty]]
