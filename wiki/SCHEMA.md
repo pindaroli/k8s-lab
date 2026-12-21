@@ -187,7 +187,8 @@ Per garantire la stabilità del cluster homelab ed evitare disastri derivanti da
 
 **Regole operative**:
 1. **Quando eseguirlo**: Dopo qualsiasi modifica a file `.md` in `wiki/`, inclusi aggiornamenti di status, nuovi piani, nuove entità o modifica di workflow.
-2. **Non committare senza aggiornare**: `wiki_context.md` deve sempre essere in sync con l'ultimo stato della wiki. Se si fa `git commit` di file wiki, includere anche il `wiki_context.md` aggiornato.
-3. **Piani Conclusi**: Lo script esclude automaticamente i piani con `status: "Concluso"` o `"Completato"`. Aggiornare lo status del piano nel frontmatter prima di rigenerare.
-4. **Incidents**: Lo script esclude sempre la cartella `incidents/`. Non è necessario fare nulla di speciale per i nuovi incident report.
-5. **File generato**: `wiki/wiki_context.md` è un file **generato automaticamente**. Non modificarlo a mano: le modifiche verranno sovrascritte alla prossima esecuzione.
+2. **Non committare senza aggiornare**: `wiki_context.md` e `todo.md` devono sempre essere in sync con l'ultimo stato della wiki. Se si fa `git commit` di file wiki, includere anche `wiki_context.md` e `todo.md` aggiornati.
+3. **Sincronizzazione Automatica `todo.md` (`sync_todo.py`)**: `build_wiki_context.py` invoca automaticamente `scripts/wiki/sync_todo.py`, che rigenera le sezioni `AUTO-INCIDENTS` (`status: active`) e `AUTO-PLANS` (`status: active | draft`) in `todo.md` eliminando automaticamente i piani/incidenti `archived`. L'hook `pre-commit` (`sync-todo`) garantisce l'allineamento ad ogni commit (auto-fix delle sezioni generate; errore bloccante se uno `status` è fuori schema o se la sezione manuale di `todo.md` cita un wikilink `[[slug]]` archiviato).
+4. **Piani Conclusi**: Lo script esclude automaticamente i piani con `status: archived` (e `certified_for_ai: false`). Aggiornare lo status del piano nel frontmatter prima di rigenerare.
+5. **Incidents**: `build_wiki_context.py` esclude sempre la cartella `incidents/` dal contesto LLM; `sync_todo.py` include invece in `todo.md` solo gli incidenti con `status: active`.
+6. **File generati**: `wiki/wiki_context.md` e i blocchi `<!-- BEGIN:AUTO-* --> ... <!-- END:AUTO-* -->` in `todo.md` sono **generati automaticamente**. Non modificarli a mano: le modifiche verranno sovrascritte alla prossima esecuzione.

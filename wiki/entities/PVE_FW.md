@@ -23,7 +23,7 @@ Host hypervisor **Proxmox VE 9.3.1** (Debian 13 Trixie, kernel `7.0.14-30-pve`) 
 
 ## 2. Rete & Bridge VLAN-Aware (`vmbr0` / `vmbr1`)
 - **`vmbr0` (OOB isolata)**: su `nic0` (Realtek RTL8111H onboard, `34:5a:60:d9:9d:13`), IP statico `192.168.100.2/24`, gateway `192.168.100.1`, attestata su `switch-25g-server` Porta 4 (VLAN 99). Totalmente isolata da `vmbr1`.
-- **`vmbr1` (Bridge VLAN-aware 10G)**: su **Intel X710-DA4 (`8086:1572`, driver `i40e`)**:
+- **`vmbr1` (Bridge VLAN-aware 10G)**: su **Intel X710-DA4 (`8086:1572`, driver `i40e`, `NVM 9.59` `0x80010710` `2.4157.0`, `ASPM L1 Enabled`)**:
   - `nic1` (`3c:fd:fe:a1:42:d8`) → Horaco Porta 9 (`bridge-vids 1 10 20 30 99 100`, `pvid 1` — unico link con VLAN 100).
   - `nic2` (`3c:fd:fe:a1:42:d9`) → `pve2 P1` (`enp1s0f0np0`, `bridge-vids 10 20`, **NO VLAN 1, NO VLAN 100**).
   - `nic3` (`3c:fd:fe:a1:42:da`) → [[TrueNAS]] `enp1s0f1np1` failover (`bridge-vids 10 20`, `pvid 20`, **NO VLAN 100**).

@@ -24,7 +24,7 @@ from utils.common import (
 SSH_USER = "root"
 
 # Configurazione Asset
-PVE_NODES = {"pve1": "10.10.10.11", "pve2": "10.10.10.21"}
+PVE_NODES = {"pve1": "10.10.10.11", "pve2": "10.10.10.21", "pve-fw": "10.10.10.31"}
 TALOS_IPS = {"CP 01": "10.10.20.141", "CP 02": "10.10.20.142", "CP 03": "10.10.20.143"}
 GATEWAYS = {
     "OPNsense OOB / API (VLAN 99)": get_opnsense_oob_ip(),

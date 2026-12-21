@@ -48,14 +48,14 @@
         import shutil
         import time
 
-        enable_amd_pstate = {{ enable_amd_pstate | bool | to_json }}
-        clean_legacy_cmdline = {{ clean_legacy_cmdline | bool | to_json }}
+        enable_amd_pstate = {{ enable_amd_pstate | bool | ternary('True', 'False') }}
+        clean_legacy_cmdline = {{ clean_legacy_cmdline | bool | ternary('True', 'False') }}
         governor_target = {{ governor_target | to_json }}
-        enable_pcie_aspm = {{ enable_pcie_aspm | bool | to_json }}
-        restore_pcie_aspm_off = {{ restore_pcie_aspm_off | bool | to_json }}
+        enable_pcie_aspm = {{ enable_pcie_aspm | bool | ternary('True', 'False') }}
+        restore_pcie_aspm_off = {{ restore_pcie_aspm_off | bool | ternary('True', 'False') }}
         pcie_aspm_policy = {{ pcie_aspm_policy | to_json }}
-        remove_nomodeset = {{ remove_nomodeset | bool | to_json }}
-        add_nomodeset = {{ add_nomodeset | bool | to_json }}
+        remove_nomodeset = {{ remove_nomodeset | bool | ternary('True', 'False') }}
+        add_nomodeset = {{ add_nomodeset | bool | ternary('True', 'False') }}
 
         legacy_exact_tokens = {
             r"initrd=\EFI\proxmox\7.0.12-1-pve\initrd.img-7.0.12-1-pve",

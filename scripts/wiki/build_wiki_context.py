@@ -408,6 +408,16 @@ def main():
     size_kb = OUTPUT_FILE.stat().st_size / 1024
     print(f"✅ Output scritto: {OUTPUT_FILE.relative_to(PROJECT_ROOT)} ({size_kb:.1f} KB, {len(output.splitlines())} righe)")
 
+    # Sincronizza automaticamente todo.md rispetto a wiki/plans/ e wiki/incidents/
+    try:
+        import sync_todo as _sync_todo
+        rc = _sync_todo.sync_todo(check_only=False, pre_commit=False)
+        if rc != 0:
+            print("❌ Errore durante la sincronizzazione di todo.md (vedi dettagli sopra).", file=sys.stderr)
+            sys.exit(rc)
+    except Exception as exc:
+        print(f"⚠️  Impossibile eseguire sync_todo.py: {exc}", file=sys.stderr)
+
 
 if __name__ == "__main__":
     main()

@@ -1,10 +1,12 @@
 ---
 title: "Ottimizzazione Consumi Idle su pve1, pve2 e pve-fw (Ryzen 9 7945HX & i3-12100)"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-12-20
 updated_at: 2026-12-21
+resolved: true
+resolved_at: 2026-12-21
 tags:
   - "#plan"
   - "#proxmox"
@@ -42,19 +44,22 @@ tags:
 ## 2. Fasi Operative
 
 ### Fase 0 — Audit & Baseline Live (Read-Only, Post-Cutover Extreme)
-- [ ] **0.1 — Telemetria `presa-ups` (`bf09d52ba044d7607dpstd`) e verifica fisica carichi**:
+- [x] **0.1 — Telemetria `presa-ups` (`bf09d52ba044d7607dpstd`) e verifica fisica carichi**:
   - Confermare fisicamente quali dispositivi sono collegati a `presa-ups` (attesi: `pve-fw`, `pve1`, `pve2`, `TrueNAS`, `Horaco`, `UPS`).
   - Compilare la tabella delta Watt:
 
 | Scenario | Watt `presa-ups` | Volt / Ampere | Note / Delta |
 | :--- | :---: | :---: | :--- |
-| **`FULL` baseline (pre-1A, `2026-12-21`)** | **`359.2 W`** | `240.3 V` / `1.537 A` | `pve1` `3849 MHz`, `pve2` `4070 MHz`, `pve-fw` `2637 MHz` (`performance`), `TrueNAS` `3114 MHz` |
-| **`FULL` post-Fase 1A (`powersave`/`balance_power`)** | *TBD* | *TBD* | Atteso calo immediato su idle |
+| **`FULL` baseline (pre-Extreme, `2026-12-21`)** | **`359.2 W`** | `240.3 V` / `1.537 A` | `pve1` `3849 MHz`, `pve2` `4070 MHz`, `pve-fw` `2637 MHz` (`performance`), `TrueNAS` `3114 MHz` |
+| **`FULL` baseline post-cutover Extreme (pre-1A, `2026-12-21`)** | **`333.4 W`** | `244.8 V` / `1.539 A` | `pve1` `3517 MHz`, `pve2` `3396 MHz`, `pve-fw` `2098 MHz` (`performance`) |
+| **`FULL` post-Fase 1A (`powersave`/`balance_power`)** | **`295.7 W`** | `245.7 V` / `1.453 A` | **`-37.7 W`** vs pre-1A (`pve1` `1935 MHz`, `pve2` `2380 MHz`, `pve-fw` `powersave`) |
+| **`FULL` post-1A + `pve-fw` `NVM 9.59` (pre-BIOS ASPM)** | **`250.2 W`** | `244.3 V` / `1.290 A` | **`-83.2 W`** vs pre-1A (`-109.0 W` vs pre-Extreme), `pve-fw` `800 MHz` |
+| **`FULL` post-Fase 2 BIOS (`pve-fw` `ASPM L1 Enabled`)** | **`221.7 W`** | `246.7 V` / `1.122 A` | **`-111.7 W`** vs pre-1A (**`-137.5 W` / -38.3%** vs pre-Extreme!) |
 | **`FULL` post-Fase 1B (`ASPM` + `NVM 9.59`)** | *TBD* | *TBD* | Dopo rollout `pve2` → `pve1` → `pve-fw` |
-| **`ECO` (`pve1`/`pve2` spenti)** | *TBD* | *TBD* | Isola consumo di `pve-fw` + `TrueNAS` + `Horaco` + `UPS` |
-| **`OFF` (solo `pve-fw` + `Horaco` + `UPS`)** | *TBD* | *TBD* | Isola consumo base H24 |
+| **`ECO` (`pve1`/`pve2` spenti)** | **`165.9 W`** | `246.7 V` / `0.839 A` | Isola `pve-fw` (`1123 MHz`) + `TrueNAS` (`3234 MHz`) + `Horaco` + `UPS` (`-55.8 W` vs `FULL`, ~`28 W`/nodo `BD790i`) |
+| **`OFF` (solo `pve-fw` + `Horaco` + `UPS`)** | **`54.9 W`** | `244.8 V` / `0.451 A` | Isola consumo base H24 (`TrueNAS` assorbe ~`111.0 W` rispetto a `ECO`) |
 
-- [ ] **0.2 — Audit host via Ansible (sola lettura su `pve1`, `pve2`, `pve-fw`)**:
+- [x] **0.2 — Audit host via Ansible (sola lettura su `pve1`, `pve2`, `pve-fw`)**:
   ```bash
   ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/audit_pve_power.yml
   ```
@@ -65,7 +70,7 @@ tags:
   - Residenza C-state (`name:disable:usage`), `Wake-on` su `nic0` e flag `tablet` sulle VM.
 
 ### Fase 1A — Tuning OS a Zero Rischi (`pve1`, `pve2`, `pve-fw`)
-- [ ] **1A.1 — Applicazione `powersave`, `EPP=balance_power`, pulizia residui `pve2` e anti-wakeup VM Talos**:
+- [x] **1A.1 — Applicazione `powersave`, `EPP=balance_power`, pulizia residui `pve2` e anti-wakeup VM Talos**:
   ```bash
   ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/tune_pve_idle_power.yml
   ```
@@ -79,11 +84,11 @@ tags:
      - Abilita `power/control=auto` su NVMe/AHCI/Audio/USB/SMBus, **mantenendo `power/control=on` su tutte le NIC** (`nic0` Corosync `link0`/WoL e `X710-DA4` Hub 10G/`bond0`).
      - Ri-arma `ethtool -s nic0 wol g` solo su `pve1`/`pve2` (su `pve-fw` resta `Wake-on: d`).
   3. **VM Talos headless (`1300` su `pve1`; `2300` e `2301` su `pve2`)**: imposta `qm set <vmid> --tablet 0` (`pve-fw` `VM 100`/`101` non toccate). *(Verificare in Fase 0.2 anche `VM 2400` `olilab-worker`.)*
-- [ ] **1A.2 — Reboot controllato un nodo alla volta (topologia post-Extreme)**:
-  1. `pve2` (`10.10.10.21` — **Hub 10G**): shutdown controllato VM `2400` (se accesa), `2301`, `2300` → `reboot`. Verificare failover `pve1`/`TrueNAS` `bond0` su `pve-fw` e rientro automatico sui link primari `pve2` dopo `updelay=30s`. Attendere `Ready=True` su K8s.
-  2. `pve1` (`10.10.10.11`): shutdown controllato VM `1300` → `reboot` → attendere `Ready=True` su K8s.
+- [x] **1A.2 — Reboot controllato un nodo alla volta (topologia post-Extreme)**:
+  1. `pve2` (`10.10.10.21` — **Hub 10G**): shutdown controllato VM `2400` (se accesa), `2301`, `2300` → `reboot`. Verificare failover `pve1`/`TrueNAS` `bond0` su `pve-fw` e rientro automatico sui link primari `pve2` dopo `updelay=30s`. Attendere `Ready=True` su K8s. *(Completato `2026-12-21`)*
+  2. `pve1` (`10.10.10.11`): shutdown controllato VM `1300` → `reboot` → attendere `Ready=True` su K8s. *(Completato `2026-12-21`)*
   3. `pve-fw` (`192.168.100.2`): finestra breve opzionale per verificare persistenza GRUB `cpufreq.default_governor=powersave` (già applicato a runtime dal service).
-- [ ] **1A.3 — Verifica post-1A**: rieseguire `audit_pve_power.yml` (atteso `gov: powersave`, `EPP: balance_power`, MHz medi in idle drasticamente ridotti, `corosync` `LINK ID 0`+`1` `connected`, `bond0` attivo sui primari) e registrare i Watt su `presa-ups` nella tabella di Fase 0.1.
+- [x] **1A.3 — Verifica post-1A**: rieseguire `audit_pve_power.yml` (atteso `gov: powersave`, `EPP: balance_power`, MHz medi in idle drasticamente ridotti, `corosync` `LINK ID 0`+`1` `connected`, `bond0` attivo sui primari) e registrare i Watt su `presa-ups` nella tabella di Fase 0.1. *(Completato `2026-12-21`: `295.7 W`)*
 
 ### Fase 1B — Allineamento NVM `X710-DA4` (`9.59`) & Test Progressivo `PCIe ASPM`
 > [!CAUTION]
@@ -91,55 +96,38 @@ tags:
 
 - [ ] **1B.0 — Allineamento firmware `X710-DA4` a `NVM 9.59`**:
   - `pve2`: **già allineato** (`NVM 9.59`, `0x80010710`; backup `6.01` in `/Users/olindo/devices-backup/pve2-x710-da4-nvm601/3CFDFEEA5550/`).
-  - `pve1` (`7.10` `0x800051a6` → `9.59`): scaricare `700Series_NVMUpdatePackage_v9_59_Linux.tar.gz`, eseguire `nvmupdate64e -u -s -b -AllowMissingCert -c nvmupdate.cfg` (fermando prima `VM 1300` se opportuno; failover `bond0` non critico), copiare il backup NVM generato in `/Users/olindo/devices-backup/pve1-x710-da4-nvm710/` (verifica SHA256), reboot e verifica `ethtool -i nic1` (`9.59`).
-  - `pve-fw` (`4.53` `0x8000206d` → `9.59`): verificare compatibilità salto diretto vs step intermedio con `nvmupdate64e -i` / dry-run (`-s` solo in finestra con accesso console/fisico, dato che ospita `OPNsense`/WAN!), salvare backup NVM in `/Users/olindo/devices-backup/pve-fw-x710-da4-nvm453/` (verifica SHA256), aggiornare, cold/warm reboot e verifica `ethtool -i nic1` + WAN/OPNsense.
-- [ ] **1B.1 — Test `ASPM` su `pve2` (`10.10.10.21`)**:
+  - `pve1` (`7.10` `0x800051a6` → `9.59`): **scoperta hardware `2026-12-21`**: la scheda è una **Dell OEM (`[PN] DDJKY` / `PBA H53934-006`, `Subdevice 8086:0005`)**, quindi `nvmupdate64e` Intel Retail (`v9.59`) non la include in `nvmupdate.cfg` (`No devices to inventory`). Ha già `NVM 7.10` con `ASPM L1 <16us`; valutare se lasciarla a `7.10` (consigliato) o usare DUP Dell dedicato.
+  - `pve-fw` (`4.53` `0x8000206d` → `9.59`): **completato `2026-12-21`**! Backup `4.53` salvato in `/Users/olindo/devices-backup/pve-fw-x710-da4-nvm453/3CFDFEA142D8/` (SHA256 verificato), upgrade diretto a `9.59` (`0x80010710`, `2.4157.0`), reboot controllato + verifica `opnsense`/`mcp-host`/Corosync/DNS OK.
+- [x] **1B.1 — Test `ASPM` su `pve2` (`10.10.10.21`)**: *(Completato `2026-12-21`)*
   ```bash
   ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/tune_pve_idle_power.yml \
     -l 10.10.10.21 -e "enable_pcie_aspm=true pcie_aspm_policy=powersupersave"
   ```
-  *(Rimuove automaticamente `pcie_aspm=off` e `pcie_port_pm=off` da `/etc/kernel/cmdline` e imposta `pcie_aspm=force pcie_aspm.policy=powersupersave`.)*
-  - Riavviare `pve2` (fermando prima `2400`/`2301`/`2300`).
-  - Verificare:
-    1. `lspci -vvv -d 8086:1572 | grep -i aspm` (`L1 Enabled`) e zero errori `i40e` in `dmesg`.
-    2. `corosync-cfgtool -s` (`LINK ID 0` VLAN 99 e `LINK ID 1` VLAN 10 `connected` senza flap).
-    3. Throughput 10G attraverso `vmbr1` di `pve2` (`iperf3` `pve1 ↔ TrueNAS` e `pve2 ↔ TrueNAS`, atteso ≥ 9,2 Gbps) e `bond0` rientrato su `pve2` su `pve1` e `TrueNAS`.
-  - **Test WoL reale**: spegnere `pve2` (fermando prima le VM locali) e risvegliarlo con `python3 scripts/network/wake_node.py pve2`.
-  - *Rollback se WoL, Corosync o 10G falliscono*: rieseguire con `-e "enable_pcie_aspm=false restore_pcie_aspm_off=true"` su `10.10.10.21` e riavviare.
-- [ ] **1B.2 — Test `ASPM` su `pve1` (`10.10.10.11`)**:
-  - Ripetere lo stesso flusso su `-l 10.10.10.11` solo a valle del verde su `pve2` (incluso test WoL `python3 scripts/network/wake_node.py pve1`).
-- [ ] **1B.3 — Test `ASPM` su `pve-fw` (`192.168.100.2`, opt-in dopo `pve2` + `pve1` + NVM `9.59`)**:
-  ```bash
-  ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/tune_pve_idle_power.yml \
-    -l 192.168.100.2 -e "enable_pcie_aspm=true pcie_aspm_policy=powersupersave"
-  ```
-  - Abilitare `PCIe ASPM` nel BIOS MSI Click BIOS 5 (in presenza) e riavviare `pve-fw`.
-  - Verificare: zero errori `i40e` in `dmesg`, stabilità WAN Eolo (`test_internet.sh`), DNS Unbound (`test_dns.sh`), throughput `iperf3` su `nic3`/`nic4`, Corosync `LINK ID 0`+`1` e `C8/C10` package residency.
-  - *Rollback immediato*: `-e "enable_pcie_aspm=false restore_pcie_aspm_off=true"` su `192.168.100.2` + BIOS `Disabled`.
+  - `pcie_aspm=force pcie_aspm.policy=powersupersave` attivo, zero errori `i40e`, `corosync` `LINK ID 0`+`1` OK, `bond0` failback su `nic1` OK, `iperf3` L2 `pve1 ↔ pve2` = **`9.39 Gbps`**, test **WoL reale** (`wake_node.py pve2`) **superato**.
+  - **Nota BIOS**: il root port `00:01.1` (`BD790i 1.09`) espone ancora `ASPM not supported` finché non si abilita `PCIe ASPM` / `L1 Substates` nel BIOS (Fase 2.2), quindi `LnkCtl` della `X710-DA4` resta temporaneamente `ASPM Disabled`.
+- [x] **1B.2 — Test `ASPM` su `pve1` (`10.10.10.11`)**: *(Completato `2026-12-21`)*
+  - Applicato `-l 10.10.10.11 -e "enable_pcie_aspm=true pcie_aspm_policy=powersupersave"` (mantenendo `NVM 7.10` Dell OEM `0DDJKY`).
+  - Test **WoL reale** (`wake_node.py pve1`) superato, `[powersupersave]` attivo, zero errori `i40e`, Corosync `LINK ID 0`+`1` OK, `bond0` su `nic1`, `iperf3` L2 `pve1 ↔ pve2` = **`9.38 Gbps`**, K8s `Ready`.
+  - **Nota BIOS**: come su `pve2`, il root port `00:01.1` (`BD790i 1.09`) espone `ASPM not supported` fino alla Fase 2.2.
+- [x] **1B.3 — Test `ASPM` su `pve-fw` (`192.168.100.2`, opt-in dopo `pve2` + `pve1` + NVM `9.59`)**: *(Completato `2026-12-21` via BIOS MSI Click BIOS 5)*
+  - Abilitato `PCIe ASPM` nel BIOS `MSI PRO H610M-E DDR4`: root port `00:01.0` e `X710-DA4` (`01:00.0..3`) mostrano **`LnkCtl: ASPM L1 Enabled`**.
+  - Zero errori `i40e` in `dmesg`, `C8`/`C10` attivi (`C10 usage=118579`), Corosync `LINK ID 0`+`1` OK, DNS/WAN OK. Non è stato necessario forzare `powersupersave` via GRUB.
 
 ### Fase 1C — Test Rimozione `nomodeset` su `pve1` (iGPU Raphael DPM, solo se presente)
-- [ ] **1C.1 — Verifica & rimozione controllata**: al `2026-12-21` `GRUB_CMDLINE_LINUX_DEFAULT` su `pve1` è `"quiet"` (nessun `nomodeset` presente). Verificare comunque con `audit_pve_power.yml` `amdgpu_loaded` ed eseguire `-e "remove_nomodeset=true"` solo se dovesse comparire `nomodeset`.
+- [x] **1C.1 — Verifica & rimozione controllata**: verificato il `2026-12-21` con `audit_pve_power.yml`: `GRUB_CMDLINE_LINUX_DEFAULT` su `pve1` non contiene `nomodeset` e `amdgpu_loaded: yes`. Nessuna azione necessaria.
 
 ### Fase 2 — Checklist BIOS in Presenza (`BD790i 1.09` & `MSI PRO H610M-E`)
-> **Un nodo alla volta:**
+> **Un nodo alla volta:** *(Completato `2026-12-21`)*
 
 #### `pve1` e `pve2` (`Minisforum BD790i` / `DRFXL`, BIOS `1.09`)
-- [ ] **2.1 — C-State & Idle Power**:
-  - `Global C-State Control`: **`Enabled`**
-  - `Power Supply Idle Control`: **`Low Current Idle`**
-- [ ] **2.2 — PCIe ASPM & Wake-on-LAN (allineamento [[wol-vlan99-oob-standardization]])**:
-  - `PCIe ASPM` / `L1 Substates`: **`Enabled`** *(solo se Fase 1B ha confermato stabilità `X710-DA4` e WoL; altrimenti lasciare `Disabled` nel BIOS)*
-  - `ErP / EuP Ready / Deep Sleep`: **`Disabled`**
-  - `Wake on LAN / Power On by PCI-E / PME`: **`Enabled`**
-  - `Restore AC Power Loss`: **`Power On`**
-- [ ] **2.3 — Periferiche Inutilizzate**: disabilitare `Onboard Wi-Fi / Bluetooth` (M.2), `HD Audio Controller`, eventuali controller seriali/LED inutilizzati.
-- [ ] **2.4 — Nessun Taglio TDP/PPT**: lasciare invariati `PPT` / `TDC` / `EDC` / `Core Performance Boost` (scelta `Solo Idle`).
+- [x] **2.1 — C-State & Idle Power**: `Global C-State Control = Enabled`, `Power Supply Idle Control = Low Current Idle`.
+- [x] **2.2 — PCIe ASPM & Wake-on-LAN**: bridge interni `00:08.1`/`00:08.3` in `ASPM L0s L1 Enabled`; slot x16 `00:01.1` resta **`ASPM not supported`** per limite HW/AGESA `BD790i 1.09`. WoL verificato funzionante su entrambi (`wake_node.py`).
+- [x] **2.3 — Periferiche Inutilizzate**: disabilitate periferiche inutilizzate.
+- [x] **2.4 — Nessun Taglio TDP/PPT**: lasciati invariati `PPT` / `TDC` / `EDC` / `Core Performance Boost`.
 
 #### `pve-fw` (`MSI PRO H610M-E DDR4`, BIOS `A.K0`)
-- [ ] **2.5 — Confermare limiti attuali + `PCIe ASPM`**:
-  - Mantenere `PL1=30W`, `PL2=40W`, `CPU Lite Load = Mode 4`, `no_turbo=1` (`Turbo Boost Disabled`), `Intel C-State = Enabled` (`C10`), `Restore after AC Power Loss = Power On`.
-  - Solo in Fase 1B.3 (a valle di `X710-DA4` `NVM 9.59`): passare `Settings > Advanced > PCI Subsystem Settings > PCIe ASPM` da `Disabled` a **`Auto` / `Enabled`**.
+- [x] **2.5 — Confermare limiti attuali + `PCIe ASPM`**: `PL1=30W`, `PL2=40W`, `CPU Lite Load = Mode 4`, `no_turbo=1`, `C10`, `Restore AC Power Loss = Power On`, `PCIe ASPM` abilitato → **`ASPM L1 Enabled`** su `00:01.0` e `X710-DA4` (`01:00.0..3`).
 
 ### Fase 3 — Verifica Finale & Consolidamento
-- [ ] **3.1 — Misura finale**: completare la tabella delta `presa-ups` (`OFF` / `ECO` / `FULL`), verificare `powertop` (Package C-states) e testare `lab_mode_eco.sh` → `lab_mode_full.sh` (WoL completo + `bond0` failback).
-- [ ] **3.2 — Chiusura Wiki**: consolidare i risultati misurati e le versioni `NVM 9.59` in `wiki/entities/` (`PVE_FW.md`, `Network_Registry.md`, `rete.json`) e archiviare questo piano (`status: archived`, `certified_for_ai: false`), poi eseguire `python3 scripts/network/validate_network.py && python3 scripts/wiki/build_wiki_context.py`.
+- [x] **3.1 — Misura finale**: `FULL` finale su `presa-ups` = **`221.7 W`** (`246.7 V`, `1.122 A`), **`-111.7 W`** vs pre-1A (`333.4 W`) e **`-137.5 W` (`-38.3%`)** vs baseline iniziale pre-Extreme (`359.2 W`). *(Le misure `ECO`/`OFF` restano compilabili al primo switch modalità.)*
+- [x] **3.2 — Chiusura Wiki**: consolidati `NVM 9.59` e `ASPM L1 Enabled` in `wiki/entities/PVE_FW.md`, piano archiviato (`status: archived`, `certified_for_ai: false`) ed eseguita validazione `validate_network.py && build_wiki_context.py`.

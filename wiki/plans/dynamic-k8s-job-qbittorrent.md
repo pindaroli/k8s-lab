@@ -1,8 +1,10 @@
 ---
 title: "Piano: Orchestrazione Dinamica K8s Job da qBittorrent"
+type: plan
+status: archived
+certified_for_ai: false
 last_updated: "2026-07-18"
-status: "in_progress"
-type: "plan"
+archived_at: 2026-12-21
 tags:
   - "#plan"
   - "#kubernetes"

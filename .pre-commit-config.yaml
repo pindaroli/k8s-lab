@@ -20,3 +20,9 @@ repos:
         language: script
         entry: scripts/security/check-sops-encrypted.sh
         files: ^secrets-sops/.*\.enc\.yaml$
+      - id: sync-todo
+        name: Sync & validate todo.md with wiki plans/incidents
+        language: python
+        entry: python3 scripts/wiki/sync_todo.py --pre-commit
+        pass_filenames: false
+        files: ^(todo\.md|wiki/(plans|incidents)/.*\.md)$

@@ -1,9 +1,11 @@
 ---
 title: "Piano: Uniformazione e Hardening Wake-on-LAN (VLAN 99 OOB)"
 type: plan
-status: active
+status: archived
 certified_for_ai: false
 created_at: 2026-11-15
+resolved: true
+resolved_at: 2026-12-21
 tags:
   - "#plan"
   - "#wol"
@@ -28,7 +30,7 @@ Questo piano uniforma l'intera infrastruttura Wake-on-LAN di `pve1`, `pve2`, `pv
 | **`pve3`** | GMKtec EVO-X1 (`1.04`) | `nic0` (`192.168.100.31`) | `igc` | `Supports Wake-on: pumbg`, `Wake-on: g`, `pve-wol-nic0.service` ✅ |
 | **`truenas`** | ASUS TUF GAMING | `enp8s0` (`192.168.100.50`) | `r8169` | `Supports Wake-on: pumbg`, `Wake-on: g` ✅ |
 
-- **Esclusione 10G SFP+**: `pve2` (`X710-DA2`) e `pve3` (`82599ES` OCuLink) riportano `Supports Wake-on: d`; inoltre [[nic-10g-triangle-swap-and-proxmox-lacp-bond]] prevede lo spostamento della `X710-DA4` da `pve1` a `truenas`.
+- **Esclusione 10G SFP+**: le schede 10G SFP+ (`X710-DA4`) non vengono usate per WoL (WoL standardizzato esclusivamente sulle porte `nic0` / `enp8s0` VLAN 99 OOB).
 
 ---
 
