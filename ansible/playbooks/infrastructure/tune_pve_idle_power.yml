@@ -1,0 +1,286 @@
+---
+# ==============================================================================
+# ⚡ TUNE PVE IDLE POWER: OTTIMIZZAZIONE CONSUMI IDLE (PVE1, PVE2 & PVE-FW)
+# ==============================================================================
+# Implementa in modo idempotente la Fase 1 di [[pve-idle-power-optimization]]:
+# - Fase 1A (default): governor powersave, EPP balance_power,
+#   amd_pstate=active solo su host AMD (proxmox), pulizia residui cmdline pve2
+#   (initrd 7.0.12 e vfio-pci.disable_idle_d3=1 preservando pcie_aspm=off e
+#   pcie_port_pm=off fino a Fase 1B), runtime PM selettivo (NIC in D0 'on'),
+#   WoL nic0 solo su proxmox, tablet=0 solo su VM Talos (proxmox).
+# - Fase 1B (opt-in per singolo nodo): -e "enable_pcie_aspm=true"
+#   (rimuove pcie_aspm=off e pcie_port_pm=off, attiva powersupersave;
+#    su pve-fw solo dopo upgrade NVM X710-DA4 4.53 -> 9.59!)
+#   (rollback rapido ASPM: -e "enable_pcie_aspm=false restore_pcie_aspm_off=true")
+# - Fase 1C (opt-in su pve1): -e "remove_nomodeset=true"
+#   (rollback rapido su pve1: -e "add_nomodeset=true")
+#
+# NOTA SICUREZZA: NON esegue reboot automatici; riavviare un nodo alla volta
+# preservando il quorum Proxmox ed etcd.
+# ==============================================================================
+
+- name: "⚡ TUNE PVE IDLE POWER: Configurazione OS & VM anti-wakeup"
+  hosts: proxmox:proxmox_fw
+  gather_facts: yes
+  become: no
+  vars:
+    wol_iface: "nic0"
+    governor_target: "powersave"
+    epp_target: "balance_power"
+    is_compute_pve: "{{ inventory_hostname in groups['proxmox'] }}"
+    enable_amd_pstate: "{{ is_compute_pve }}"
+    manage_wol: "{{ is_compute_pve }}"
+    clean_legacy_cmdline: true
+    enable_runtime_pm_service: true
+    disable_talos_vm_tablet: "{{ is_compute_pve }}"
+    enable_pcie_aspm: false
+    restore_pcie_aspm_off: false
+    pcie_aspm_policy: "powersupersave"
+    remove_nomodeset: false
+    add_nomodeset: false
+    talos_vmids: "{{ ([talos_vmid] if talos_vmid is defined else []) + ([talos_cp03_vmid] if talos_cp03_vmid is defined else []) }}"
+  tasks:
+    - name: "📝 Aggiornamento idempotente kernel cmdline (systemd-boot o GRUB)"
+      shell: |
+        python3 - <<'PY'
+        import os
+        import re
+        import shutil
+        import time
+
+        enable_amd_pstate = {{ enable_amd_pstate | bool | to_json }}
+        clean_legacy_cmdline = {{ clean_legacy_cmdline | bool | to_json }}
+        governor_target = {{ governor_target | to_json }}
+        enable_pcie_aspm = {{ enable_pcie_aspm | bool | to_json }}
+        restore_pcie_aspm_off = {{ restore_pcie_aspm_off | bool | to_json }}
+        pcie_aspm_policy = {{ pcie_aspm_policy | to_json }}
+        remove_nomodeset = {{ remove_nomodeset | bool | to_json }}
+        add_nomodeset = {{ add_nomodeset | bool | to_json }}
+
+        legacy_exact_tokens = {
+            r"initrd=\EFI\proxmox\7.0.12-1-pve\initrd.img-7.0.12-1-pve",
+            "vfio-pci.disable_idle_d3=1",
+        }
+
+        def reconcile_tokens(tokens):
+            out = []
+            managed_prefixes = [
+                "cpufreq.default_governor=",
+            ]
+            if enable_amd_pstate:
+                managed_prefixes.append("amd_pstate=")
+            # Gestisce pcie_aspm=/pcie_port_pm= solo in Fase 1B o rollback esplicito:
+            # in Fase 1A lascia intatti pcie_aspm=off e pcie_port_pm=off su pve2.
+            if enable_pcie_aspm or restore_pcie_aspm_off:
+                managed_prefixes.extend([
+                    "pcie_aspm=",
+                    "pcie_aspm.policy=",
+                    "pcie_port_pm=",
+                ])
+            managed_prefixes = tuple(managed_prefixes)
+
+            for tok in tokens:
+                if enable_amd_pstate and tok == "initcall_blacklist=acpi_cpufreq_init":
+                    continue
+                if clean_legacy_cmdline and tok in legacy_exact_tokens:
+                    continue
+                if tok.startswith(managed_prefixes):
+                    continue
+                if tok == "nomodeset" and remove_nomodeset and not add_nomodeset:
+                    continue
+                out.append(tok)
+
+            if enable_amd_pstate:
+                out.extend([
+                    "amd_pstate=active",
+                    "initcall_blacklist=acpi_cpufreq_init",
+                ])
+            out.append(f"cpufreq.default_governor={governor_target}")
+
+            if enable_pcie_aspm:
+                out.extend([
+                    "pcie_aspm=force",
+                    f"pcie_aspm.policy={pcie_aspm_policy}",
+                ])
+            elif restore_pcie_aspm_off:
+                out.append("pcie_aspm=off")
+
+            if add_nomodeset and "nomodeset" not in out:
+                out.append("nomodeset")
+
+            return out
+
+        ts = int(time.time())
+        if os.path.isfile("/etc/kernel/cmdline"):
+            path = "/etc/kernel/cmdline"
+            with open(path, "r", encoding="utf-8") as f:
+                raw = f.read().strip()
+            current_tokens = raw.split()
+            new_tokens = reconcile_tokens(current_tokens)
+            new_raw = " ".join(new_tokens) + "\n"
+            if new_tokens != current_tokens:
+                shutil.copy2(path, f"{path}.bak-power-{ts}")
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(new_raw)
+                print("CHANGED:systemd-boot")
+            else:
+                print("UNCHANGED:systemd-boot")
+        elif os.path.isfile("/etc/default/grub"):
+            path = "/etc/default/grub"
+            with open(path, "r", encoding="utf-8") as f:
+                content = f.read()
+            m = re.search(r'^GRUB_CMDLINE_LINUX_DEFAULT="([^"]*)"', content, flags=re.M)
+            if not m:
+                raise SystemExit("GRUB_CMDLINE_LINUX_DEFAULT not found")
+            current_tokens = m.group(1).split()
+            new_tokens = reconcile_tokens(current_tokens)
+            if new_tokens != current_tokens:
+                shutil.copy2(path, f"{path}.bak-power-{ts}")
+                new_line = f'GRUB_CMDLINE_LINUX_DEFAULT="{" ".join(new_tokens)}"'
+                new_content = re.sub(
+                    r'^GRUB_CMDLINE_LINUX_DEFAULT="[^"]*"',
+                    new_line,
+                    content,
+                    count=1,
+                    flags=re.M,
+                )
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(new_content)
+                print("CHANGED:grub")
+            else:
+                print("UNCHANGED:grub")
+        else:
+            raise SystemExit("Neither /etc/kernel/cmdline nor /etc/default/grub found")
+        PY
+      args:
+        executable: /bin/bash
+      register: cmdline_update
+      changed_when: "'CHANGED:' in cmdline_update.stdout"
+
+    - name: "🔄 Aggiornamento bootloader systemd-boot (proxmox-boot-tool refresh)"
+      command: proxmox-boot-tool refresh
+      when: "'CHANGED:systemd-boot' in cmdline_update.stdout"
+
+    - name: "🔄 Aggiornamento bootloader GRUB (update-grub)"
+      command: update-grub
+      when: "'CHANGED:grub' in cmdline_update.stdout"
+
+    - name: "📝 Installazione script runtime /usr/local/sbin/pve-idle-power.sh"
+      when: enable_runtime_pm_service | bool
+      register: power_script_file
+      copy:
+        dest: /usr/local/sbin/pve-idle-power.sh
+        mode: "0755"
+        owner: root
+        group: root
+        content: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          # 1. CPU governor & EPP
+          for gov in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do
+            [ -w "$gov" ] && echo "{{ governor_target }}" > "$gov" 2>/dev/null || true
+          done
+          for epp in /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference; do
+            [ -w "$epp" ] && echo "{{ epp_target }}" > "$epp" 2>/dev/null || true
+          done
+
+          # 2. PCIe ASPM policy (solo se esplicitamente abilitato)
+          {% if enable_pcie_aspm | bool %}
+          if [ -w /sys/module/pcie_aspm/parameters/policy ]; then
+            echo "{{ pcie_aspm_policy }}" > /sys/module/pcie_aspm/parameters/policy 2>/dev/null || true
+          fi
+          {% endif %}
+
+          # 3. Runtime PM selettivo su storage/chipset/PCIe (esclusa nic0 OOB per proteggere WoL)
+          NIC0_BDF=""
+          if [ -L "/sys/class/net/{{ wol_iface }}/device" ]; then
+            NIC0_BDF=$(basename "$(readlink -f "/sys/class/net/{{ wol_iface }}/device")")
+          fi
+
+          for dev in /sys/bus/pci/devices/*; do
+            [ -d "$dev" ] || continue
+            bdf=$(basename "$dev")
+            [ -w "$dev/power/control" ] || continue
+
+            if [ -n "$NIC0_BDF" ] && [ "$bdf" = "$NIC0_BDF" ]; then
+              echo "on" > "$dev/power/control" 2>/dev/null || true
+              continue
+            fi
+
+            cls=$(cat "$dev/class" 2>/dev/null || echo "")
+            case "$cls" in
+              0x01*|0x04*|0x0c03*|0x0c05*)
+                # Storage (NVMe/SATA), Audio, USB host, SMBus
+                echo "auto" > "$dev/power/control" 2>/dev/null || true
+                ;;
+              0x02*)
+                # Tutte le NIC (nic0 Corosync link0/WoL, X710-DA4 Hub 10G/bond0) restano in D0 ('on')
+                # per evitare micro-drop su bridge/Corosync; il risparmio su X710 passa solo da ASPM L1 in Fase 1B.
+                echo "on" > "$dev/power/control" 2>/dev/null || true
+                ;;
+            esac
+          done
+
+          # 4. Ri-arma WoL su nic0 (solo host compute con WoL gestito)
+          {% if manage_wol | bool %}
+          if command -v ethtool >/dev/null 2>&1 && ip link show "{{ wol_iface }}" >/dev/null 2>&1; then
+            ethtool -s "{{ wol_iface }}" wol g 2>/dev/null || true
+          fi
+          {% endif %}
+
+    - name: "📝 Distribuzione unit systemd pve-idle-power.service"
+      when: enable_runtime_pm_service | bool
+      copy:
+        dest: /etc/systemd/system/pve-idle-power.service
+        mode: "0644"
+        owner: root
+        group: root
+        content: |
+          [Unit]
+          Description=Proxmox Idle Power Tuning (EPP, Governor, Selective Runtime PM)
+          After=multi-user.target{% if manage_wol | bool %} pve-wol-nic0.service{% endif %}
+
+          [Service]
+          Type=oneshot
+          RemainAfterExit=yes
+          ExecStart=/usr/local/sbin/pve-idle-power.sh
+
+          [Install]
+          WantedBy=multi-user.target
+      register: power_unit_file
+
+    - name: "🔄 Abilitazione e applicazione immediata pve-idle-power.service"
+      when: enable_runtime_pm_service | bool
+      systemd:
+        name: pve-idle-power.service
+        daemon_reload: yes
+        enabled: yes
+        state: "{{ 'restarted' if (power_unit_file.changed or power_script_file.changed) else 'started' }}"
+
+    - name: "🖥️ Disabilitazione device USB tablet (anti-wakeup) sulle VM Talos headless"
+      when: (disable_talos_vm_tablet | bool) and (talos_vmids | length > 0)
+      shell: |
+        changed=0
+        for vmid in {{ talos_vmids | join(' ') }}; do
+          if qm status "$vmid" >/dev/null 2>&1; then
+            if ! qm config "$vmid" | grep -q '^tablet: 0$'; then
+              qm set "$vmid" --tablet 0
+              changed=1
+            fi
+          fi
+        done
+        echo "CHANGED=$changed"
+      args:
+        executable: /bin/bash
+      register: vm_tablet_result
+      changed_when: "'CHANGED=1' in vm_tablet_result.stdout"
+
+    - name: "📋 Riepilogo stato post-configurazione"
+      debug:
+        msg:
+          - "Host: {{ inventory_hostname }} ({{ ansible_hostname }})"
+          - "Cmdline update: {{ cmdline_update.stdout | trim }}"
+          - "Reboot richiesto per parametri kernel: {{ 'SI (eseguire un nodo alla volta preservando quorum)' if cmdline_update.changed else 'NO' }}"
+          - "VM tablet update: {{ vm_tablet_result.stdout | default('skipped') | trim }}"
+          - "Nota: per attivare tablet=0 su VM già avviate, avrà effetto al prossimo stop/start o reboot del nodo."

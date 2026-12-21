@@ -1,12 +1,12 @@
 # 🚨 ACTIVE INCIDENTS (High Priority)
 
-## 📌 [ ] Ottimizzazione Consumi Idle su `pve1` e `pve2` (`Solo Idle` — post-dismissione Extreme) [[pve-idle-power-optimization]]
+## 📌 [ ] Ottimizzazione Consumi Idle su `pve1`, `pve2` e `pve-fw` (`Solo Idle` — post-dismissione Extreme) [[pve-idle-power-optimization]]
 - [x] Prerequisito: attendere completamento di `extreme-decommission-pve2-x710-da4` (test su `X710-DA4` definitiva e topologia finale) ✅
-- [ ] Fase 0: Audit baseline live (`audit_pve_power.yml` + misura Watt su `presa-ups` + `powertop`/`lspci`)
-- [ ] Fase 1A: Tuning OS a zero rischi (`tune_pve_idle_power.yml`: `amd_pstate=active`, `powersave`, EPP `balance_power`, `tablet=0` VM Talos, runtime PM esclusa `nic0`)
-- [ ] Fase 1B: Test progressivo `PCIe ASPM` (`enable_pcie_aspm=true` prima su `pve2`, poi su `pve1`) con gate reale WoL `nic0` + 10G `X710`
-- [ ] Fase 1C: Test rimozione `nomodeset` su `pve1` (`remove_nomodeset=true`) con verifica `amdgpu` DPM
-- [ ] Fase 2: Checklist BIOS BD790i `1.09` in presenza (`Global C-State`, `Low Current Idle`, `ASPM` vs WoL, disattivazione Wi-Fi/audio) + verifica finale `presa-ups`
+- [ ] Fase 0: Audit baseline live (`audit_pve_power.yml` su `pve1`/`pve2`/`pve-fw` + tabella delta `presa-ups` `OFF`/`ECO`/`FULL`, baseline `359.2 W`)
+- [ ] Fase 1A: Tuning OS a zero rischi (`tune_pve_idle_power.yml`: `powersave` + EPP `balance_power` su `pve1`/`pve2`/`pve-fw`, `amd_pstate=active` solo su AMD, pulizia `initrd 7.0.12` + `vfio-pci.disable_idle_d3=1` su `pve2` mantenendo `pcie_aspm=off`/`pcie_port_pm=off`, `tablet=0` VM Talos, runtime PM con NIC in D0)
+- [ ] Fase 1B: Allineamento NVM `X710-DA4` a `9.59` (`pve1` `7.10→9.59`, `pve-fw` `4.53→9.59` con backup SHA256) + rollout progressivo `PCIe ASPM` (`pve2` → `pve1` → `pve-fw` opt-in con test WAN/DNS/WoL/10G)
+- [ ] Fase 1C: Verifica/rimozione `nomodeset` su `pve1` (oggi assente in GRUB `"quiet"`)
+- [ ] Fase 2: Checklist BIOS in presenza (`BD790i 1.09` per `pve1`/`pve2` + `MSI PRO H610M-E` per `pve-fw` — `PCIe ASPM` solo in 1B.3) + misura finale `presa-ups`
 
 ## 📌 [x] ✅ COMPLETATO (2026-12-21): Dismissione Switch Extreme X620-X10 e Migrazione 10G Hub su `pve2` (Intel X710-DA4) [[extreme-decommission-pve2-x710-da4]]
 - [x] Fase 0: Pre-flight & backup preventivi (`interfaces`, `corosync.conf`, `config.xml`, PBS, test SSH OOB VLAN 99, EXOS running config) ✅

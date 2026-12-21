@@ -1,0 +1,99 @@
+---
+# ==============================================================================
+# 🔍 AUDIT PVE POWER: ISPEZIONE READ-ONLY STATO ENERGETICO PVE1, PVE2 & PVE-FW
+# ==============================================================================
+# Raccoglie in sola lettura lo stato corrente di CPU scaling, frequenza media,
+# no_turbo (Intel), bootloader cmdline, firmware NVM X710-DA4, PCIe ASPM
+# (Intel X710 / Realtek RTL8125), Wake-on-LAN su nic0, C-states e flag `tablet`
+# delle VM su pve1, pve2 e pve-fw.
+# ==============================================================================
+
+- name: "🔍 AUDIT PVE POWER: Baseline energetica read-only (PVE1, PVE2 & PVE-FW)"
+  hosts: proxmox:proxmox_fw
+  gather_facts: yes
+  become: no
+  vars:
+    wol_iface: "nic0"
+    talos_vmids: "{{ ([talos_vmid] if talos_vmid is defined else []) + ([talos_cp03_vmid] if talos_cp03_vmid is defined else []) }}"
+  tasks:
+    - name: "📊 Raccolta telemetria hardware, kernel, ASPM e CPU scaling"
+      shell: |
+        set -u
+        echo "=== HOST ==="
+        echo "hostname: $(hostname)"
+        echo "kernel: $(uname -r)"
+        echo "board: $(dmidecode -s baseboard-product-name 2>/dev/null || echo unknown)"
+        echo "bios: $(dmidecode -s bios-version 2>/dev/null || echo unknown)"
+        echo "cpu: $(lscpu | awk -F: '/Model name/{gsub(/^[ \t]+/, "", $2); print $2; exit}')"
+
+        echo "=== BOOTLOADER ==="
+        if [ -f /etc/kernel/cmdline ]; then
+          echo "type: systemd-boot"
+          echo "cmdline: $(cat /etc/kernel/cmdline)"
+        elif [ -f /etc/default/grub ]; then
+          echo "type: grub"
+          grep '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub || true
+        fi
+
+        echo "=== CPUFREQ / PSTATE ==="
+        for f in scaling_driver scaling_governor energy_performance_preference scaling_available_governors; do
+          p="/sys/devices/system/cpu/cpu0/cpufreq/$f"
+          [ -r "$p" ] && echo "$f: $(cat "$p")" || echo "$f: N/A"
+        done
+        echo "avg_freq: $(awk '{s+=$1; n++} END {if(n) printf "%.0f MHz (n=%d)", s/n/1000, n; else print "N/A"}' /sys/devices/system/cpu/cpu*/cpufreq/scaling_cur_freq 2>/dev/null)"
+        [ -r /sys/devices/system/cpu/amd_pstate/status ] && echo "amd_pstate_status: $(cat /sys/devices/system/cpu/amd_pstate/status)" || echo "amd_pstate_status: N/A"
+        [ -r /sys/devices/system/cpu/intel_pstate/status ] && echo "intel_pstate_status: $(cat /sys/devices/system/cpu/intel_pstate/status)" || echo "intel_pstate_status: N/A"
+        [ -r /sys/devices/system/cpu/intel_pstate/no_turbo ] && echo "intel_no_turbo: $(cat /sys/devices/system/cpu/intel_pstate/no_turbo)" || echo "intel_no_turbo: N/A"
+
+        echo "=== X710-DA4 NVM FIRMWARE ==="
+        for i in $(ls /sys/class/net 2>/dev/null | grep -E '^(nic[1-4]|enp1s0f)'); do
+          fw=$(ethtool -i "$i" 2>/dev/null | awk -F': ' '/^firmware-version/{print $2}')
+          spd=$(cat "/sys/class/net/$i/speed" 2>/dev/null || echo "down")
+          echo "$i: state=$(cat "/sys/class/net/$i/operstate" 2>/dev/null) speed=$spd fw=${fw:-N/A}"
+        done
+
+        echo "=== PCIE ASPM & IGPU ==="
+        [ -r /sys/module/pcie_aspm/parameters/policy ] && echo "aspm_policy: $(cat /sys/module/pcie_aspm/parameters/policy)" || echo "aspm_policy: N/A"
+        echo "amdgpu_loaded: $(lsmod | grep -q '^amdgpu ' && echo yes || echo no)"
+        lspci -vvv -d 8086:1572 2>/dev/null | grep -E '^[0-9a-f]|LnkCap:|LnkCtl:' || echo "x710_aspm: none"
+        lspci -vvv -d 10ec:8125 2>/dev/null | grep -E '^[0-9a-f]|LnkCap:|LnkCtl:' || echo "rtl8125_aspm: none"
+
+        echo "=== WOL ({{ wol_iface }}) ==="
+        ethtool {{ wol_iface }} 2>/dev/null | grep -E 'Supports Wake-on:|Wake-on:|Link detected:' || echo "ethtool: N/A"
+        [ -r /sys/class/net/{{ wol_iface }}/device/power/control ] && echo "nic0_runtime_pm: $(cat /sys/class/net/{{ wol_iface }}/device/power/control)"
+
+        echo "=== COROSYNC & BONDING ==="
+        corosync-cfgtool -s 2>/dev/null | grep -E 'LINK ID|status|addr' || echo "corosync: N/A"
+        [ -r /proc/net/bonding/bond0 ] && grep -E 'Currently Active Slave|MII Status|Up Delay' /proc/net/bonding/bond0 || true
+
+        echo "=== C-STATES ==="
+        for s in /sys/devices/system/cpu/cpu0/cpuidle/state*; do
+          [ -d "$s" ] && echo "$(cat "$s/name"): disable=$(cat "$s/disable") usage=$(cat "$s/usage")"
+        done
+        if command -v cpupower >/dev/null 2>&1; then
+          cpupower idle-info 2>/dev/null | head -n 20 || true
+        else
+          echo "cpupower: not installed"
+        fi
+        echo "powertop_installed: $(command -v powertop >/dev/null 2>&1 && echo yes || echo no)"
+      args:
+        executable: /bin/bash
+      register: host_power_audit
+      changed_when: false
+
+    - name: "🖥️ Controllo configurazione VM locali (tablet USB anti-wakeup)"
+      shell: |
+        for vmid in $(qm list 2>/dev/null | awk 'NR>1 {print $1}'); do
+          echo "--- VM $vmid ---"
+          qm config "$vmid" 2>/dev/null | grep -E '^(name|cores|memory|tablet|onboot|net0):' || true
+        done
+      args:
+        executable: /bin/bash
+      register: vm_audit
+      changed_when: false
+
+    - name: "📋 Report Audit Energetico"
+      debug:
+        msg:
+          - "{{ host_power_audit.stdout_lines }}"
+          - "{{ vm_audit.stdout_lines }}"
