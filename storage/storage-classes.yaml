@@ -21,7 +21,7 @@ metadata:
 provisioner: nfs.csi.k8s.io
 parameters:
   # NFS server configuration
-  server: 10.10.20.50
+  server: 10.10.50.50
   share: /mnt/stripe/k8s-arr
 
   # Dynamic subdirectory naming: service-name-namespace
@@ -34,7 +34,7 @@ parameters:
   onDelete: retain
 
 # Reclaim policy
-reclaimPolicy: Delete
+reclaimPolicy: Retain
 # Volume binding mode
 volumeBindingMode: Immediate
 # Allow volume expansion
@@ -57,7 +57,7 @@ metadata:
 provisioner: nfs.csi.k8s.io
 parameters:
   # NFS server configuration
-  server: 10.10.20.50
+  server: 10.10.50.50
   share: /mnt/stripe/k8s-fast-gen
 
   # Dynamic subdirectory naming: service-name-namespace
@@ -70,7 +70,7 @@ parameters:
   onDelete: retain
 
 # Reclaim policy
-reclaimPolicy: Delete
+reclaimPolicy: Retain
 # Volume binding mode
 volumeBindingMode: Immediate
 # Allow volume expansion

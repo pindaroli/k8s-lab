@@ -258,22 +258,22 @@ flowchart TD
   - **`TrueNAS enp1s0f0np0` (MTU 9000)**: IP statico **`10.10.50.50/24`** (no gateway, L2 diretto, zero loop L2).
   - **Nodi Talos (`1300`, `2300`, `2301`)**: seconda NIC VirtIO (`net1`, `bridge=vmbr50`, `mtu=9000`, `queues=4`) con IP statici `10.10.50.141` (`cp-01`), `10.10.50.142` (`cp-02`), `10.10.50.143` (`cp-03`) senza default gateway.
 
-#### Checklist Operativa Fase 6A
-- [ ] **6.1 — Cablaggio & Bridge `vmbr50` (MTU 9000)**:
-  - Collegare 1 DAC di scorta tra `pve2 P4` (`enp1s0f3np3`) e `pve1 P2` (`enp1s0f2np2`).
-  - Su `pve2`: spostare `enp1s0f2np2` (P3) da `vmbr1` al nuovo bridge `vmbr50` (`bridge-ports enp1s0f2np2 enp1s0f3np3`, `mtu 9000`).
-  - Su `pve1`: creare `vmbr50` (`bridge-ports enp1s0f2np2`, `mtu 9000`).
-  - Su `TrueNAS`: sciogliere `bond0` → `enp1s0f1np1` mantiene `10.10.20.50/24` + `vlan10` (PBS) a MTU 1500; `enp1s0f0np0` riceve `10.10.50.50/24` a **MTU 9000**; aggiungere `10.10.50.141`, `10.10.50.142`, `10.10.50.143` agli export NFS (`storage.json`).
-  - Verificare end-to-end Jumbo Frames con `ping -M do -s 8972 10.10.50.50` da `pve1` e `pve2` (0 frammentazione).
-- [ ] **6.2 — Seconda NIC Storage su Talos**:
-  - Aggiungere `net1` (`bridge=vmbr50,mtu=9000,queues=4`) a `VM 1300`, `2300`, `2301` e applicare la configurazione `eth1` (`10.10.50.141/.142/.143`, `mtu: 9000`) nei 3 `talos-config/controlplane-cp-0*.yaml` via `talosctl apply-config`.
-- [ ] **6.3 — Migrazione Endpoint NFS & S3 K8s (Zero Perdita Dati)**:
-  - Verificare `reclaimPolicy: Retain` sui PersistentVolume NFS interessati (`k8s-arr`, `media`, `qb_temp`, `k8s-n8n`, `jellyfin-trickplay`, `k8s-sn`), arrestare temporaneamente i pod consumer, aggiornare `server: 10.10.50.50` nelle chart/values Helm e ricreare i PV/PVC legati agli stessi dataset ZFS.
-  - Aggiornare l'endpoint S3 nativo TrueNAS (`10.10.50.50:3900`) per CNPG (`postgres-wal`), Velero e RAGFlow.
-- [ ] **6.4 — Collaudo 20 Gbps Dual-Stream & Consolidamento**:
-  - Benchmark simultaneo `iperf3`: `Mac Studio ↔ TrueNAS (10.10.20.50)` **+ `pve1/pve2 ↔ TrueNAS (10.10.50.50)` nello stesso momento** → atteso **~18,5–19,5 Gbps aggregati** con < 5–8% di 1 core di bridging su `pve2` grazie a MTU 9000.
-  - Test `lab_mode_eco`: spegnimento `pve1`/`pve2` → verifica 0 ms di interruzione su `10.10.20.50` e `PBS 10.10.10.100`.
-  - Aggiornare `rete.json` (nuova VLAN 50 `10.10.50.0/24`), `storage.json` e Wiki (`validate_network.py && build_wiki_context.py`).
+#### Checklist Operativa Fase 6A (Completata `2026-12-21`)
+- [x] **6.1 — Cablaggio & Bridge `vmbr50` (MTU 9000)**:
+  - Collegato 1 DAC tra `pve2 P4` (`enp1s0f3np3`, `3c:fd:fe:ea:55:53`) e `pve1 nic3` (`3c:fd:fe:05:5e:a4`) — pairing L2 verificato con frame `0x88b5`.
+  - Su `pve2`: spostata `enp1s0f2np2` (P3) da `vmbr1` a `vmbr50` (`enp1s0f2np2` + `enp1s0f3np3`, `mtu 9000`).
+  - Su `pve1`: creato `vmbr50` (`nic3`, `mtu 9000`).
+  - Su `TrueNAS`: sciolto `bond0` → `enp1s0f1np1` (`10.10.20.50/24`, MTU 1500, `vlan10`/PBS riavviato e OK `0,11 ms`); `enp1s0f0np0` (`10.10.50.50/24`, MTU 9000); `initshutdownscript` ID `4` disabilitato; `s3d` esteso a dual listener (`10.10.20.50:3900` + `10.10.50.50:3900`); aggiunti `10.10.50.141–.143` ai 6 export NFS K8s (`1, 2, 9, 12, 13, 14`).
+  - Verificati Jumbo Frames end-to-end (`ping -M do -s 8972`) da `10.10.50.50` verso `.141` (`0,23 ms`), `.142` (`0,13 ms`), `.143` (`0,16 ms`) — `0%` loss.
+- [x] **6.2 — Seconda NIC Storage su Talos**:
+  - Hotplug `net1` (`bridge=vmbr50,mtu=9000,queues=4`) su `VM 1300`, `2300`, `2301` e `talosctl patch mc` (`eth1` `10.10.50.141/.142/.143`, `mtu: 9000`) senza reboot; specchiato in `talos-config/controlplane-cp-01..03.yaml`.
+- [x] **6.3 — Migrazione Endpoint NFS & S3 K8s (Zero Perdita Dati)**:
+  - Patchati tutti gli 8 PV dinamici `csi-nfs-stripe-arr-conf` da `Delete` a `Retain` (difesa in profondità oltre `onDelete: retain`), aggiornate `StorageClass` (`storage-classes.yaml`, `server: 10.10.50.50`, `reclaimPolicy: Retain`), ricreati tutti i 14 PV/PVC NFS e i volumi inline `tdarr-server` su `10.10.50.50`.
+  - Aggiornati CNPG `postgres-main` (`2/2 Ready`), Velero BSL `default` (`Available`) e RAGFlow `minio` Endpoints a `http://10.10.50.50:3900`.
+  - Verificato `ss -tn` su TrueNAS (`100%` delle sessioni NFS K8s su `10.10.50.50:2049`) e `radarr /config` intatto (`1,2G`).
+- [x] **6.4 — Collaudo 20 Gbps Dual-Stream & Consolidamento**:
+  - `iperf3` simultaneo (`10s`): `Mac Studio → 10.10.20.50` **`9,20 Gbps`** (`9,19` recv, MTU 1500) + `talos-cp-01 → 10.10.50.50` **`9,86 Gbps`** (`9,84` recv, MTU 9000) → **`19,06 Gbps` aggregati** con `pve2` CPU **`97,24% idle`** (`%soft 0,13%`).
+  - Aggiornato `scripts/infrastructure/lab_mode_eco.sh` (controllo `enp1s0f1np1 UP` al posto di `bond0`), `rete.json`, `storage.json` e wiki (`validate_network.py && build_wiki_context.py`). *(Test `lab_mode_eco` post-split disponibile su conferma utente.)*
 
 ---
 

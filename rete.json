@@ -50,24 +50,7 @@
       "management_ip": "10.10.20.50",
       "default_gateway": "10.10.20.1",
       "dns": "192.168.2.254, 1.1.1.1",
-      "lag": {
-        "protocol": "FAILOVER",
-        "mode": "active-backup",
-        "interface": "bond0",
-        "primary_interface": "enp1s0f0np0",
-        "failover_interface": "enp1s0f1np1",
-        "members": [
-          "enp1s0f0np0",
-          "enp1s0f1np1"
-        ],
-        "switch": "pve2 P3 (primary) / pve-fw X710 Port 3 (failover)",
-        "primary_port": "pve2 P3 (enp1s0f2np2)",
-        "failover_port": "pve-fw nic3",
-        "vlan": "20",
-        "tagged_vlan": "10",
-        "updelay_ms": 30000
-      },
-      "notes": "FAILOVER active-backup trunk. bond0 untagged sulla VLAN 20, indirizzo 10.10.20.50/24, gateway 10.10.20.1 (OPNsense). Primario enp1s0f0np0 su pve2 P3 (enp1s0f2np2); failover automatico (<1s, 1 ping perso @0.2s) su enp1s0f1np1 -> pve-fw X710 Port 3 (nic3) in ECO o al reboot di pve2. updelay=30000 persistito via TrueNAS POSTINIT script ID 4 (attesa BIOS POST pve2 prima del failback). La VLAN 10 e taggata per la VM PBS (vlan10 senza IP host). WebGUI HTTPS 8443 (HTTP 8088).",
+      "notes": "Split attivo-attivo 20 Gbps (Fase 6A, 2026-12-21; bond0 dismesso). enp1s0f1np1 (10.10.20.50/24, MTU 1500, gw 10.10.20.1) diretto su pve-fw nic3 per LAN/Mac Studio/Docker/ECO + vlan10 (VM PBS 10.10.10.100). enp1s0f0np0 (10.10.50.50/24, MTU 9000) diretto su pve2 P3 (vmbr50) per storage K8s NFS e S3 (s3d ascolta su 10.10.20.50:3900 e 10.10.50.50:3900). WebGUI HTTPS 8443 (HTTP 8088). POSTINIT ID 4 (bond0 updelay) disabilitato.",
       "webui_port": 8443,
       "webui_http_port": 8088,
       "wol": {
@@ -80,7 +63,42 @@
         "port": 9,
         "controller": "Realtek RTL8125 2.5G onboard",
         "switch_port": "switch-25g-server Port 5"
-      }
+      },
+      "storage_ip": "10.10.50.50",
+      "storage_mtu": 9000,
+      "ports": [
+        {
+          "id": "enp1s0f0np0",
+          "os_name": "enp1s0f0np0",
+          "mac": "8c:fd:18:f7:f5:92",
+          "speed": "10Gbs",
+          "mtu": 9000,
+          "ip": "10.10.50.50",
+          "connected_to": "pve2 enp1s0f2np2",
+          "note": "Piano storage dedicato K8s (vmbr50, MTU 9000, NFS + S3 s3d:3900, attivo in FULL)"
+        },
+        {
+          "id": "enp1s0f1np1",
+          "os_name": "enp1s0f1np1",
+          "mac": "8c:fd:18:f7:f5:93",
+          "speed": "10Gbs",
+          "mtu": 1500,
+          "ip": "10.10.20.50",
+          "connected_to": "pve-fw nic3",
+          "vlan": "20 (untagged), 10 (tagged vlan10 PBS)",
+          "note": "Piano LAN/Client/PBS/ECO H24 (10.10.20.50/24 gw 10.10.20.1 + vlan10 per VM PBS, zero failover)"
+        },
+        {
+          "id": "enp8s0",
+          "os_name": "enp8s0",
+          "mac": "3c:7c:3f:d9:fd:73",
+          "speed": "2.5Gbs",
+          "ip": "192.168.100.50",
+          "vlan": "99",
+          "connected_to": "switch-25g-server Port 5",
+          "note": "Porta OOB di servizio (VLAN 99, WoL)"
+        }
+      ]
     },
     {
       "id": "switch10g",
@@ -866,7 +884,10 @@
           "mac": "3c:fd:fe:05:5e:a4",
           "driver": "i40e",
           "speed": "10Gbs",
-          "note": "Intel X710 Port 2 (Spare / Unused)"
+          "note": "Piano storage dedicato K8s (vmbr50, MTU 9000, verso pve2 P4 enp1s0f3np3)",
+          "connected_to": "pve2 enp1s0f3np3",
+          "bridge": "vmbr50",
+          "mtu": 9000
         },
         {
           "id": "nic4",
@@ -923,7 +944,7 @@
       "hardware": "64GB RAM, 2TB NVMe, Minisforum DRFXL (BIOS 1.09, PCIE1 forced Gen3, Above 4G Enabled, ASPM Disabled)",
       "nic_card": "Intel Ethernet Converged Network Adapter X710-DA4 (quad port 8086:1572, rev 02, NVM 9.59 0x80010710) - PCI 01:00.0..01:00.3 - driver i40e",
       "management_ip": "10.10.10.21",
-      "notes": "Hub 10G software (vmbr1 VLAN-aware 10,20 + vmbr1.10 10.10.10.21/24, NO VLAN 100). link-down-on-close=on persistito + pve2-drop-10g-links.service per failover istantaneo di TrueNAS e pve1 allo shutdown/reboot. Ospita talos-cp-02 (VM 2300), talos-cp-03 (VM 2301) e olilab-worker (VM 2400). Corosync dual-ring knet: link0 VLAN 99 OOB (192.168.100.21) + link1 VLAN 10 10G (10.10.10.21).",
+      "notes": "Hub 10G software vmbr1 (VLAN-aware 10,20, MTU 1500 + vmbr1.10 10.10.10.21/24, NO VLAN 100) + bridge storage dedicato vmbr50 (MTU 9000, enp1s0f2np2 + enp1s0f3np3 per 10.10.50.0/24). link-down-on-close=on persistito + pve2-drop-10g-links.service. Ospita talos-cp-02 (VM 2300), talos-cp-03 (VM 2301) e olilab-worker (VM 2400). Corosync dual-ring knet: link0 VLAN 99 OOB (192.168.100.21) + link1 VLAN 10 10G (10.10.10.21).",
       "ports": [
         {
           "id": "P1",
@@ -957,9 +978,10 @@
           "driver": "i40e",
           "speed": "10Gbs",
           "connected_to": "truenas enp1s0f0np0",
-          "vlan": "10,20",
-          "bridge": "vmbr1",
-          "note": "Hub 10G P3 -> TrueNAS enp1s0f0np0 primary bond0 (PVID 20 untagged + VLAN 10 tagged, link-down-on-close=on)"
+          "vlan": "untagged (storage 10.10.50.0/24)",
+          "bridge": "vmbr50",
+          "note": "Piano storage dedicato K8s (vmbr50, MTU 9000 -> TrueNAS enp1s0f0np0 10.10.50.50)",
+          "mtu": 9000
         },
         {
           "id": "P4",
@@ -968,7 +990,11 @@
           "mac": "3c:fd:fe:ea:55:53",
           "driver": "i40e",
           "speed": "10Gbs",
-          "note": "Intel X710-DA4 Port 4 (Spare / Unused)"
+          "note": "Piano storage dedicato K8s (vmbr50, MTU 9000 -> pve1 nic3)",
+          "connected_to": "pve1 nic3",
+          "bridge": "vmbr50",
+          "vlan": "untagged (storage 10.10.50.0/24)",
+          "mtu": 9000
         },
         {
           "id": "nic0",
@@ -1121,8 +1147,10 @@
       "vip": "10.10.20.55",
       "role": "Kubernetes Control Plane",
       "os": "Talos Linux 1.12.0",
-      "network": "VLAN 20 (vmbr1 tag=20)",
-      "host_node_sticky": true
+      "network": "VLAN 20 (vmbr1 tag=20, eth0) + Storage (vmbr50 MTU 9000, eth1)",
+      "host_node_sticky": true,
+      "storage_ip": "10.10.50.141",
+      "storage_mac": "bc:24:11:c6:c8:87"
     },
     {
       "id": "talos-cp-02",
@@ -1138,9 +1166,11 @@
       "vip": "10.10.20.55",
       "role": "Kubernetes Control Plane",
       "os": "Talos Linux 1.12.0",
-      "network": "VLAN 20 (vmbr1 tag=20)",
+      "network": "VLAN 20 (vmbr1 tag=20, eth0) + Storage (vmbr50 MTU 9000, eth1)",
       "host_node_sticky": true,
-      "notes": "Provides Local Storage for the 'postgres-main' cluster (CloudNativePG)."
+      "notes": "Provides Local Storage for the 'postgres-main' cluster (CloudNativePG).",
+      "storage_ip": "10.10.50.142",
+      "storage_mac": "bc:24:11:68:ec:33"
     },
     {
       "id": "olilab-worker",
@@ -1174,10 +1204,12 @@
       "vip": "10.10.20.55",
       "role": "Kubernetes Control Plane (pure CP / etcd only)",
       "os": "Talos Linux 1.13.5",
-      "network": "VLAN 20 (vmbr1 tag=20)",
+      "network": "VLAN 20 (vmbr1 tag=20, eth0) + Storage (vmbr50 MTU 9000, eth1)",
       "host_node_sticky": true,
       "resources": "2 vCPU / 4 GB RAM (cpuunits 2048)",
-      "notes": "Control Plane puro con taint node-role.kubernetes.io/control-plane:NoSchedule. Migrato da pve3 (VM 3200) a pve2 (VM 2301, local-lvm-2tb) il 2026-12-20."
+      "notes": "Control Plane puro con taint node-role.kubernetes.io/control-plane:NoSchedule. Migrato da pve3 (VM 3200) a pve2 (VM 2301, local-lvm-2tb) il 2026-12-20.",
+      "storage_ip": "10.10.50.143",
+      "storage_mac": "bc:24:11:8e:7e:d5"
     },
     {
       "id": "traefik-lb",

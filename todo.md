@@ -15,7 +15,7 @@
 - [x] Fase 3: Cutover `pve-fw` (`nic4` in `vmbr1`, `10.10.10.31` su `vmbr1.10`, isolamento VLAN 100) + `pve1` (`bond0 active-backup` `updelay=30000` su `pve2`/`pve-fw` + `vmbr1`/`vmbr1.10`) + `TrueNAS bond0` `updelay=30000` (POSTINIT ID 4) + ricablaggio 4 DAC ✅
 - [x] Fase 4: Collaudo E2E (`iperf3` fino a `9,39 Gbps`, PBS `630,2 MiB/s`, isolamento VLAN 100, failover reboot `pve2` `0,23%` loss = 1 ping @ `0,2s`, Corosync failover, ciclo `lab_mode_eco` `1m42s` → `lab_mode_full` `2m53s` WoL) ✅
 - [x] Fase 5: Dismissione completa Extreme (`lab_mode_*`, `test_dns.sh`, Homepage 4 modalità, MCP `exos` + `cline-sync`, `presa-extreme` DNS/DHCP, rimozione playbook/script/vars EXOS e `[switches]`, `rete.json`/wiki validati) ✅
-- [ ] Fase 6 (Opzionale — 20 Gbps TrueNAS): Split attivo-attivo su bridge dedicato `vmbr50` (MTU 9000, `pve2 P4 ↔ pve1 P2` con 1 DAC di scorta) per K8s NFS/S3 (`10.10.50.50`), lasciando `10.10.20.50` + PBS H24 su `pve-fw nic3`
+- [x] Fase 6 (20 Gbps TrueNAS — COMPLETATA 2026-12-21): Split attivo-attivo su bridge dedicato `vmbr50` (MTU 9000, `pve2 P4 enp1s0f3np3 ↔ pve1 nic3`), TrueNAS `enp1s0f0np0` (`10.10.50.50`) + `enp1s0f1np1` (`10.10.20.50` + `vlan10`/PBS H24 su `pve-fw nic3`), Talos `eth1` `.141–.143`, 14 PVC NFS + CNPG/Velero/RAGFlow S3 migrati (`Retain`), dual-stream `iperf3` **`19,06 Gbps`** (`pve2` `97,24% idle`) ✅
 
 ## 📌 [ ] Integrazione Bifrost MCP Gateway (Code Mode + Profili Header) in `cline-sync` [[cline-sync-bifrost-mcp-integration]]
 - [ ] Fase 1: Abilitazione `is_code_mode_client: true` (`truenas`, `github`, `arrstack`) in `docker/mcp/bifrost/config.json`, creazione `docker/mcp/bifrost/cline-profiles.json`, deploy su `mcp-host` e verifica live `/mcp`

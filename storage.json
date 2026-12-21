@@ -3,7 +3,8 @@
     "hostname": "truenas",
     "ips": {
       "server_vlan": "10.10.20.50",
-      "client_vlan": "10.10.20.50"
+      "client_vlan": "10.10.20.50",
+      "k8s_storage_vlan": "10.10.50.50"
     },
     "exports": {
       "k8s_arr": {
@@ -110,7 +111,7 @@
         "path": "/mnt/stripe/s3",
         "description": "Dataset ZFS NVMe per Servizio Object Storage S3 Nativo TrueNAS 27",
         "protocol": "s3-native",
-        "notes": "managed_root_dataset del servizio s3d (10.10.20.50:3900, region wildcard ''). Compressione zstd, dnodesize=auto, snapshot orario (Task #6, 1 WEEK) e replica automatica su oliraid/backup-stripe (Replication Task #3). Buckets: postgres-wal, velero, ragflow-docs."
+        "notes": "managed_root_dataset del servizio s3d (10.10.20.50:3900 + 10.10.50.50:3900, region wildcard ''). Compressione zstd, dnodesize=auto, snapshot orario (Task #6, 1 WEEK) e replica automatica su oliraid/backup-stripe (Replication Task #3). Buckets: postgres-wal, velero, ragflow-docs."
       },
       "hermes_agent": {
         "path": "/mnt/stripe/hermesAgent/HermesMain",
@@ -156,6 +157,7 @@
           "10.10.10.0/24"
         ]
       }
-    }
+    },
+    "k8s_storage_mtu": 9000
   }
 }

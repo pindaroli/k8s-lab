@@ -64,10 +64,10 @@ ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/orbst
 echo "▶️  [Fase 3/4] Esecuzione: ensure_compute_off..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_compute_off.yml
 
-# FASE 4: VERIFICA FAILOVER BOND0 TRUENAS SU PVE-FW X710 P3 (NIC3)
-echo "▶️  [Fase 4/4] Verifica failover active-backup TrueNAS bond0 su enp1s0f1np1 (pve-fw nic3)..."
-ssh -o BatchMode=yes -o ConnectTimeout=5 olindo@10.10.20.50 'cat /proc/net/bonding/bond0' | grep -q 'Currently Active Slave: enp1s0f1np1'
-echo "✅ TrueNAS bond0 attivo su enp1s0f1np1 (pve-fw X710 P3)."
+# FASE 4: VERIFICA LINK 10G DIRETTI TRUENAS SU PVE-FW X710 P3 (NIC3) E ISOLAMENTO PVE2
+echo "▶️  [Fase 4/4] Verifica link diretto TrueNAS enp1s0f1np1 (10.10.20.50 -> pve-fw nic3)..."
+ssh -o BatchMode=yes -o ConnectTimeout=5 olindo@10.10.20.50 'ip -br link show enp1s0f1np1' | grep -q 'UP'
+echo "✅ TrueNAS enp1s0f1np1 UP (10G diretto verso pve-fw X710 P3, zero failover)."
 
 # SYNC BIFROST MCP GATEWAY -> ECO
 echo "🔌 [Bifrost MCP] Sincronizzazione server MCP attivi -> ECO..."
