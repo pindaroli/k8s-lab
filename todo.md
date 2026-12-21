@@ -1,12 +1,20 @@
 # 🚨 ACTIVE INCIDENTS (High Priority)
 
-## 📌 [ ] Dismissione Switch Extreme X620-X10 e Migrazione 10G Hub su `pve2` (Intel X710-DA4) [[extreme-decommission-pve2-x710-da4]]
-- [ ] Fase 0: Pre-flight & backup preventivi (`interfaces`, `corosync.conf`, `config.xml`, PBS, test SSH OOB VLAN 99)
-- [ ] Fase 1: Attivazione Corosync dual-ring `knet` (`link0` primario VLAN 99 OOB Horaco ASIC + `link1` backup VLAN 10 10G) a zero downtime
-- [ ] Fase 2 (Sub-piano Hardware `pve2`): Stop ordinato VM `2300`/`2301`/`2400`, sostituzione fisica `X710-DA2` → `X710-DA4`, boot via OOB `192.168.100.21`, verifica PCIe `8GT/s x8`, mappatura porte e config `vmbr1`/`vmbr1.10`
-- [ ] Fase 3: Cutover `pve-fw` (`nic4` in `vmbr1`, `10.10.10.31` su `vmbr1.10`, isolamento VLAN 100) + `pve1` (`bond0 active-backup` su `pve2`/`pve-fw` + `vmbr1`/`vmbr1.10`) + ricablaggio 4 DAC (Extreme spento come rollback)
-- [ ] Fase 4: Collaudo E2E (`iperf3` 10G multi-flusso, PBS, failover reboot `pve2` `<1s`, ciclo `lab_mode_full → eco → off → full`)
-- [ ] Fase 5: Dismissione completa Extreme (`lab_mode_*`, `lab_mode_status.sh`, Homepage 4 modalità, MCP `exos`, `presa-extreme`, DNS/DHCP, playbook EXOS, fix `rete.json` `pve1` DA4 e `TrueNAS.md` DA2 + validazione)
+## 📌 [ ] Ottimizzazione Consumi Idle su `pve1` e `pve2` (`Solo Idle` — post-dismissione Extreme) [[pve-idle-power-optimization]]
+- [x] Prerequisito: attendere completamento di `extreme-decommission-pve2-x710-da4` (test su `X710-DA4` definitiva e topologia finale) ✅
+- [ ] Fase 0: Audit baseline live (`audit_pve_power.yml` + misura Watt su `presa-ups` + `powertop`/`lspci`)
+- [ ] Fase 1A: Tuning OS a zero rischi (`tune_pve_idle_power.yml`: `amd_pstate=active`, `powersave`, EPP `balance_power`, `tablet=0` VM Talos, runtime PM esclusa `nic0`)
+- [ ] Fase 1B: Test progressivo `PCIe ASPM` (`enable_pcie_aspm=true` prima su `pve2`, poi su `pve1`) con gate reale WoL `nic0` + 10G `X710`
+- [ ] Fase 1C: Test rimozione `nomodeset` su `pve1` (`remove_nomodeset=true`) con verifica `amdgpu` DPM
+- [ ] Fase 2: Checklist BIOS BD790i `1.09` in presenza (`Global C-State`, `Low Current Idle`, `ASPM` vs WoL, disattivazione Wi-Fi/audio) + verifica finale `presa-ups`
+
+## 📌 [x] ✅ COMPLETATO (2026-12-21): Dismissione Switch Extreme X620-X10 e Migrazione 10G Hub su `pve2` (Intel X710-DA4) [[extreme-decommission-pve2-x710-da4]]
+- [x] Fase 0: Pre-flight & backup preventivi (`interfaces`, `corosync.conf`, `config.xml`, PBS, test SSH OOB VLAN 99, EXOS running config) ✅
+- [x] Fase 1: Attivazione Corosync dual-ring `knet` (`config_version: 17`, `link0` primario VLAN 99 OOB Horaco ASIC + `link1` backup VLAN 10 10G) a zero downtime ✅
+- [x] Fase 2 (Sub-piano Hardware `pve2`): `X710-DA4` diretta su slot PCIe x8, BIOS `Gen3` + `Above 4G` + `ASPM Disabled`, flash `NVM 6.01 → 9.59` (`0x80010710`, backup SHA256 salvato), `link-down-on-close=on` + `pve2-drop-10g-links.service`, `vmbr1`/`vmbr1.10` ✅
+- [x] Fase 3: Cutover `pve-fw` (`nic4` in `vmbr1`, `10.10.10.31` su `vmbr1.10`, isolamento VLAN 100) + `pve1` (`bond0 active-backup` `updelay=30000` su `pve2`/`pve-fw` + `vmbr1`/`vmbr1.10`) + `TrueNAS bond0` `updelay=30000` (POSTINIT ID 4) + ricablaggio 4 DAC ✅
+- [x] Fase 4: Collaudo E2E (`iperf3` fino a `9,39 Gbps`, PBS `630,2 MiB/s`, isolamento VLAN 100, failover reboot `pve2` `0,23%` loss = 1 ping @ `0,2s`, Corosync failover, ciclo `lab_mode_eco` `1m42s` → `lab_mode_full` `2m53s` WoL) ✅
+- [x] Fase 5: Dismissione completa Extreme (`lab_mode_*`, `test_dns.sh`, Homepage 4 modalità, MCP `exos` + `cline-sync`, `presa-extreme` DNS/DHCP, rimozione playbook/script/vars EXOS e `[switches]`, `rete.json`/wiki validati) ✅
 - [ ] Fase 6 (Opzionale — 20 Gbps TrueNAS): Split attivo-attivo su bridge dedicato `vmbr50` (MTU 9000, `pve2 P4 ↔ pve1 P2` con 1 DAC di scorta) per K8s NFS/S3 (`10.10.50.50`), lasciando `10.10.20.50` + PBS H24 su `pve-fw nic3`
 
 ## 📌 [ ] Integrazione Bifrost MCP Gateway (Code Mode + Profili Header) in `cline-sync` [[cline-sync-bifrost-mcp-integration]]

@@ -42,11 +42,6 @@
         siteMonitor: https://192.168.100.2:8006
 
 - Network Infrastructure:
-    - Core Switch:
-        icon: mdi-switch
-        href: http://192.168.2.1
-        description: "Extreme Networks X620-X10 (10G Core Switch)"
-        siteMonitor: http://192.168.2.1
     - Switch Letto:
         icon: mdi-switch
         href: http://192.168.2.2
@@ -69,27 +64,6 @@
         widget:
           type: customapi
           url: http://mcp.pindaroli.org:8100/tuya/api/v1/devices/presa-ups/power
-          refresh: 10000
-          mappings:
-            - field: power_w
-              label: Potenza
-              format: number
-              suffix: " W"
-            - field: voltage_v
-              label: Tensione
-              format: number
-              suffix: " V"
-            - field: current_a
-              label: Corrente
-              format: float
-              suffix: " A"
-    - Presa Switch Extreme:
-        icon: mdi-power-socket-eu
-        href: http://mcp.pindaroli.org:8100/tuya/docs
-        description: "Presa Tuya Switch Extreme X620-10X"
-        widget:
-          type: customapi
-          url: http://mcp.pindaroli.org:8100/tuya/api/v1/devices/extreme/power
           refresh: 10000
           mappings:
             - field: power_w

@@ -60,13 +60,14 @@
           "enp1s0f0np0",
           "enp1s0f1np1"
         ],
-        "switch": "extreme Port 8 (primary) / pve-fw X710 Port 3 (failover)",
-        "primary_port": "extreme Port 8",
+        "switch": "pve2 P3 (primary) / pve-fw X710 Port 3 (failover)",
+        "primary_port": "pve2 P3 (enp1s0f2np2)",
         "failover_port": "pve-fw nic3",
         "vlan": "20",
-        "tagged_vlan": "10"
+        "tagged_vlan": "10",
+        "updelay_ms": 30000
       },
-      "notes": "FAILOVER active-backup trunk. bond0 untagged sulla VLAN 20, indirizzo 10.10.20.50/24, gateway 10.10.20.1 (OPNsense). Primario enp1s0f0np0 su Extreme Port 8; failover automatico (<1s) enp1s0f1np1 su pve-fw X710 Port 3 (nic3) quando Extreme e spento. La VLAN 10 e taggata per la VM PBS (vlan10 senza IP host). WebGUI HTTPS 8443 (HTTP 8088).",
+      "notes": "FAILOVER active-backup trunk. bond0 untagged sulla VLAN 20, indirizzo 10.10.20.50/24, gateway 10.10.20.1 (OPNsense). Primario enp1s0f0np0 su pve2 P3 (enp1s0f2np2); failover automatico (<1s, 1 ping perso @0.2s) su enp1s0f1np1 -> pve-fw X710 Port 3 (nic3) in ECO o al reboot di pve2. updelay=30000 persistito via TrueNAS POSTINIT script ID 4 (attesa BIOS POST pve2 prima del failback). La VLAN 10 e taggata per la VM PBS (vlan10 senza IP host). WebGUI HTTPS 8443 (HTTP 8088).",
       "webui_port": 8443,
       "webui_http_port": 8088,
       "wol": {
@@ -370,11 +371,12 @@
       "ip": "192.168.2.1",
       "management_ip": "192.168.2.1",
       "dns_server": "192.168.2.254",
-      "status": "operativo",
+      "status": "dismesso",
       "location": "Sala Server",
+      "notes": "Dismesso il 2026-12-21 nell'ambito del piano extreme-decommission-pve2-x710-da4 (sostituito da pve2 Hub 10G Intel X710-DA4 NVM 9.59 + doppio failover active-backup verso pve-fw).",
       "power_control": {
         "type": "tuya",
-        "enabled": true,
+        "enabled": false,
         "device_name": "extreme",
         "device_uuid": "bfeea7d5fc848dd3fbmnpr",
         "host": "presa-extreme.pindaroli.org",
@@ -743,7 +745,7 @@
       "nic_card": "Intel Ethernet Controller X710 for 10GbE SFP+ (quad port 8086:1572) - driver i40e",
       "management_ip": "192.168.100.2",
       "webui_port": 8006,
-      "notes": "Nodo Proxmox VE nel cluster HomeLab (con pve1 e pve2, quorum_votes=3 su 5 totali -> quorate da solo in ECO/OFF). Ospita VM 100 OPNsense 26.7, VM 101 mcp-host e CT 102 antigravity. OOB isolata su vmbr0/nic0; Corosync ring0 dedicato su nic4 (10.10.10.31/24 -> Extreme Port 1).",
+      "notes": "Nodo Proxmox VE nel cluster HomeLab (con pve1 e pve2, quorum_votes=3 su 5 totali -> quorate da solo in ECO/OFF). Ospita VM 100 OPNsense 26.7, VM 101 mcp-host e CT 102 antigravity. OOB isolata su vmbr0/nic0; Corosync dual-ring knet: link0 primario VLAN 99 OOB (192.168.100.2) + link1 backup VLAN 10 10G (vmbr1.10 10.10.10.31/24). nic2 -> pve2 P1, nic3 -> TrueNAS backup, nic4 -> pve1 nic2 backup.",
       "ports": [
         {
           "id": "nic0",
@@ -778,9 +780,9 @@
           "driver": "i40e",
           "speed": "10Gbs",
           "bridge": "vmbr1",
-          "connected_to": "extreme Port 9",
-          "vlan": "1,10,20,30,99",
-          "note": "Intel X710 Port 2 (Trunk LAN verso Extreme, NO VLAN 100)"
+          "connected_to": "pve2 enp1s0f0np0",
+          "vlan": "10,20",
+          "note": "Intel X710 Port 2 (Trunk VLAN 10,20 verso pve2 P1 Hub 10G, NO VLAN 1, NO VLAN 100)"
         },
         {
           "id": "nic3",
@@ -801,10 +803,10 @@
           "mac": "3c:fd:fe:a1:42:db",
           "driver": "i40e",
           "speed": "10Gbs",
-          "note": "Intel X710 Port 4 (Corosync ring0 dedicato HomeLab, 10.10.10.31/24, NO bridge)",
-          "connected_to": "extreme Port 1",
-          "ip": "10.10.10.31",
-          "vlan": "10"
+          "bridge": "vmbr1",
+          "note": "Intel X710 Port 4 (pve1 FAILOVER backup Trunk VLAN 10,20, NO VLAN 1, NO VLAN 100). IP host 10.10.10.31/24 spostato su vmbr1.10.",
+          "connected_to": "pve1 nic2",
+          "vlan": "10,20"
         }
       ],
       "disks": [
@@ -830,43 +832,62 @@
       ],
       "version": "Proxmox VE 9.2",
       "OS": "Debian 13 (Trixie)",
-      "nic_card": "Intel X710 for 10GbE SFP+ (dual port) - PCI 01:00.0/01:00.1 - driver i40e",
+      "nic_card": "Intel Ethernet Controller X710 for 10GbE SFP+ (quad port 8086:1572, NVM 7.10) - PCI 01:00.0..01:00.3 - driver i40e",
       "management_ip": "10.10.10.11",
       "ports": [
         {
-          "id": "1",
-          "os_name": "enp1s0f0np0",
+          "id": "nic1",
+          "os_name": "nic1",
           "pci": "01:00.0",
           "mac": "3c:fd:fe:05:5e:a0",
           "driver": "i40e",
           "speed": "10Gbs",
-          "connected_to": "extreme Port 2",
-          "vlan": "10",
-          "bridge": "vmbr10",
-          "note": "LAN Server Bridge (vmbr10) - Intel X710 Port 0"
+          "connected_to": "pve2 enp1s0f1np1",
+          "vlan": "10,20",
+          "bridge": "bond0 -> vmbr1",
+          "note": "Intel X710 Port 0 (bond0 primary active-backup, bond-updelay 30000, Trunk VLAN 10,20)"
         },
         {
-          "id": "2",
-          "os_name": "enp1s0f1np1",
+          "id": "nic2",
+          "os_name": "nic2",
           "pci": "01:00.1",
           "mac": "3c:fd:fe:05:5e:a2",
           "driver": "i40e",
           "speed": "10Gbs",
-          "connected_to": "extreme Port 6",
-          "vlan": "20",
-          "bridge": "vmbr20",
-          "note": "LAN Client Bridge (vmbr20) - Intel X710 Port 1"
+          "connected_to": "pve-fw nic4",
+          "vlan": "10,20",
+          "bridge": "bond0 -> vmbr1",
+          "note": "Intel X710 Port 1 (bond0 backup active-backup verso pve-fw nic4, Trunk VLAN 10,20)"
         },
         {
-          "id": "3",
+          "id": "nic3",
+          "os_name": "nic3",
+          "pci": "01:00.2",
+          "mac": "3c:fd:fe:05:5e:a4",
+          "driver": "i40e",
+          "speed": "10Gbs",
+          "note": "Intel X710 Port 2 (Spare / Unused)"
+        },
+        {
+          "id": "nic4",
+          "os_name": "nic4",
+          "pci": "01:00.3",
+          "mac": "3c:fd:fe:05:5e:a6",
+          "driver": "i40e",
+          "speed": "10Gbs",
+          "note": "Intel X710 Port 3 (Spare / Unused)"
+        },
+        {
+          "id": "nic0",
           "os_name": "nic0",
-          "pci": "07:00.0",
+          "pci": "05:00.0",
           "mac": "58:47:ca:7b:d9:3d",
           "driver": "r8169",
           "speed": "2.5Gbs",
           "connected_to": "switch-25g-server Port 1",
           "ip": "192.168.100.11",
-          "note": "Service Port (VLAN 99 OOB - No Gateway) - Realtek RTL8125"
+          "vlan": "99",
+          "note": "Service Port (VLAN 99 OOB - Corosync link0 primario, No Gateway) - Realtek RTL8125"
         }
       ],
       "disks": [
@@ -899,33 +920,55 @@
       ],
       "version": "Proxmox VE 9.2",
       "OS": "Debian 13 (Trixie)",
-      "hardware": "64GB RAM, 2TB NVMe",
+      "hardware": "64GB RAM, 2TB NVMe, Minisforum DRFXL (BIOS 1.09, PCIE1 forced Gen3, Above 4G Enabled, ASPM Disabled)",
+      "nic_card": "Intel Ethernet Converged Network Adapter X710-DA4 (quad port 8086:1572, rev 02, NVM 9.59 0x80010710) - PCI 01:00.0..01:00.3 - driver i40e",
       "management_ip": "10.10.10.21",
-      "notes": "Hosts critical nodes like talos-cp-02.",
+      "notes": "Hub 10G software (vmbr1 VLAN-aware 10,20 + vmbr1.10 10.10.10.21/24, NO VLAN 100). link-down-on-close=on persistito + pve2-drop-10g-links.service per failover istantaneo di TrueNAS e pve1 allo shutdown/reboot. Ospita talos-cp-02 (VM 2300), talos-cp-03 (VM 2301) e olilab-worker (VM 2400). Corosync dual-ring knet: link0 VLAN 99 OOB (192.168.100.21) + link1 VLAN 10 10G (10.10.10.21).",
       "ports": [
         {
-          "id": "1",
+          "id": "P1",
           "os_name": "enp1s0f0np0",
           "pci": "01:00.0",
-          "mac": "3c:fd:fe:d5:9c:cc",
+          "mac": "3c:fd:fe:ea:55:50",
           "driver": "i40e",
           "speed": "10Gbs",
-          "connected_to": "extreme Port 3",
-          "vlan": "10",
-          "bridge": "vmbr10",
-          "note": "LAN Server Bridge (vmbr10) - Intel X710 Port 0"
+          "connected_to": "pve-fw nic2",
+          "vlan": "10,20",
+          "bridge": "vmbr1",
+          "note": "Hub 10G P1 -> pve-fw nic2 (Trunk VLAN 10,20, NO VLAN 100, link-down-on-close=on)"
         },
         {
-          "id": "2",
+          "id": "P2",
           "os_name": "enp1s0f1np1",
           "pci": "01:00.1",
-          "mac": "3c:fd:fe:d5:9c:cd",
+          "mac": "3c:fd:fe:ea:55:51",
           "driver": "i40e",
           "speed": "10Gbs",
-          "connected_to": "extreme Port 7",
-          "vlan": "20",
-          "bridge": "vmbr20",
-          "note": "LAN Client Bridge (vmbr20) - Intel X710 Port 1"
+          "connected_to": "pve1 nic1",
+          "vlan": "10,20",
+          "bridge": "vmbr1",
+          "note": "Hub 10G P2 -> pve1 nic1 primary bond0 (Trunk VLAN 10,20, link-down-on-close=on)"
+        },
+        {
+          "id": "P3",
+          "os_name": "enp1s0f2np2",
+          "pci": "01:00.2",
+          "mac": "3c:fd:fe:ea:55:52",
+          "driver": "i40e",
+          "speed": "10Gbs",
+          "connected_to": "truenas enp1s0f0np0",
+          "vlan": "10,20",
+          "bridge": "vmbr1",
+          "note": "Hub 10G P3 -> TrueNAS enp1s0f0np0 primary bond0 (PVID 20 untagged + VLAN 10 tagged, link-down-on-close=on)"
+        },
+        {
+          "id": "P4",
+          "os_name": "enp1s0f3np3",
+          "pci": "01:00.3",
+          "mac": "3c:fd:fe:ea:55:53",
+          "driver": "i40e",
+          "speed": "10Gbs",
+          "note": "Intel X710-DA4 Port 4 (Spare / Unused)"
         },
         {
           "id": "nic0",
@@ -937,7 +980,7 @@
           "connected_to": "switch-25g-server Port 2",
           "ip": "192.168.100.21",
           "vlan": "99",
-          "note": "Service Port (VLAN 99 OOB @ 2.5G - No Gateway) - Realtek RTL8125"
+          "note": "Service Port (VLAN 99 OOB @ 2.5G - Corosync link0 primario, No Gateway) - Realtek RTL8125"
         }
       ],
       "disks": [
@@ -1034,22 +1077,6 @@
       "notes": "KEF Wireless HiFi Speakers connected via USB-C to Mac Studio and Wi-Fi to VLAN 20. Automated startup and wakeup via REST API."
     },
     {
-      "id": "presa-extreme",
-      "label": "Presa Smart Switch Extreme (Tuya)",
-      "type": "Smart Plug",
-      "brand": "Tuya",
-      "model": "Tuya Wi-Fi Smart Plug (v3.4)",
-      "hostname": "presa-extreme",
-      "domain": "pindaroli.org",
-      "mac": "c0:f8:53:3e:17:a0",
-      "ip": "10.10.20.128",
-      "network": "Client (VLAN 20)",
-      "device_id": "bfeea7d5fc848dd3fbmnpr",
-      "product_id": "keyjnuy4s3kre7m7",
-      "protocol_version": "3.4",
-      "notes": "Static DHCP reservation on VLAN 20 (Kea) + Unbound DNS presa-extreme.pindaroli.org. Controllo locale puro via TinyTuya TCP/6668."
-    },
-    {
       "id": "presa-ups",
       "label": "Presa Smart UPS Rack (Tuya)",
       "type": "Smart Plug",
@@ -1094,7 +1121,7 @@
       "vip": "10.10.20.55",
       "role": "Kubernetes Control Plane",
       "os": "Talos Linux 1.12.0",
-      "network": "VLAN 20 (vmbr20)",
+      "network": "VLAN 20 (vmbr1 tag=20)",
       "host_node_sticky": true
     },
     {
@@ -1111,7 +1138,7 @@
       "vip": "10.10.20.55",
       "role": "Kubernetes Control Plane",
       "os": "Talos Linux 1.12.0",
-      "network": "VLAN 20 (vmbr20)",
+      "network": "VLAN 20 (vmbr1 tag=20)",
       "host_node_sticky": true,
       "notes": "Provides Local Storage for the 'postgres-main' cluster (CloudNativePG)."
     },
@@ -1129,7 +1156,7 @@
       ],
       "role": "Ubuntu Worker (SSH Key Only)",
       "os": "Ubuntu 24.04 LTS",
-      "network": "VLAN 20 (vmbr20)",
+      "network": "VLAN 20 (vmbr1 tag=20)",
       "resources": "2 vCPU / 2 GB RAM / 20 GB Disk",
       "notes": "Provisioned on PVE2 via Cloud-Init. OpenSSH hardened (PasswordAuthentication no, PubkeyAuthentication yes)."
     },
@@ -1147,7 +1174,7 @@
       "vip": "10.10.20.55",
       "role": "Kubernetes Control Plane (pure CP / etcd only)",
       "os": "Talos Linux 1.13.5",
-      "network": "VLAN 20 (vmbr20)",
+      "network": "VLAN 20 (vmbr1 tag=20)",
       "host_node_sticky": true,
       "resources": "2 vCPU / 4 GB RAM (cpuunits 2048)",
       "notes": "Control Plane puro con taint node-role.kubernetes.io/control-plane:NoSchedule. Migrato da pve3 (VM 3200) a pve2 (VM 2301, local-lvm-2tb) il 2026-12-20."

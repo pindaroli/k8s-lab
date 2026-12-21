@@ -152,11 +152,6 @@
         siteMonitor: http://10.10.20.50:31054
 
 - "Network Infrastructure":
-    - Core Switch:
-        href: http://192.168.2.1
-        description: Extreme Networks X620-X10 (10G Core Switch)
-        icon: mdi-switch
-        siteMonitor: http://192.168.2.1
     - Switch Letto:
         href: http://192.168.2.2
         description: Switch 2.5G Bed Room (GT-ST024M)
@@ -193,29 +188,6 @@
               label: Corrente
               format: float
               suffix: " A"
-    - Presa Switch Extreme:
-        href: http://mcp.pindaroli.org:8100/tuya/docs
-        description: Presa Tuya Switch Extreme X620-10X
-        icon: mdi-power-socket-eu
-        widget:
-          type: customapi
-          url: http://mcp.pindaroli.org:8100/tuya/api/v1/devices/extreme/power
-          refresh: 10000
-          mappings:
-            - field: power_w
-              label: Potenza
-              format: number
-              suffix: " W"
-            - field: voltage_v
-              label: Tensione
-              format: number
-              suffix: " V"
-            - field: current_a
-              label: Corrente
-              format: float
-              suffix: " A"
-
-
 
 - "GitOps":
     - Prefect Console:

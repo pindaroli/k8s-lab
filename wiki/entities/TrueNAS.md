@@ -1,6 +1,6 @@
 ---
 title: "TrueNAS (Storage & Management)"
-last_updated: "2026-11-27"
+last_updated: "2026-12-21"
 confidence: "High"
 tags:
   - "#storage"
@@ -17,10 +17,10 @@ TrueNAS è il fornitore centrale di storage per l'intera infrastruttura Lab.
 
 ## 1. Dettagli Hardware e Rete
 - **Hostname**: `truenas.pindaroli.org`
-- **Hardware**: Bare Metal dedicato (AMD Ryzen 5 PRO 5650G, ASRock X570M Pro4, 48GB ECC [2x16GB + 2x8GB DDR4 @ 2400 MT/s], Intel X710 Quad 10G).
+- **Hardware**: Bare Metal dedicato (AMD Ryzen 5 PRO 5650G, ASRock X570M Pro4, 48GB ECC [2x16GB + 2x8GB DDR4 @ 2400 MT/s], Intel X710-DA2 Dual 10G).
 - **IP Gestione**: `10.10.20.50/24` su `bond0` (**`FAILOVER` `active-backup`**), gateway `10.10.20.1` ([[OPNsense]]). Membri:
-  - **Primario (`enp1s0f0np0`)**: attestato su Extreme Porta 8 (VLAN 20 untagged, VLAN 10 taggata).
-  - **Failover (`enp1s0f1np1`)**: attestato su [[PVE_FW]] Intel X710 Porta 3 (`nic3`, PVID 20 + tagged 10). Subentra automaticamente (`<1s`) quando lo Switch Extreme è spento.
+  - **Primario (`enp1s0f0np0`)**: attestato su `pve2` Intel X710-DA4 Porta 3 (`enp1s0f2np2`, PVID 20 + tagged 10).
+  - **Failover (`enp1s0f1np1`)**: attestato su [[PVE_FW]] Intel X710 Porta 3 (`nic3`, PVID 20 + tagged 10). Subentra automaticamente (`<200ms`, 1 ping perso @0.2s) in `ECO` o al reboot di `pve2` grazie a `link-down-on-close=on` + `pve2-drop-10g-links.service` su `pve2` e **`updelay=30000`** persistito via TrueNAS `POSTINIT` script ID `4`.
   - L'host non ha un indirizzo sulla VLAN 10; la VM PBS è attaccata a `vlan10` (tag 10, senza IP sull'host) e resta `10.10.10.100`.
 - **IP OOB**: `192.168.100.50` (VLAN 99 OOB 2.5G, `enp8s0`)
 - **OS**: TrueNAS SCALE 27.0.0 (Debian-based).

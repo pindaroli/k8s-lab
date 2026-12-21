@@ -1,6 +1,6 @@
 ---
 title: "Network Registry (rete.json)"
-last_updated: "2026-12-05"
+last_updated: "2026-12-21"
 confidence: "High"
 tags:
   - "#network"
@@ -21,13 +21,13 @@ Questo nodo del Wiki definisce le **regole** e la **governance** dell'architettu
 > **SOURCE OF TRUTH**: I dati effettivi risiedono in `rete.json` (nella root del progetto). L'agente IA e l'utente devono modificare `rete.json` per applicare cambiamenti reali. Questo documento serve per capire *come* e *perché* quei dati sono strutturati in quel modo.
 
 ## 1. Topologia VLAN e Routing L3 su OPNsense ([[opnsense-proxmox-x710-migration]])
-L'infrastruttura è segmentata con routing L3 centralizzato sulla VM **[[OPNsense]]** (ospitata su [[PVE_FW]]) e switching L2 distribuito tra Horaco `ZX-310S-8T2XS`, GoodTop `GT-ST024M` ed Extreme `X620-10X` (demoted a puro L2):
-- **VLAN 10 (Server)**: `10.10.10.0/24`. Rete di management e server. Ospita le interfacce di gestione di Proxmox e la VM PBS (`10.10.10.100`). Gateway logico L3: `10.10.10.1` (`opt1` su OPNsense).
-- **VLAN 20 (Client/K8s)**: `10.10.20.0/24`. Rete operativa. Ospita i nodi del [[Talos_Cluster]], i dispositivi personali/client e [[TrueNAS]] (`10.10.20.50` su `bond0` `FAILOVER` `active-backup` tra Extreme P8 e `pve-fw` X710 P3). Gateway logico L3: `10.10.20.1` (`opt2` su OPNsense). Servizio DHCP gestito nativamente da Kea DHCPv4 su OPNsense `opt2`.
-- **VLAN 40 (IP Streamer / KVM)**: `10.10.40.0/24`. Rete isolata a bassissima latenza per lo streaming video multicast KVM (AV Access 4KIP100) via collegamento diretto `GoodTop P5 ↔ Horaco P10` (funziona anche con Extreme spento).
-- **VLAN 99 (OOB Management)**: `192.168.100.0/24`. Rete Out-of-Band di emergenza per PVE1 (`100.11`), PVE2 (`100.21`), PVE3 (`100.31`), `pve-fw` (`100.2`), OPNsense (`100.1`) e TrueNAS (`100.50`).
+L'infrastruttura è segmentata con routing L3 centralizzato sulla VM **[[OPNsense]]** (ospitata su [[PVE_FW]]) e switching L2 distribuito tra Horaco `ZX-310S-8T2XS`, GoodTop `GT-ST024M` e il **bridge software 10G VLAN-aware `vmbr1` su `pve2`** (Intel `X710-DA4` `NVM 9.59`, con doppio failover `active-backup` di `TrueNAS` e `pve1` su `pve-fw` — switch Extreme `X620-X10` dismesso il `2026-12-21`):
+- **VLAN 10 (Server)**: `10.10.10.0/24`. Rete di management e server. Ospita le interfacce `vmbr1.10` di Proxmox (`pve1` `.11`, `pve2` `.21`, `pve-fw` `.31`), Corosync `link1` backup e la VM PBS (`10.10.10.100`). Gateway logico L3: `10.10.10.1` (`opt1` su OPNsense).
+- **VLAN 20 (Client/K8s)**: `10.10.20.0/24`. Rete operativa. Ospita i nodi del [[Talos_Cluster]], i dispositivi personali/client e [[TrueNAS]] (`10.10.20.50` su `bond0` `FAILOVER` `active-backup` tra `pve2 P3` e `pve-fw nic3`, `updelay=30000`). Gateway logico L3: `10.10.20.1` (`opt2` su OPNsense). Servizio DHCP gestito nativamente da Kea DHCPv4 su OPNsense `opt2`.
+- **VLAN 40 (IP Streamer / KVM)**: `10.10.40.0/24`. Rete isolata a bassissima latenza per lo streaming video multicast KVM (AV Access 4KIP100) via collegamento diretto `GoodTop P5 ↔ Horaco P10`.
+- **VLAN 99 (OOB Management)**: `192.168.100.0/24`. Rete Out-of-Band su ASIC Horaco e Corosync `link0` primario (`knet_link_priority: 200`) per `pve-fw` (`100.2`), `pve1` (`100.11`), `pve2` (`100.21`), OPNsense (`100.1`) e TrueNAS (`100.50`).
 - **VLAN 100 (WAN Eolo)**: Isolata esclusivamente tra Horaco Porta 6 (`Bridge ID 4 Drop Untagged`, `SglTag Ext 100 → Bridge 3`), Horaco Porta 9 (`nic1` di `pve-fw`) e la NIC WAN `vtnet1` della VM OPNsense (`128.116.132.183/28`).
-- **Transit**: `192.168.2.0/24`. Rete di gestione switch e DNS Unbound (`192.168.2.254` OPNsense `opt4`, `192.168.2.1` Extreme, `192.168.2.2` GoodTop, `192.168.2.3` Horaco).
+- **Transit**: `192.168.2.0/24`. Rete di gestione switch e DNS Unbound (`192.168.2.254` OPNsense `opt4`, `192.168.2.2` GoodTop, `192.168.2.3` Horaco).
 - **DNS Primario Lab**: `192.168.2.254` (Unbound su OPNsense).
 
 ## 2. Regola d'Oro del DNS (Explicit Mapping)
@@ -48,12 +48,8 @@ Il Network Registry contiene anche la lista centralizzata dei domini di tracciam
 
 Per garantire la resilienza e facilitare il disaster recovery, le configurazioni dei dispositivi di rete gestiti devono essere salvate prima di ogni manutenzione fisica in `/Users/olindo/devices-backup/`.
 
-### A. Switch Core Extreme Networks (X620-X10)
-*   **IP Gestione**: `192.168.2.1` (VLAN 1 Default / Transit)
-*   **Accesso CLI / Automazione**: SSH porta `22` con autenticazione a chiavi (`~/.ssh/id_rsa_extreme`).
-*   **Gestione Ansible**: Moduli `extreme.exos` (vedere [[Ansible_Extreme_EXOS]]).
-*   **Backup Configurazione EXOS**: `save configuration primary` o esportazione automatizzata via Ansible.
-*   **Automazione Boot Porta 10 (SFP+ Recovery)**: Configurato script `/usr/local/cfg/autoexec.xsf` che richiama `/usr/local/cfg/bounce_port10.py` per eseguire un bounce SerDes dopo 15s al riavvio, risolvendo il boot delay del transceiver 10GBASE-T RJ45 verso GoodTop (vedere [[exos-port10-sfp-boot-recovery]]). Distribuito da `ansible/playbooks/infrastructure/exos_port10_boot_recovery.yml`.
+### A. Switch Core Extreme Networks (X620-X10) — DISMESSO (`2026-12-21`)
+*   Dismesso nell'ambito di [[extreme-decommission-pve2-x710-da4]] (ultimo dump salvato in `/Users/olindo/devices-backup/extreme-x620-running-2026-12-21.cfg`). Storico automazione EXOS: [[Ansible_Extreme_EXOS]].
 
 ### B. Switch Managed GoodTop (GT-ST024M) e Horaco (ZX-310S-8T2XS)
 *   **IP Gestione**: `192.168.2.2` (GoodTop Letto) e `192.168.2.3` (Horaco Server - Sala Server) (VLAN 1).

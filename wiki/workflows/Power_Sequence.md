@@ -1,6 +1,6 @@
 ---
 title: "Workflow: Safe Shutdown & Startup Sequence"
-last_updated: "2026-12-20"
+last_updated: "2026-12-21"
 confidence: "High"
 tags:
   - "#workflow"
@@ -20,11 +20,11 @@ Questa procedura garantisce la coerenza dei dati e l'idempotenza assoluta durant
 
 L'infrastruttura è governata da tre entrypoint principali che eseguono la convergenza dichiarativa:
 
-| Modalità Target | Script Eseguibile | Mattoni Atomici Eseguiti | Core (`pve-fw` + `Extreme`) | Storage TrueNAS | Compute (PVE + K8s) | OrbStack Failover | Notifiche Start & Stop |
+| Modalità Target | Script Eseguibile | Mattoni Atomici Eseguiti | Core (`pve-fw`) | Storage TrueNAS | Compute (PVE + K8s) | OrbStack Failover | Notifiche Start & Stop |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Full Lab (Tutto Attivo)** | [`lab_mode_full.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_full.sh) | 0. `ensure_core_network_on`<br>1. `ensure_storage_on`<br>2. `orbstack_failover` (`deactivate`)<br>3. `ensure_switch_on`<br>4. `ensure_compute_on`<br>5. `orbstack_failover` (`set_backend=full`)<br>6. `sync_bifrost_mcp_mode.py --mode full` | `pve-fw` **ONLINE**<br>`mcp-host` (`Bifrost` + `bge-m3-embed` + MCP) **H24**<br>`Extreme` **ONLINE** | **ONLINE** (ZFS sani, primary Extreme P8) | **ONLINE** (3 nodi Ready, uncordoned) | **STANDBY** | Start: Telegram<br>Stop: TG + Email HTML |
-| **Eco Lab (Solo TrueNAS)** | [`lab_mode_eco.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_eco.sh) | 0. `ensure_core_network_on`<br>1. `ensure_storage_on`<br>2. `orbstack_failover` (`deactivate`)<br>3. `ensure_compute_off`<br>4. `ensure_switch_off` (`verify_truenas_failover=true`)<br>5. `sync_bifrost_mcp_mode.py --mode eco` | `pve-fw` **ONLINE**<br>`mcp-host` (`Bifrost` + `bge-m3-embed` + MCP) **H24**<br>`Extreme` **OFFLINE** | **ONLINE** (failover `enp1s0f1np1` → `pve-fw` X710 P3) | **OFFLINE** (PVE e K8s spenti) | **STANDBY** | Start: Telegram<br>Stop: TG + Email HTML |
-| **Rack Dark (Tutto Spento)** | [`lab_mode_off.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_off.sh) | 0. `ensure_core_network_on`<br>1. `ensure_compute_off`<br>2. `orbstack_failover` (`sync_from_truenas`)<br>3. `ensure_storage_off`<br>4. `orbstack_failover` (`activate`)<br>5. `ensure_switch_off`<br>6. `sync_bifrost_mcp_mode.py --mode off` | `pve-fw` **ONLINE H24**<br>`mcp-host` (`Bifrost` + `bge-m3-embed` + MCP) **H24**<br>`Extreme` **OFFLINE** | **OFFLINE** (Bare metal spento) | **OFFLINE** (PVE e K8s spenti) | **ONLINE** (`10.10.20.100`: Hermes, Dozzle — usa Bifrost H24 su `10.10.20.10:4000`) | Start: Telegram<br>Stop: TG + Email HTML |
+| **Full Lab (Tutto Attivo)** | [`lab_mode_full.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_full.sh) | 0. `ensure_core_network_on`<br>1. `ensure_storage_on`<br>2. `orbstack_failover` (`deactivate`)<br>3. `ensure_compute_on`<br>4. `orbstack_failover` (`set_backend=full`)<br>5. `sync_bifrost_mcp_mode.py --mode full` | `pve-fw` **ONLINE**<br>`mcp-host` (`Bifrost` + `bge-m3-embed` + MCP) **H24** | **ONLINE** (ZFS sani, primario `pve2 P3`, failover `pve-fw nic3`) | **ONLINE** (3 nodi Ready, uncordoned; `pve2` Hub 10G) | **STANDBY** | Start: Telegram<br>Stop: TG + Email HTML |
+| **Eco Lab (Solo TrueNAS)** | [`lab_mode_eco.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_eco.sh) | 0. `ensure_core_network_on`<br>1. `ensure_storage_on`<br>2. `orbstack_failover` (`deactivate`)<br>3. `ensure_compute_off`<br>4. Verifica failover `TrueNAS bond0` (`pve-fw nic3`)<br>5. `sync_bifrost_mcp_mode.py --mode eco` | `pve-fw` **ONLINE**<br>`mcp-host` (`Bifrost` + `bge-m3-embed` + MCP) **H24** | **ONLINE** (failover `enp1s0f1np1` → `pve-fw` X710 P3) | **OFFLINE** (PVE e K8s spenti) | **STANDBY** | Start: Telegram<br>Stop: TG + Email HTML |
+| **Rack Dark (Tutto Spento)** | [`lab_mode_off.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_off.sh) | 0. `ensure_core_network_on`<br>1. `ensure_compute_off`<br>2. `orbstack_failover` (`sync_from_truenas`)<br>3. `ensure_storage_off`<br>4. `orbstack_failover` (`activate`)<br>5. `sync_bifrost_mcp_mode.py --mode off` | `pve-fw` **ONLINE H24**<br>`mcp-host` (`Bifrost` + `bge-m3-embed` + MCP) **H24** | **OFFLINE** (Bare metal spento) | **OFFLINE** (PVE e K8s spenti) | **ONLINE** (`10.10.20.100`: Hermes, Dozzle — usa Bifrost H24 su `10.10.20.10:4000`) | Start: Telegram<br>Stop: TG + Email HTML |
 
 ---
 

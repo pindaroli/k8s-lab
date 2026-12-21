@@ -51,7 +51,6 @@ fi
 # ==============================================================================
 PVE_FW_HOST="192.168.100.2"
 OPNSENSE_HOST="192.168.100.1"
-EXTREME_HOST="192.168.2.1"
 TRUENAS_HOST="10.10.20.50"
 PVE1_HOST="10.10.10.11"
 PVE2_HOST="10.10.10.21"
@@ -89,7 +88,6 @@ _probe() {
 _probe "pve_fw_web" "$PVE_FW_HOST" 8006 &
 _probe "pve_fw_ssh" "$PVE_FW_HOST" 22 &
 _probe "opnsense_web" "$OPNSENSE_HOST" 443 &
-_probe "extreme_ssh" "$EXTREME_HOST" 22 &
 _probe "tn_ssh" "$TRUENAS_HOST" 22 &
 _probe "tn_web" "$TRUENAS_HOST" 443 &
 _probe "pve1" "$PVE1_HOST" 8006 &
@@ -102,7 +100,6 @@ wait
 PVE_FW_WEB=$(cat "$TMP_DIR/pve_fw_web" 2>/dev/null || echo "0")
 PVE_FW_SSH=$(cat "$TMP_DIR/pve_fw_ssh" 2>/dev/null || echo "0")
 OPNSENSE_UP=$(cat "$TMP_DIR/opnsense_web" 2>/dev/null || echo "0")
-EXTREME_UP=$(cat "$TMP_DIR/extreme_ssh" 2>/dev/null || echo "0")
 TN_SSH=$(cat "$TMP_DIR/tn_ssh" 2>/dev/null || echo "0")
 
 PVE_FW_UP=false
@@ -110,19 +107,6 @@ if [ "$PVE_FW_WEB" = "1" ] || [ "$PVE_FW_SSH" = "1" ]; then
     PVE_FW_UP=true
 fi
 
-EXTREME_POWER_CONTROL_ENABLED=$(python3 -c '
-import json
-try:
-    d = json.load(open("rete.json"))
-    for n in d.get("nodi", []):
-        if n.get("id") == "extreme":
-            print("true" if n.get("power_control", {}).get("enabled", False) else "false")
-            break
-    else:
-        print("false")
-except Exception:
-    print("false")
-' 2>/dev/null || echo "false")
 TN_WEB=$(cat "$TMP_DIR/tn_web" 2>/dev/null || echo "0")
 PVE1_UP=$(cat "$TMP_DIR/pve1" 2>/dev/null || echo "0")
 PVE2_UP=$(cat "$TMP_DIR/pve2" 2>/dev/null || echo "0")
@@ -199,17 +183,13 @@ fi
 declare -a CONTRADICTIONS=()
 declare -a INFO_NOTES=()
 
-# 0. Controlli Core Network (pve-fw + OPNsense) & Switch Extreme
+# 0. Controlli Core Network (pve-fw + OPNsense)
 if [ "$PVE_FW_UP" = false ]; then
     CONTRADICTIONS+=("Host Firewall pve-fw ($PVE_FW_HOST) è offline")
 fi
 
 if [ "$OPNSENSE_UP" = "0" ]; then
     CONTRADICTIONS+=("Firewall OPNsense ($OPNSENSE_HOST:443) è offline")
-fi
-
-if [ "$PVE_STATE" != "ALL_DOWN" ] && [ "$EXTREME_UP" = "0" ]; then
-    CONTRADICTIONS+=("Nodi Compute PVE accesi ma Switch Core Extreme ($EXTREME_HOST:22) è offline")
 fi
 
 # 1. Controlli PVE e Storage
@@ -268,32 +248,16 @@ FINAL_STATUS="INCONGRUENTE"
 if [ ${#CONTRADICTIONS[@]} -eq 0 ]; then
     # Verifica FULL
     if [ "$STORAGE_UP" = true ] && [ "$PVE_STATE" = "ALL_UP" ] && [ "$K8S_STATE" = "ALL_UP" ] && \
-       [ "$EXTREME_UP" = "1" ] && [ "$ORBSTACK_ACTIVE" = false ] && [ "$DNS_HOME_INTERNAL" = "$TRAEFIK_VIP" ]; then
+       [ "$ORBSTACK_ACTIVE" = false ] && [ "$DNS_HOME_INTERNAL" = "$TRAEFIK_VIP" ]; then
         FINAL_STATUS="FULL"
     # Verifica ECO
     elif [ "$STORAGE_UP" = true ] && [ "$PVE_STATE" = "ALL_DOWN" ] && [ "$K8S_STATE" = "ALL_DOWN" ] && \
          [ "$ORBSTACK_ACTIVE" = false ] && [ "$DNS_HOME_INTERNAL" = "$TRUENAS_HOST" ]; then
-        if [ "$EXTREME_POWER_CONTROL_ENABLED" = "true" ] && [ "$EXTREME_UP" = "1" ]; then
-            CONTRADICTIONS+=("Switch Extreme ancora acceso in modalità ECO nonostante presa smart abilitata")
-            FINAL_STATUS="INCONGRUENTE"
-        else
-            FINAL_STATUS="ECO"
-            if [ "$EXTREME_UP" = "1" ]; then
-                INFO_NOTES+=("Switch Extreme ONLINE (gestione manuale: spegnibile per risparmio energetico)")
-            fi
-        fi
+        FINAL_STATUS="ECO"
     # Verifica OFF
     elif [ "$STORAGE_UP" = false ] && [ "$PVE_STATE" = "ALL_DOWN" ] && [ "$K8S_STATE" = "ALL_DOWN" ] && \
          [ "$ORBSTACK_ACTIVE" = true ] && [ "$DNS_HOME_INTERNAL" = "$MAC_STUDIO_IP" ]; then
-        if [ "$EXTREME_POWER_CONTROL_ENABLED" = "true" ] && [ "$EXTREME_UP" = "1" ]; then
-            CONTRADICTIONS+=("Switch Extreme ancora acceso in modalità OFF nonostante presa smart abilitata")
-            FINAL_STATUS="INCONGRUENTE"
-        else
-            FINAL_STATUS="OFF"
-            if [ "$EXTREME_UP" = "1" ]; then
-                INFO_NOTES+=("Switch Extreme ONLINE (gestione manuale: spegnibile per risparmio energetico)")
-            fi
-        fi
+        FINAL_STATUS="OFF"
     else
         FINAL_STATUS="INCONGRUENTE"
         CONTRADICTIONS+=("I componenti non soddisfano interamente i requisiti di alcuno stato canonico (FULL, ECO, OFF)")
@@ -307,7 +271,6 @@ if [ "$VERBOSE" = true ]; then
     echo "--- DETTAGLIO CONTROLLI HOMELAB ---"
     echo "Core Firewall pve-fw ($PVE_FW_HOST): WebUI=$PVE_FW_WEB, SSH=$PVE_FW_SSH -> $([ "$PVE_FW_UP" = true ] && echo "ONLINE" || echo "OFFLINE")"
     echo "OPNsense ($OPNSENSE_HOST:443): $([ "$OPNSENSE_UP" = "1" ] && echo "ONLINE" || echo "OFFLINE")"
-    echo "Switch Extreme ($EXTREME_HOST:22): $([ "$EXTREME_UP" = "1" ] && echo "ONLINE" || echo "OFFLINE") (smart_plug=$EXTREME_POWER_CONTROL_ENABLED)"
     echo "Storage TrueNAS ($TRUENAS_HOST): SSH=$TN_SSH, WebUI=$TN_WEB -> $([ "$STORAGE_UP" = true ] && echo "ONLINE" || echo "OFFLINE")"
     echo "Hypervisors PVE compute: pve1=$PVE1_UP, pve2=$PVE2_UP -> $PVE_STATE ($PVE_ONLINE_COUNT/2)"
     echo "Kubernetes Talos: API VIP ($K8S_VIP)=$K8S_VIP_UP, Ingress VIP ($TRAEFIK_VIP)=$TRAEFIK_VIP_UP -> $K8S_STATE"

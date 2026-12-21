@@ -45,7 +45,7 @@ echo "📄 Log di sessione: $LOG_FILE"
 echo ""
 
 if is_root_procedure; then
-    send_telegram "🚀 <b>Avvio ${PROCEDURE_NAME}</b>%0AConvergenza verso modalità Eco: Core Network -> TrueNAS ONLINE -> Failback OrbStack -> Spegnimento K8s/PVE -> Switch Extreme OFF..." "Homelab Mode"
+    send_telegram "🚀 <b>Avvio ${PROCEDURE_NAME}</b>%0AConvergenza verso modalità Eco: Core Network -> TrueNAS ONLINE -> Failback OrbStack -> Spegnimento K8s/PVE -> Verifica failover TrueNAS su pve-fw..." "Homelab Mode"
 fi
 
 # PRE-FLIGHT: CORE NETWORK OOB & FIREWALL H24 (pve-fw + OPNsense)
@@ -64,9 +64,10 @@ ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/orbst
 echo "▶️  [Fase 3/4] Esecuzione: ensure_compute_off..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_compute_off.yml
 
-# FASE 4: SALVATAGGIO CONFIG EXOS, SPEGNIMENTO EXTREME & CHECK FAILOVER BOND0 TRUENAS
-echo "▶️  [Fase 4/4] Esecuzione: ensure_switch_off (verify_truenas_failover=true)..."
-ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_switch_off.yml -e verify_truenas_failover=true
+# FASE 4: VERIFICA FAILOVER BOND0 TRUENAS SU PVE-FW X710 P3 (NIC3)
+echo "▶️  [Fase 4/4] Verifica failover active-backup TrueNAS bond0 su enp1s0f1np1 (pve-fw nic3)..."
+ssh -o BatchMode=yes -o ConnectTimeout=5 olindo@10.10.20.50 'cat /proc/net/bonding/bond0' | grep -q 'Currently Active Slave: enp1s0f1np1'
+echo "✅ TrueNAS bond0 attivo su enp1s0f1np1 (pve-fw X710 P3)."
 
 # SYNC BIFROST MCP GATEWAY -> ECO
 echo "🔌 [Bifrost MCP] Sincronizzazione server MCP attivi -> ECO..."
@@ -74,8 +75,8 @@ python3 "${SCRIPT_DIR}/sync_bifrost_mcp_mode.py" --mode eco
 
 # NOTIFICA FINALE RIASSUNTIVA DI SUCCESSO
 if is_root_procedure; then
-    send_telegram "🎉 <b>${PROCEDURE_NAME} Completato!</b>%0AHomelab in modalità ECO: pve-fw/OPNsense &amp; TrueNAS attivi (failover X710 P3 verificato), K8s/PVE e Extreme disattivati." "Homelab Mode"
-    stop_table="<tr><td><b>Modalità:</b></td><td>ECO LAB (Risparmio Energetico)</td></tr><tr><td><b>Core Firewall (pve-fw):</b></td><td>ONLINE (192.168.100.2 + OPNsense 192.168.100.1)</td></tr><tr><td><b>Storage TrueNAS:</b></td><td>ONLINE (10.10.20.50, failover bond0 su pve-fw X710 P3, MCP Fleet, Hermes)</td></tr><tr><td><b>Failover OrbStack:</b></td><td>STANDBY (Stato Hermes sincronizzato su TrueNAS e container locali spenti)</td></tr><tr><td><b>Switch Core Extreme:</b></td><td>OFFLINE (EXOS config salvata, alimentazione disattivata)</td></tr><tr><td><b>Hypervisor PVE:</b></td><td>OFFLINE (pve1, pve2 spenti; pve-fw H24 online)</td></tr><tr><td><b>Kubernetes:</b></td><td>OFFLINE (Cluster Talos disattivato)</td></tr>"
+    send_telegram "🎉 <b>${PROCEDURE_NAME} Completato!</b>%0AHomelab in modalità ECO: pve-fw/OPNsense &amp; TrueNAS attivi (failover X710 P3 verificato), K8s/PVE disattivati." "Homelab Mode"
+    stop_table="<tr><td><b>Modalità:</b></td><td>ECO LAB (Risparmio Energetico)</td></tr><tr><td><b>Core Firewall (pve-fw):</b></td><td>ONLINE (192.168.100.2 + OPNsense 192.168.100.1)</td></tr><tr><td><b>Storage TrueNAS:</b></td><td>ONLINE (10.10.20.50, failover bond0 su pve-fw X710 P3, MCP Fleet, Hermes)</td></tr><tr><td><b>Failover OrbStack:</b></td><td>STANDBY (Stato Hermes sincronizzato su TrueNAS e container locali spenti)</td></tr><tr><td><b>Hypervisor PVE:</b></td><td>OFFLINE (pve1, pve2 spenti; pve-fw H24 online)</td></tr><tr><td><b>Kubernetes:</b></td><td>OFFLINE (Cluster Talos disattivato)</td></tr>"
     stop_html="$(build_html_email_template "🎉" "Completato: ${PROCEDURE_NAME}" "Homelab Mode Orchestration" "SUCCESSO" "#10b981" "$stop_table")"
     send_summary_email "$DEFAULT_EMAIL_RECIPIENT" "✅ [SUCCESS] ${PROCEDURE_NAME}" "$stop_html" "${PROCEDURE_NAME} completato con successo"
     complete_procedure_scope

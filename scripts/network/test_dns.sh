@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # DNS Health Check per homelab (OPNsense Unbound)
 # =============================================================================
-# Resolver: OPNsense Unbound @ 10.10.20.254
+# Resolver: OPNsense Unbound @ 192.168.2.254 (gw-transit)
 # Fonte verità: rete.json
 # =============================================================================
 
@@ -11,7 +11,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 RETE_JSON="${RETE_JSON_PATH:-$ROOT_DIR/rete.json}"
 
-RESOLVER=$(python3 -c "import json; print(next(n for n in json.load(open('${RETE_JSON}'))['nodi'] if n['id'] in ['extreme', 'switch10g'] and n.get('status')!='dismesso')['dns_server'])")
+RESOLVER=$(python3 -c "import json; opn=next(n for n in json.load(open('${RETE_JSON}'))['nodi'] if n['id']=='opnsense'); li=next(i for p in opn['ports'] for i in p.get('logical_interfaces',[]) if i.get('name')=='gw-transit'); print(li['ip'])")
 DOMAIN="pindaroli.org"
 TRAEFIK_VIP="10.10.20.56"
 

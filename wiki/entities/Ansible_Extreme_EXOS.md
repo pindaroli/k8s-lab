@@ -1,15 +1,21 @@
 ---
-title: "Ansible Extreme EXOS Automation"
-last_updated: "2026-08-06"
+title: "Ansible Extreme EXOS Automation (DEPRECATO / ARCHIVIATO)"
+last_updated: "2026-12-21"
 confidence: "High"
+status: archived
+certified_for_ai: false
 tags:
   - "#ansible"
   - "#network"
   - "#exos"
   - "#extreme"
+  - "#archived"
 provenance:
   - "ansible/requirements.yml"
+  - "plans/extreme-decommission-pve2-x710-da4.md"
 ---
+
+> [!NOTE] Entità archiviata/deprecata il `2026-12-21`: lo switch **Extreme Networks X620-X10** è stato dismesso nell'ambito di [[extreme-decommission-pve2-x710-da4]] (playbook EXOS rimossi).
 
 # Ansible Extreme EXOS Automation (`extreme.exos`)
 

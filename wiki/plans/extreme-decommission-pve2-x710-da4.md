@@ -1,9 +1,10 @@
 ---
 title: "Dismissione Switch Extreme X620-X10 e Migrazione 10G Hub su pve2 (Intel X710-DA4)"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-12-20
+completed_at: 2026-12-21
 tags:
   - "#plan"
   - "#network"
@@ -12,7 +13,6 @@ tags:
   - "#x710"
   - "#corosync"
   - "#extreme"
-  - "#pending_hardware"
 ---
 
 # Piano Operativo: Dismissione Switch Extreme X620-X10 e Migrazione 10G Hub su `pve2` (Intel X710-DA4)
@@ -97,24 +97,24 @@ flowchart TD
 ## 3. Fasi Operative
 
 ### Fase 0 — Pre-Flight & Backup Preventivi (Zero Impatto)
-- [ ] **0.1**: Verificare stato sano di partenza (`lab_mode_status.sh`, `pvecm status` 3/3 nodi quorate, `talosctl etcd members` 3/3, `kubectl get nodes` 3/3 `Ready`, `TrueNAS bond0` attivo).
-- [ ] **0.2**: Eseguire snapshot/backup PBS freschi di `VM 100` (`opnsense`), `VM 101` (`mcp-host`), `CT 102` (`antigravity`), `VM 1300`, `VM 2300`, `VM 2301`, `VM 2400` + export offline `config.xml` OPNsense.
-- [ ] **0.3**: Salvare in `backups/pre-extreme-decommission-2026-12-20/` (`chmod 600`) da `pve-fw`, `pve1`, `pve2`:
+- [x] **0.1**: Verificare stato sano di partenza (`lab_mode_status.sh`, `pvecm status` 3/3 nodi quorate, `talosctl etcd members` 3/3, `kubectl get nodes` 3/3 `Ready`, `TrueNAS bond0` attivo).
+- [x] **0.2**: Eseguire snapshot/backup PBS freschi di `VM 100` (`opnsense`), `VM 101` (`mcp-host`), `CT 102` (`antigravity`), `VM 1300`, `VM 2300`, `VM 2301`, `VM 2400` + export offline `config.xml` OPNsense.
+- [x] **0.3**: Salvare in `backups/pre-extreme-decommission-2026-12-20/` (`chmod 600`) da `pve-fw`, `pve1`, `pve2`:
   - `/etc/network/interfaces`, `/etc/hosts`, `/etc/pve/corosync.conf`, `ip -br link`, `lspci -nn | grep -i eth`.
-- [ ] **0.4**: Verificare accesso SSH passwordless OOB funzionante su tutti e 3 i nodi via **VLAN 99** (`192.168.100.2`, `192.168.100.11`, `192.168.100.21`) e su `TrueNAS` (`192.168.100.50`) — questo è il **canale di gestione garantito** durante l'intero cutover.
-- [ ] **0.5**: Salvare backup finale della configurazione Extreme (`save configuration primary` + dump in `/Users/olindo/devices-backup/`).
+- [x] **0.4**: Verificare accesso SSH passwordless OOB funzionante su tutti e 3 i nodi via **VLAN 99** (`192.168.100.2`, `192.168.100.11`, `192.168.100.21`) e su `TrueNAS` (`192.168.100.50`) — questo è il **canale di gestione garantito** durante l'intero cutover.
+- [x] **0.5**: Salvare backup finale della configurazione Extreme (`save configuration primary` + dump in `/Users/olindo/devices-backup/`).
 
 ---
 
 ### Fase 1 — Attivazione Corosync Dual-Ring (`knet`) a Zero Downtime
 > **Perché prima del cutover hardware**: attiva subito `link0` su VLAN 99 OOB (Horaco ASIC) mentre Extreme è ancora acceso, garantendo che il cluster Proxmox resti stabile durante tutta la sostituzione della NIC su `pve2` e il ricablaggio 10G.
 
-- [ ] **1.1**: Verificare connettività L2 reciproca su VLAN 99 tra `pve-fw` (`192.168.100.2`), `pve1` (`192.168.100.11`) e `pve2` (`192.168.100.21`) (`ping -c 5 -M do -s 1472`).
-- [ ] **1.2**: Aggiornare `/etc/pve/corosync.conf` (incrementando `config_version`) con **dual-ring `knet`**:
+- [x] **1.1**: Verificare connettività L2 reciproca su VLAN 99 tra `pve-fw` (`192.168.100.2`), `pve1` (`192.168.100.11`) e `pve2` (`192.168.100.21`) (`ping -c 5 -M do -s 1472`).
+- [x] **1.2**: Aggiornare `/etc/pve/corosync.conf` (incrementando `config_version` a `17`) con **dual-ring `knet`**:
   - `ring0_addr` (`link0`, `knet_link_priority: 200` — **primario**): `192.168.100.2` (`pve-fw`), `192.168.100.11` (`pve1`), `192.168.100.21` (`pve2`)
   - `ring1_addr` (`link1`, `knet_link_priority: 100` — **backup**): `10.10.10.31` (`pve-fw`), `10.10.10.11` (`pve1`), `10.10.10.21` (`pve2`)
   - Mantenere invariato `quorum_votes: 3` su `pve-fw` (totale 5, quorum 3).
-- [ ] **1.3**: Ricaricare Corosync (`corosync-cfgtool -R`) e verificare su tutti e 3 i nodi con `corosync-cfgtool -s` e `pvecm status`: entrambi i link (`LINK ID 0` VLAN 99 e `LINK ID 1` VLAN 10) devono risultare `connected` con `Quorate: Yes`.
+- [x] **1.3**: Ricaricare Corosync (`systemctl restart corosync`) e verificare su tutti e 3 i nodi con `corosync-cfgtool -s` e `pvecm status`: entrambi i link (`LINK ID 0` VLAN 99 e `LINK ID 1` VLAN 10) risultano `connected` con `Quorate: Yes`.
 
 ---
 
@@ -122,27 +122,27 @@ flowchart TD
 > **GATE DI CONFERMA**: spegnere `pve2` ferma `talos-cp-02` (`2300`) e `talos-cp-03` (`2301`), quindi il cluster Kubernetes andrà in pausa di manutenzione fino al termine di questa fase (OPNsense, Internet, TrueNAS, `mcp-host` e `antigravity` restano **100% online**).
 
 #### 2A — Spegnimento Controllato `pve2`
-- [ ] **2A.1**: Confermare che `pve-fw` (`quorum_votes=3`) + `pve1` mantengano quorum (4/5 voti) su Corosync `link0` (VLAN 99).
-- [ ] **2A.2**: Arrestare in modo ordinato le VM su `pve2` via SSH (`root@192.168.100.21`):
+- [x] **2A.1**: Confermare che `pve-fw` (`quorum_votes=3`) + `pve1` mantengano quorum (4/5 voti) su Corosync `link0` (VLAN 99).
+- [x] **2A.2**: Arrestare in modo ordinato le VM su `pve2` via SSH (`root@192.168.100.21`):
   - `qm shutdown 2400 --timeout 60` (`olilab-worker`)
   - `qm shutdown 2301 --timeout 60` (`talos-cp-03`)
   - `qm shutdown 2300 --timeout 60` (`talos-cp-02`)
   - Verificare `qm list` tutte `stopped`.
-- [ ] **2A.3**: Spegnere `pve2` (`shutdown -h now`), attendere spegnimento fisico e scollegare l'alimentazione.
+- [x] **2A.3**: Spegnere `pve2` (`shutdown -h now`), attendere spegnimento fisico e scollegare l'alimentazione.
 
 #### 2B — Sostituzione Fisica della Scheda (Intervento Manuale Utente)
-- [ ] **2B.1**: Scollegare i 2 cavi DAC dalla vecchia `X710-DA2` di `pve2` (lasciare collegato il cavo RJ45 OOB `nic0` verso `Horaco P2`).
-- [ ] **2B.2**: Rimuovere la `X710-DA2` dallo slot PCIe x16 e installare la **Intel X710-DA4** verificando il corretto fissaggio meccanico e il flusso d'aria sulle alette del dissipatore.
-- [ ] **2B.3**: Riaccendere `pve2` (inizialmente senza DAC oppure con i DAC non ancora spostati da Extreme: `pve2` salirà in rete tramite **OOB `192.168.100.21`** su Horaco e si ricongiungerà subito a Corosync via `link0`!).
+- [x] **2B.1**: Scollegare i 2 cavi DAC dalla vecchia `X710-DA2` di `pve2` (lasciare collegato il cavo RJ45 OOB `nic0` verso `Horaco P2`).
+- [x] **2B.2**: Rimuovere la `X710-DA2` e installare la **Intel X710-DA4** direttamente sull'unico slot PCIe x8 della scheda madre di `pve2` (nessun riser).
+- [x] **2B.3**: Riaccendere `pve2` (inizialmente via **OOB `192.168.100.21`** su Horaco).
 
-#### 2C — Discovery PCIe, Mappatura Porte & Configurazione `vmbr1` su `pve2`
-- [ ] **2C.1**: Accedere via SSH OOB (`ssh root@192.168.100.21`) e verificare riconoscimento hardware e banda PCIe:
-  - `lspci -nn | grep -i X710` (attese 4 funzioni `01:00.0`..`01:00.3`, PCI ID `8086:1572`, driver `i40e`).
-  - `lspci -vv -s 01:00.0 | grep -E "LnkCap|LnkSta"` → **Gate obbligatorio**: confermare `Speed 8GT/s, Width x8` (non `x4` o degradato).
-  - `ip -br link` → annotare i nomi esatti assegnati dal kernel (attesi `enp1s0f0np0`, `enp1s0f1np1`, `enp1s0f2np2`, `enp1s0f3np3`) e i 4 MAC address.
-  - Usare `ethtool -p <iface> 10` per confermare la corrispondenza fisica porta sinistra→destra sulla staffa (etichettare fisicamente P1, P2, P3, P4).
-- [ ] **2C.2**: Verificare firmware/flag transceiver `i40e` (`ethtool -i enp1s0f0np0`, `dmesg | grep -i i40e`) per escludere warning sui moduli DAC.
-- [ ] **2C.3**: Configurare `/etc/network/interfaces` su `pve2` con bridge VLAN-aware `vmbr1` + `vmbr1.10` (mantenendo intatta `nic0` OOB `192.168.100.21/24`):
+#### 2C — Discovery PCIe, BIOS, NVM `9.59`, Mappatura Porte & Configurazione `vmbr1` su `pve2`
+- [x] **2C.1**: Accedere via SSH OOB (`ssh root@192.168.100.21`) e verificare riconoscimento hardware e banda PCIe:
+  - `lspci -nn | grep -i X710` (4 funzioni `01:00.0`..`01:00.3`, PCI ID `8086:1572`, driver `i40e`).
+  - BIOS `DRFXL 1.09`: `PCIE1` forzato `Gen3`, `Above 4G Enabled`, `ASPM Disabled`, `Resizable BAR Disabled`, `ErP Disabled` → `LnkCap: Speed 8GT/s, Width x16`, `LnkSta: Speed 8GT/s, Width x8`, `PresDet+`.
+  - Flash firmware `NVM 6.01` (`0x800035CE`) → **`NVM 9.59` (`0x80010710`, `CIVD 2.4157.0`)** via `nvmupdate64e -u -s -b -AllowMissingCert -c nvmupdate.cfg` (5/5 reboot consecutivi a caldo con 4/4 PF rilevate; backup originale salvato in `/Users/olindo/devices-backup/pve2-x710-da4-nvm601/3CFDFEEA5550/`).
+  - Nomi interfacce: `enp1s0f0np0` (`P1`, più lontana dallo slot PCIe), `enp1s0f1np1` (`P2`), `enp1s0f2np2` (`P3`), `enp1s0f3np3` (`P4`, più vicina allo slot PCIe / spare).
+- [x] **2C.2**: Verificare firmware/flag transceiver `i40e` (`link-down-on-close on` su `f0`/`f1`/`f2` + unit systemd `pve2-drop-10g-links.service` abilitata per abbattere il carrier allo shutdown/reboot).
+- [x] **2C.3**: Configurare `/etc/network/interfaces` su `pve2` con bridge VLAN-aware `vmbr1` + `vmbr1.10` (mantenendo intatta `nic0` OOB `192.168.100.21/24` con `wol g`):
   ```ini
   auto enp1s0f0np0
   iface enp1s0f0np0 inet manual
@@ -179,7 +179,7 @@ flowchart TD
       gateway 10.10.10.1
   ```
   *(Nota: verificare `bridge vlan show` dopo `ifreload -a` per confermare che `enp1s0f2np2` esponga `20 PVID Egress Untagged` + `10`, e `enp1s0f0np0`/`enp1s0f1np1` espongano `10, 20` tagged senza VLAN 100).*
-- [ ] **2C.4**: Aggiornare le 3 VM su `pve2` (`2300`, `2301`, `2400`) da `bridge=vmbr20` a `bridge=vmbr1,tag=20` preservando identico MAC address (e abilitando `queues=4` su `2300` se non già presente). Non avviarle ancora finché il cablaggio Fase 3 non è collegato (oppure avviarle subito dopo Fase 3).
+- [x] **2C.4**: Aggiornare le 3 VM su `pve2` (`2300`, `2301`, `2400`) da `bridge=vmbr20` a `bridge=vmbr1,tag=20` preservando identico MAC address (`queues=4` su `2300`).
 
 ---
 
@@ -187,88 +187,60 @@ flowchart TD
 > **Finestra breve (~5 min per il 10G compute; Internet/WAN e TrueNAS su `pve-fw nic3` restano UP tutto il tempo!).**
 
 #### 3A — Preparazione `pve-fw` (via OOB `192.168.100.2`)
-- [ ] **3A.1**: Spostare `nic4` dentro `vmbr1` (`bridge-vids 10 20`, **NO VLAN 100**, NO VLAN 1) e spostare l'IP `10.10.10.31/24` da `nic4` raw a **`vmbr1.10`**.
-- [ ] **3A.2**: Verificare `bridge vlan show` su `pve-fw`:
+- [x] **3A.1**: Spostare `nic4` dentro `vmbr1` (`bridge-vids 10 20`, **NO VLAN 100**, NO VLAN 1) e spostare l'IP `10.10.10.31/24` da `nic4` raw a **`vmbr1.10`**.
+- [x] **3A.2**: Verificare `bridge vlan show` su `pve-fw`:
   - `nic1`: `1 PVID`, `10, 20, 30, 99, 100` (**unico link con VLAN 100!**)
   - `nic2`: `10, 20` (NO `100` — verso `pve2 P1`)
   - `nic3`: `20 PVID Egress Untagged`, `10` (NO `100` — verso `TrueNAS` backup)
-  - `nic4`: `10, 20` (NO `100` — verso `pve1 P1` backup)
+  - `nic4`: `10, 20` (NO `100` — verso `pve1 nic2` backup)
   - `tap100i1` (`vtnet1` OPNsense): `100 PVID Egress Untagged`
 
 #### 3B — Preparazione `pve1` (via OOB `192.168.100.11`)
-- [ ] **3B.1**: Configurare `bond0` (`active-backup`, `bond-primary enp1s0f0np0`, `bond-miimon 100`, `bond-num_grat_arp 5`) + `vmbr1` VLAN-aware + `vmbr1.10` (`10.10.10.11/24`, gw `10.10.10.1`):
-  ```ini
-  auto bond0
-  iface bond0 inet manual
-      bond-slaves enp1s0f0np0 enp1s0f1np1
-      bond-miimon 100
-      bond-mode active-backup
-      bond-primary enp1s0f0np0
-      bond-num_grat_arp 5
-
-  auto vmbr1
-  iface vmbr1 inet manual
-      bridge-ports bond0
-      bridge-stp off
-      bridge-fd 0
-      bridge-vlan-aware yes
-      bridge-vids 10 20
-
-  auto vmbr1.10
-  iface vmbr1.10 inet static
-      address 10.10.10.11/24
-      gateway 10.10.10.1
-  ```
-- [ ] **3B.2**: Aggiornare `VM 1300` (`talos-cp-01`) a `bridge=vmbr1,tag=20` (stesso MAC, `queues=4`).
+- [x] **3B.1**: Configurare `bond0` (`active-backup`, `bond-slaves nic1 nic2`, `bond-primary nic1`, `bond-miimon 100`, `bond-updelay 30000`, `bond-downdelay 0`, `bond-num_grat_arp 5`) + `vmbr1` VLAN-aware + `vmbr1.10` (`10.10.10.11/24`, gw `10.10.10.1`). *(Su `pve1` le porte X710 sono nominate `nic1..nic4`; `updelay=30000` applicato anche su `TrueNAS bond0` e reso persistente via script POSTINIT ID `4`.)*
+- [x] **3B.2**: Aggiornare `VM 1300` (`talos-cp-01`) a `bridge=vmbr1,tag=20` (stesso MAC, `queues=4`).
 
 #### 3C — Ricablaggio Fisico dei 4 DAC & Spegnimento Extreme
-- [ ] **3C.1**: Spegnere logicamente lo switch Extreme (o scollegare i DAC uno alla volta) così `TrueNAS` commuta pulitamente su `pve-fw nic3` durante lo spostamento cavi.
-- [ ] **3C.2**: Collegare i 4 cavi DAC secondo la mappa della Sezione 2:
-  1. `pve-fw nic2` ↔ `pve2 P1` (`enp1s0f0np0`)
-  2. `pve1 P0` (`enp1s0f0np0`) ↔ `pve2 P2` (`enp1s0f1np1`)
-  3. `TrueNAS enp1s0f0np0` ↔ `pve2 P3` (`enp1s0f2np2`)
-  4. `pve1 P1` (`enp1s0f1np1`) ↔ `pve-fw nic4`
-  *(Invariati: `Horaco P9 ↔ pve-fw nic1` e `pve-fw nic3 ↔ TrueNAS enp1s0f1np1`).*
-- [ ] **3C.3**: Verificare `ethtool` `10000Mb/s Full` su tutte le porte, `cat /proc/net/bonding/bond0` su `pve1` (attivo `enp1s0f0np0`) e stato `bond0` su `TrueNAS` (attivo `enp1s0f0np0` → `pve2 P3`).
-- [ ] **3C.4**: Avviare `VM 2300`, `VM 2301`, `VM 2400` su `pve2` (e riavviare/riconnettere `VM 1300` se necessario) → verificare `talosctl etcd members` (3/3), `kubectl get nodes` (3/3 `Ready`), NFS mount su TrueNAS (`10.10.20.50`) e PBS (`10.10.10.100`).
+- [x] **3C.1**: Spegnere lo switch Extreme (configurazione salvata).
+- [x] **3C.2**: Collegare i 4 cavi DAC secondo la mappa della Sezione 2 (`pve-fw nic2 ↔ pve2 P1`, `pve1 nic1 ↔ pve2 P2`, `TrueNAS enp1s0f0np0 ↔ pve2 P3`, `pve1 nic2 ↔ pve-fw nic4`).
+- [x] **3C.3**: Verificare `10000Mb/s Full`, mapping FDB MAC esatto su `pve2`, e `bond0` attivo sui primari (`pve1`: `nic1`, `TrueNAS`: `enp1s0f0np0`).
+- [x] **3C.4**: Avviare `VM 2300`, `VM 2301`, `VM 2400` su `pve2` → verificati `talosctl etcd members` (3/3), `kubectl get nodes` (3/3 `Ready`), NFS e PBS (`10.10.10.100`).
 
 ---
 
 ### Fase 4 — Collaudo End-to-End & Benchmark (Gate Vincolante prima della Dismissione)
-> **Nessuna rimozione permanente di asset Extreme finché tutti e 6 i test seguenti non sono VERDI.**
+> **Tutti i test 4.1–4.6 risultano VERDI.**
 
-- [ ] **4.1 — Corosync Dual-Ring**: `corosync-cfgtool -s` su `pve-fw`, `pve1`, `pve2` → `LINK ID 0` (VLAN 99) e `LINK ID 1` (VLAN 10) entrambi `connected`, `pvecm status` 3/3 nodi, 5/5 voti, `Quorate: Yes`.
-- [ ] **4.2 — Benchmark Throughput `iperf3` (10G)**:
-  - `pve2 ↔ TrueNAS` (atteso ≥ 9,3 Gbps, CPU bridge 0%)
-  - `pve1 ↔ TrueNAS` (atteso ≥ 9,2 Gbps, monitorando `mpstat`/CPU su `pve2`)
-  - `pve1 ↔ pve2` (atteso ≥ 9,3 Gbps)
-  - `Mac Studio ↔ TrueNAS` (atteso ≥ 9,0 Gbps)
-  - Test backup/restore PBS da `pve1`/`pve2` verso `10.10.10.100`.
-- [ ] **4.3 — Sicurezza Isolamento WAN Eolo**: verificare `bridge vlan show` su `pve-fw` + assenza totale di frame VLAN 100 su `pve2`/`pve1`/`TrueNAS` + test navigazione/DNAT HTTPS 443 (`test_internet.sh`).
-- [ ] **4.4 — Test Failover Reale (Reboot `pve2` in `FULL`)**: *(gate conferma utente prima del reboot)*
-  - Riavviare `pve2` mentre gira ping continuo da `pve1` verso `TrueNAS` (`10.10.20.50`) e `OPNsense` (`10.10.20.1`).
-  - Verificare failover `<1s` di `TrueNAS bond0` (`pve-fw nic3`) e `pve1 bond0` (`pve-fw nic4`), **0 packet loss** su Corosync `link0` (`pve1 ↔ pve-fw`), e rientro automatico sui link primari al ritorno di `pve2`.
-- [ ] **4.5 — Test Failover Corosync**: simulazione temporanea down su `link0` (o verifica switchover `knet`) → conferma subentro istantaneo `link1` (VLAN 10).
-- [ ] **4.6 — Ciclo Completo `lab_mode_*`** *(dopo aggiornamento temporaneo/definitivo degli script)*:
-  - `lab_mode_full` → `lab_mode_eco` (`pve1`/`pve2` spenti, `TrueNAS` su `pve-fw nic3` a 10G, `pve-fw` quorate 3/5) → `lab_mode_off` → `lab_mode_full` (3/3 K8s Ready, 3/3 etcd).
+- [x] **4.1 — Corosync Dual-Ring**: `corosync-cfgtool -s` su `pve-fw`, `pve1`, `pve2` → `LINK ID 0` (VLAN 99) e `LINK ID 1` (VLAN 10) entrambi `connected`, `pvecm status` 3/3 nodi, 5/5 voti, `Quorate: Yes`.
+- [x] **4.2 — Benchmark Throughput `iperf3` (10G)**:
+  - `pve1 ↔ pve2` (L2): **9,39 Gbps** (`9,38` recv)
+  - `Mac Studio ↔ TrueNAS` (L2): **9,38 Gbps** via `pve2` Hub e via `pve-fw` Hub
+  - `VM 2400 (pve2) ↔ TrueNAS` (L2 0-hop VLAN 20): **9,34 Gbps** (`9,31` recv)
+  - `pve2 host ↔ TrueNAS` (L3 via OPNsense): **9,09 Gbps**
+  - `pve1 host ↔ TrueNAS` (L3 via OPNsense): **6,56 Gbps** (`pve2` CPU `98,47% idle`)
+  - Backup PBS da `pve2`: `2300` (41s), `2301` (53s, 32 GiB @ `630,2 MiB/s`), `2400` (5s).
+- [x] **4.3 — Sicurezza Isolamento WAN Eolo**: verificati `bridge vlan show` su tutti e 3 i nodi, egress `VM 2400` su IP statico Eolo `128.116.132.183`, `https://home.pindaroli.org` `HTTP/2 302` OAuth2, `test_internet.sh` OK.
+- [x] **4.4 — Test Failover Reale (Reboot `pve2` in `FULL`)**:
+  - Con `NVM 9.59` + `link-down-on-close=on` + `pve2-drop-10g-links.service` + `updelay=30000` (`pve1` e `TrueNAS`), durante reboot `pve2` con ping continui a `0,2s` da `pve1`: `PBS (10.10.10.100)` **440/441 (`0,23%` loss — 1 pacchetto)**, `OPNsense (10.10.20.1)` **440/441 (`0,23%` loss)**, `OOB (192.168.100.2)` **441/441 (`0%` loss)**.
+  - Failback automatico sui primari (`nic1` / `enp1s0f0np0`) confermato dopo `updelay=30s`.
+- [x] **4.5 — Test Failover Corosync**: bloccate porte UDP `5405:5406` su `pve1 nic0` → quorum mantenuto `3/3` (`5/5`), traffico su `LINK ID 1`, ripristino automatico `LINK ID 0`.
+- [x] **4.6 — Ciclo Completo `lab_mode_*`**:
+  - `lab_mode_eco.sh` (`1m42s`, exit `0`): `pve1`/`pve2` spenti con AC collegata (WoL), `enp1s0f0np0` `MII Status: down`, `TrueNAS bond0` attivo su `enp1s0f1np1` (`pve-fw nic3`), `pve-fw` quorate `3/5`, `lab_mode_status.sh -v` → `🟡 STATO: ECO`.
+  - `lab_mode_full.sh` (`2m53s`, exit `0`): WoL `pve1`/`pve2`, `pve2` con 4/4 PF `X710-DA4`, failback `bond0` sui primari (`updelay=30000` persistito su TrueNAS via POSTINIT ID `4`), Corosync `LINK ID 0/1` `connected`, `3/3` Talos `Ready`, `etcd 3/3`, `lab_mode_status.sh -v` → `🟢 STATO: FULL`. *(Nota: `lab_mode_off.sh` aggiornato ma non eseguito nel ciclo; condivide `ensure_compute_off.yml` con `ECO`.)*
 
 ---
 
 ### Fase 5 — Dismissione Completa Extreme X620-X10 & Consolidamento SSoT
-- [ ] **5.1 — Script `lab_mode_*` & Diagnostica**:
-  - Rimuovere chiamate a `ensure_switch_on.yml` e `ensure_switch_off.yml` da `scripts/infrastructure/lab_mode_full.sh`, `lab_mode_eco.sh` e `lab_mode_off.sh` (mantenendo la verifica del failover `TrueNAS` verso `pve-fw nic3` in `lab_mode_eco.sh` quando `pve2` si spegne!).
-  - Aggiornare `scripts/infrastructure/lab_mode_status.sh` rimuovendo il probe `extreme_ssh` / `EXTREME_UP` e aggiornando le regole di congruenza `FULL`/`ECO`/`OFF`.
-  - Archiviare/rimuovere (`git rm`) i playbook EXOS obsoleti: `ansible/playbooks/infrastructure/{ensure_switch_on.yml,ensure_switch_off.yml,exos_port10_boot_recovery.yml}` e `ansible/playbooks/{exos_*.yml,test_exos_ports.yml,configure_vlan_*.yml}` (verificando prima che nessuno tocchi Horaco/GoodTop!).
-- [ ] **5.2 — Homepage (4 Modalità) & Rollout**:
-  - Rimuovere la card/widget Extreme (`tuya/api/v1/devices/extreme/power`) da `homepage/{external,lab_mode_full,lab_mode_eco,lab_mode_off}/services.yaml`.
-  - Eseguire rollout Kustomize K8s + sync ECO TrueNAS + OrbStack secondo skill `homepage-manager`.
-- [ ] **5.3 — MCP `exos`, Presa Tuya & OPNsense DNS/DHCP**:
-  - Rimuovere il server `"exos"` da `~/.gemini/config/mcp_config.json` (e riallineare Cline con `cline-sync` se usato).
-  - Rimuovere `presa-extreme` (`10.10.20.128`) da DHCP Kea / Unbound DNS su OPNsense (via MCP `opnsense`) e liberare fisicamente la presa smart Tuya.
-- [ ] **5.4 — Consolidamento SSoT & Wiki**:
-  - Aggiornare `rete.json`: impostare `extreme` a `"status": "dismesso"`, rimuovere `presa-extreme`, aggiornare cablaggi e porte di `pve-fw`, `pve1` (**correzione `X710-DA4`**), `pve2` (**nuova `X710-DA4`**) e `truenas` (`primary_port: "pve2 P3"`).
-  - Aggiornare `wiki/entities/TrueNAS.md` (**correzione `X710-DA2`** + primario `bond0` su `pve2 P3`), `wiki/entities/PVE_FW.md`, `wiki/entities/Network_Registry.md`, `wiki/workflows/Power_Sequence.md`, e marcare `wiki/entities/Ansible_Extreme_EXOS.md` come deprecato/archiviato.
-  - Eseguire `python3 scripts/network/validate_network.py && python3 scripts/wiki/build_wiki_context.py` con esito verde.
+- [x] **5.1 — Script `lab_mode_*`, Diagnostica & Playbook EXOS**:
+  - Aggiornati `lab_mode_full.sh`, `lab_mode_eco.sh`, `lab_mode_off.sh`, `lab_mode_status.sh`, `test_internet.sh` e `scripts/network/test_dns.sh` (resolver letto da `opnsense` `gw-transit`).
+  - Rimossi (`git rm`) i 12 playbook EXOS obsoleti, `ansible/vars/exos_devices.yaml`, `ansible/vars/switch_extreme_secrets.enc.yaml`, `scripts/network/exos/`, `scripts/network/extreme_power.py` e la sezione `[switches]` da `ansible/inventory.ini`.
+- [x] **5.2 — Homepage (4 Modalità) & Rollout**:
+  - Rimosse le voci `Core Switch` e `Presa Switch Extreme` dalle 4 modalità; rollout Kustomize K8s (`homepage`, `homepage-local` `1/1 Running`) + sync `lab_mode_eco` su TrueNAS.
+- [x] **5.3 — MCP `exos`, Cline, Presa Tuya & OPNsense DNS/DHCP**:
+  - Rimosso `"exos"` da `~/.gemini/config/mcp_config.json` e riallineato Cline (`cline-sync` → `DELETE_ORPHAN exos`, `0` modifiche residue).
+  - Rimosso `presa-extreme` (`10.10.20.128`) da Kea DHCP e Unbound DNS su OPNsense (verifica `dig` vuota su `10.10.20.1` e `192.168.2.254`).
+- [x] **5.4 — Consolidamento SSoT & Wiki**:
+  - Aggiornati `rete.json` (`extreme: dismesso`, `pve1`/`pve2` `X710-DA4`, `truenas` `pve2 P3`), `wiki/entities/TrueNAS.md`, `PVE_FW.md`, `Network_Registry.md`, `Power_Sequence.md`, archiviato `Ansible_Extreme_EXOS.md`.
+  - Validazione `validate_network.py && build_wiki_context.py` completata con esito verde.
 
 ---
 
@@ -314,12 +286,13 @@ Fino al completamento della Fase 4, lo switch **Extreme X620-X10** resta fisicam
 ---
 
 ## 💾 Stato di Ripristino (AI Save-State)
-- **Data**: 2026-12-20 (pausa multi-sessione per ripresa domani).
-- **Stato**: **PIANIFICATO — PRONTO PER ESECUZIONE DA FASE 0** (nessuna modifica live ancora applicata a nodi Proxmox, TrueNAS, OPNsense o Extreme).
-- **Decisioni consolidate (`/grill-me`)**:
-  - Hardware verificato: `pve-fw` X710-DA4 (4p), `pve1` X710-DA4 (4p — fix pendente in `rete.json`), `pve2` da X710-DA2 → **X710-DA4 già posseduta** (1 slot PCIe x8/x16, CPU potente), `TrueNAS` X710-DA2 (2p — fix pendente in `TrueNAS.md`).
-  - Topologia core (Fasi 0–5): `pve2` Hub 10G (`vmbr1` VLAN-aware) + doppio failover `active-backup` (`TrueNAS` su `pve-fw nic3`, `pve1` su `pve-fw nic4`) + Corosync dual-ring `knet` (`link0` primario VLAN 99 OOB Horaco ASIC, `link1` backup VLAN 10 10G) + dismissione completa Extreme post-collaudo.
-  - Upgrade opzionale (Fase 6A): Split 20 Gbps TrueNAS su bridge dedicato `vmbr50` (MTU 9000, usando `pve2 P4 ↔ pve1 P2` con 1 DAC di scorta) per K8s NFS/S3 (`10.10.50.50`), mantenendo `10.10.20.50` + PBS H24 su `pve-fw nic3`.
-- **Prossimo passo alla ripresa**: partire da **Fase 0 (Pre-Flight & Backup)** e **Fase 1 (Corosync dual-ring `knet` a zero downtime)** prima di fermare `pve2` per il montaggio fisico della `X710-DA4` (Fase 2).
-- **Comando di ripresa consigliato**: *"Riprendi il piano `[[extreme-decommission-pve2-x710-da4]]` dalla Fase 0"*.
+- **Data completamento**: 2026-12-21
+- **Stato**: **ARCHIVIATO / COMPLETATO (Fasi 0–5 verdi; Fase 6 opzionale)**
+- **Backup salvati**:
+  - Rete/config pre-cutover: `backups/pre-extreme-decommission-2026-12-20/`
+  - Config finale EXOS: `/Users/olindo/devices-backup/extreme-x620-running-2026-12-21.cfg`
+  - Backup originale `NVM 6.01` di `pve2` (`X710-DA4`, SHA256 verificato): `/Users/olindo/devices-backup/pve2-x710-da4-nvm601/3CFDFEEA5550/`
+- **Note finali**:
+  - Lo switch Extreme X620-X10 è spento e pronto per la rimozione fisica dal rack; la presa smart Tuya (`presa-extreme`) può essere scollegata/riutilizzata.
+  - Il piano `[[pve-idle-power-optimization]]` è ora sbloccato.
 

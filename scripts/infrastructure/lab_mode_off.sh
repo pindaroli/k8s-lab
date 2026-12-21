@@ -45,7 +45,7 @@ echo "📄 Log di sessione: $LOG_FILE"
 echo ""
 
 if is_root_procedure; then
-    send_telegram "🛑 <b>Avvio ${PROCEDURE_NAME}</b>%0ASpegnimento totale Homelab: Core Network -> K8s -> PVE -> Sync Hermes -> TrueNAS -> Failover OrbStack -> Switch Extreme OFF..." "Homelab Mode"
+    send_telegram "🛑 <b>Avvio ${PROCEDURE_NAME}</b>%0ASpegnimento totale Homelab: Core Network -> K8s -> PVE -> Sync Hermes -> TrueNAS -> Failover OrbStack..." "Homelab Mode"
 fi
 
 # PRE-FLIGHT: CORE NETWORK OOB & FIREWALL H24 (pve-fw + OPNsense)
@@ -53,33 +53,29 @@ echo "▶️  [Pre-Flight] Esecuzione: ensure_core_network_on..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_core_network_on.yml
 
 # FASE 1: GARANTISCE COMPUTE LAYER OFFLINE (K8S + PVE) PRIMA DI TRUENAS
-echo "▶️  [Fase 1/5] Esecuzione: ensure_compute_off..."
+echo "▶️  [Fase 1/4] Esecuzione: ensure_compute_off..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_compute_off.yml
 
 # FASE 2: SINCRONIZZAZIONE STATO HERMES E FILE .ENV PRIMA DELLO SPEGNIMENTO DI TRUENAS
-echo "▶️  [Fase 2/5] Esecuzione: orbstack_failover.yml (sync_from_truenas)..."
+echo "▶️  [Fase 2/4] Esecuzione: orbstack_failover.yml (sync_from_truenas)..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/orbstack_failover.yml -e failover_action=sync_from_truenas
 
 # FASE 3: FLUSH E SPEGNIMENTO FISICO TRUENAS BARE METAL
-echo "▶️  [Fase 3/5] Esecuzione: ensure_storage_off..."
+echo "▶️  [Fase 3/4] Esecuzione: ensure_storage_off..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_storage_off.yml
 
 # FASE 4: ATTIVAZIONE STACK ORBSTACK SU MAC STUDIO E SWITCHOVER DNS UNBOUND (10.10.20.100)
-echo "▶️  [Fase 4/5] Esecuzione: orbstack_failover.yml (activate)..."
+echo "▶️  [Fase 4/4] Esecuzione: orbstack_failover.yml (activate)..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/orbstack_failover.yml -e failover_action=activate
 
 # SYNC BIFROST MCP GATEWAY -> OFF
 echo "🔌 [Bifrost MCP] Sincronizzazione server MCP attivi -> OFF..."
 python3 "${SCRIPT_DIR}/sync_bifrost_mcp_mode.py" --mode off
 
-# FASE 5: SALVATAGGIO CONFIG EXOS & SPEGNIMENTO EXTREME (VIA ORBSTACK MCP)
-echo "▶️  [Fase 5/5] Esecuzione: ensure_switch_off (verify_truenas_failover=false)..."
-ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_switch_off.yml -e verify_truenas_failover=false
-
 # NOTIFICA FINALE RIASSUNTIVA DI SUCCESSO
 if is_root_procedure; then
-    send_telegram "🌙 <b>${PROCEDURE_NAME} Completato!</b>%0ATutti i nodi rack e Switch Extreme disattivati (pve-fw/OPNsense H24 attivi). Failover OrbStack attivo su Mac Studio (10.10.20.100)." "Homelab Mode"
-    stop_table="<tr><td><b>Modalità:</b></td><td>RACK DARK (Zero Watt Standby + OrbStack Failover)</td></tr><tr><td><b>Core Firewall (pve-fw):</b></td><td>ONLINE H24 (192.168.100.2 + OPNsense 192.168.100.1 + VM 101 MCP/Bifrost 10.10.20.10)</td></tr><tr><td><b>Kubernetes:</b></td><td>OFFLINE (Cluster Talos disattivato)</td></tr><tr><td><b>Hypervisors:</b></td><td>OFFLINE (pve1, pve2 spenti; pve-fw H24 online)</td></tr><tr><td><b>Storage TrueNAS:</b></td><td>OFFLINE (Bare metal spento)</td></tr><tr><td><b>Switch Core Extreme:</b></td><td>OFFLINE (EXOS config salvata, alimentazione disattivata)</td></tr><tr><td><b>Failover Mac Studio:</b></td><td>ONLINE (OrbStack 10.10.20.100: Hermes :9119, Dozzle :8888, Homepage :3000)</td></tr>"
+    send_telegram "🌙 <b>${PROCEDURE_NAME} Completato!</b>%0ATutti i nodi rack disattivati (pve-fw/OPNsense H24 attivi). Failover OrbStack attivo su Mac Studio (10.10.20.100)." "Homelab Mode"
+    stop_table="<tr><td><b>Modalità:</b></td><td>RACK DARK (Zero Watt Standby + OrbStack Failover)</td></tr><tr><td><b>Core Firewall (pve-fw):</b></td><td>ONLINE H24 (192.168.100.2 + OPNsense 192.168.100.1 + VM 101 MCP/Bifrost 10.10.20.10)</td></tr><tr><td><b>Kubernetes:</b></td><td>OFFLINE (Cluster Talos disattivato)</td></tr><tr><td><b>Hypervisors:</b></td><td>OFFLINE (pve1, pve2 spenti; pve-fw H24 online)</td></tr><tr><td><b>Storage TrueNAS:</b></td><td>OFFLINE (Bare metal spento)</td></tr><tr><td><b>Failover Mac Studio:</b></td><td>ONLINE (OrbStack 10.10.20.100: Hermes :9119, Dozzle :8888, Homepage :3000)</td></tr>"
     stop_html="$(build_html_email_template "🌙" "Completato: ${PROCEDURE_NAME}" "Homelab Mode Orchestration" "SUCCESSO" "#10b981" "$stop_table")"
     send_summary_email "$DEFAULT_EMAIL_RECIPIENT" "✅ [SUCCESS] ${PROCEDURE_NAME}" "$stop_html" "${PROCEDURE_NAME} completato con successo"
     complete_procedure_scope
