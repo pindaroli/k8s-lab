@@ -234,7 +234,7 @@ services:
   # ============================================================================
   kubernetes-mcp:
     container_name: mcp-kubernetes
-    image: ghcr.io/containers/kubernetes-mcp-server@sha256:6992c8fd06aa140aef1584cecdc160b6c2810d0b51702d1f565fc1b6f86e4402
+    image: ghcr.io/containers/kubernetes-mcp-server@sha256:2435ffc744a763df4df29369b222ff4dac98a23ac10493ecf464b7ececd483e0
     restart: unless-stopped
     environment:
       - KUBECONFIG=/app/config/kubeconfig
@@ -561,7 +561,7 @@ services:
   # 16. BGE-M3 EMBEDDINGS SIDECAR — CPU Sidecar interno per Bifrost
   # ============================================================================
   bge-m3-embed:
-    image: ghcr.io/ggml-org/llama.cpp:server@sha256:5fc51507788384a3ff965ce5a9e970a26e6d2d8a869c10447834c320018f5f2a
+    image: ghcr.io/ggml-org/llama.cpp:server@sha256:717b514ae769fce39288dcc6eec8f19314d19e8339020881beae7fce03e6928e
     container_name: bge-m3-embed
     restart: unless-stopped
     security_opt:
@@ -601,7 +601,7 @@ services:
   # 17. BIFROST AI & MCP GATEWAY — H24 su mcp-host (LLM + Embed + MCP Mode-Aware)
   # ============================================================================
   bifrost:
-    image: maximhq/bifrost:latest
+    image: maximhq/bifrost:v2.9.2
     container_name: bifrost
     restart: unless-stopped
     security_opt:

@@ -1,6 +1,6 @@
 services:
   jellyfin:
-    image: lscr.io/linuxserver/jellyfin:12.0ubu2604-ls48
+    image: lscr.io/linuxserver/jellyfin:12.4ubu2604-ls65
     container_name: jellyfin
     security_opt:
       - no-new-privileges:true
@@ -32,7 +32,7 @@ services:
     restart: unless-stopped
 
   qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:5.2.3_v2.0.13-ls468
+    image: lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls495
     container_name: qbittorrent
     security_opt:
       - no-new-privileges:true
@@ -67,7 +67,7 @@ services:
     restart: unless-stopped
 
   prowlarr:
-    image: lscr.io/linuxserver/prowlarr:latest
+    image: lscr.io/linuxserver/prowlarr:3.2.1.5871-ls174
     container_name: prowlarr
     security_opt:
       - no-new-privileges:true
@@ -94,7 +94,7 @@ services:
     restart: unless-stopped
 
   flaresolverr:
-    image: ghcr.io/flaresolverr/flaresolverr:v3.4.6
+    image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
     container_name: flaresolverr
     security_opt:
       - no-new-privileges:true
@@ -391,7 +391,7 @@ services:
 
   # --- Scrutiny S.M.A.R.T. Disk Health & InfluxDB ---
   scrutiny:
-    image: ghcr.io/analogj/scrutiny:v0.9.5-omnibus
+    image: ghcr.io/analogj/scrutiny:v0.11.0-omnibus
     container_name: scrutiny
     restart: unless-stopped
     privileged: true
