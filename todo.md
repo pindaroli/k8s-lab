@@ -1,7 +1,7 @@
 # 🚨 Incidenti Attivi
 <!-- Sezione gestita automaticamente da scripts/wiki/sync_todo.py (SSoT: wiki/incidents/) -->
 <!-- BEGIN:AUTO-INCIDENTS -->
-_Nessun incidente attivo._
+- 🔴 **[P1]** INC-2026-12-22: Reset Hardware Ricorrenti su TrueNAS (AMD Data Fabric Sync Flood 0x08000800) [[2026-12-22-truenas-amd-data-fabric-sync-flood-reboots]] *(2026-12-22)*
 <!-- END:AUTO-INCIDENTS -->
 
 # 🗺️ Piani Aperti
