@@ -1,6 +1,6 @@
 ---
 title: "TrueNAS (Storage & Management)"
-last_updated: "2026-12-21"
+last_updated: "2026-12-22"
 confidence: "High"
 tags:
   - "#storage"
@@ -34,9 +34,14 @@ TrueNAS è il fornitore centrale di storage per l'intera infrastruttura Lab.
   - Path Classical: `/mnt/oliraid/arrdata/classical`
   - Path PBS Store: `/mnt/oliraid/pbs-store`
   - Path Time Machine: `/mnt/oliraid/Time-Machine`
-- **stripe**: Pool ad alte prestazioni (NVMe) utilizzato per cache, database e storage temporaneo.
-  - Path Cache: `/mnt/stripe/k8s-arr`
-  - Path qB Temp: `/mnt/stripe/qb_temp` (Ottimizzato: Recordsize 16k, Sync: Disabled).
+- **stripe**: Pool ad alte prestazioni (NVMe) utilizzato per cache, database, stack Docker e storage temporaneo (razionalizzato il `2026-12-22` — vedi [[stripe-zfs-dataset-rationalization]]):
+  - `stripe/k8s-arr` (`/mnt/stripe/k8s-arr`, `recordsize=128K`): PVC K8s stack Arr; Snapshot Task `#3` orario (`1WEEK`) + replica `oliraid/backup-stripe` (Task `#3`; duplicato `#1` rimosso).
+  - `stripe/qb_temp` (`/mnt/stripe/qb_temp`, `recordsize=16K`, `compression=lz4`, `atime=off`): area scratch download qBittorrent; nessuno snapshot, nessuna replica.
+  - `stripe/hermesAgent` (`/mnt/stripe/hermesAgent`, `recordsize=16K`, `compression=lz4`, `atime=off`): dati attivi [[Hermes_Agent]] (`HermesMain` + `common`); Snapshot Task `#7` orario ricorsivo (`1WEEK`) + replica `oliraid/backup-stripe/hermesAgent` (Task `#3`).
+  - `stripe/bitmagnet-postgres` (`/mnt/stripe/bitmagnet-postgres`, `recordsize=16K`, `compression=lz4`, `atime=off`, `logbias=throughput`): PostgreSQL di Bitmagnet isolato da `truenas-docker`; Snapshot Task `#8` giornaliero (`03:00`, `1WEEK`, fuori da Task `#5` orario).
+  - `stripe/truenas-docker` (`/mnt/stripe/truenas-docker`, `recordsize=128K`, `compression=lz4`, `atime=off`): config stack Docker (~`70 MB` dati live) con 4 child dataset (`homepage`, `jellyfin`, `prowlarr`, `qbittorrent`); Snapshot Task `#5` orario ricorsivo (`1WEEK`) + replica Task `#3`.
+  - `stripe/s3` (`/mnt/stripe/s3`, `compression=zstd`): Object Storage S3 nativo `s3d` (`postgres-wal`, `ragflow-docs`, `velero`); Snapshot Task `#6` orario (`1WEEK`) + replica Task `#3`.
+  - *Dataset legacy dismessi il `2026-12-22`*: `stripe/hermes-agent`, `stripe/ix-apps` e residui `mcp-host` (`bge-m3-models`, `mcp`, `bifrost`, `arrstack-mcp`, `/mnt/stripe/compose`).
 
 ## 3. Servizi e Condivisioni
 - **NFS**: Utilizzato per montare lo storage sul [[Talos_Cluster]] e sui nodi esterni come il Mac Studio.

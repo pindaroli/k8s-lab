@@ -115,9 +115,24 @@
       },
       "hermes_agent": {
         "path": "/mnt/stripe/hermesAgent/HermesMain",
-        "description": "Dataset ZFS NVMe per Hermes Agent (SQLite journal_mode=DELETE, config.yaml, sessioni e stato)",
+        "dataset": "stripe/hermesAgent",
+        "description": "Dataset ZFS NVMe dedicato stripe/hermesAgent (recordsize=16K, compression=lz4, atime=off) per Hermes Agent (SQLite journal_mode=DELETE, config.yaml, sessioni e stato)",
         "protocol": "hostpath/docker",
-        "notes": "Montato in /opt/data nel container hermes-main (uid:gid 1000:1000 olindo:k8s) e sincronizzato via rsync 1:1 con /Users/olindo/hermesAgent/HermesMain su Mac Studio in lab_mode_off."
+        "notes": "Montato in /opt/data nel container hermes-main (uid:gid 1000:1000 olindo:k8s) e sincronizzato via rsync 1:1 con /Users/olindo/hermesAgent/HermesMain su Mac Studio in lab_mode_off. Snapshot Task #7 (orario, 1WEEK, recursive=true) e replica automatica su oliraid/backup-stripe/hermesAgent (Replication Task #3)."
+      },
+      "bitmagnet_postgres": {
+        "path": "/mnt/stripe/bitmagnet-postgres",
+        "dataset": "stripe/bitmagnet-postgres",
+        "description": "Dataset ZFS NVMe dedicato stripe/bitmagnet-postgres (recordsize=16K, compression=lz4, atime=off, logbias=throughput) per PostgreSQL di Bitmagnet",
+        "protocol": "hostpath/docker",
+        "notes": "Isolato da stripe/truenas-docker il 2026-12-22 per eliminare la write amplification e lo spreco snapshot orario. Snapshot Task #8 (giornaliero 03:00, 1WEEK, recursive=false), escluso da Replication Task #3 orario."
+      },
+      "truenas_docker": {
+        "path": "/mnt/stripe/truenas-docker",
+        "dataset": "stripe/truenas-docker",
+        "description": "Dataset ZFS NVMe per stack Docker unificato TrueNAS (recordsize=128K, compression=lz4, atime=off)",
+        "protocol": "hostpath/docker",
+        "notes": "Include 4 child dataset dedicati: homepage, jellyfin, prowlarr, qbittorrent. Snapshot Task #5 (orario ricorsivo, 1WEEK) e Replication Task #3 su oliraid/backup-stripe."
       },
       "jellyfin_trickplay": {
         "path": "/mnt/oliraid/jellyfin-trickplay",

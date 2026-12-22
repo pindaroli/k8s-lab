@@ -297,7 +297,7 @@ services:
       - POSTGRES_PASSWORD=${BITMAGNET_DB_PASSWORD:-postgres}
       - PGUSER=postgres
     volumes:
-      - /mnt/stripe/truenas-docker/bitmagnet/postgres:/var/lib/postgresql/data
+      - /mnt/stripe/bitmagnet-postgres:/var/lib/postgresql/data
     networks:
       - db-bitmagnet-net
     healthcheck:
