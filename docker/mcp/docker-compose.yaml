@@ -14,7 +14,7 @@ services:
   # 0A. DOCKER SOCKET PROXY — Protezione Root & ZFS Pools su TrueNAS SCALE
   # ============================================================================
   socket-proxy:
-    image: tecnativa/docker-socket-proxy:v0.4.1
+    image: tecnativa/docker-socket-proxy:v0.5.0
     container_name: mcp-socket-proxy
     restart: unless-stopped
     privileged: false
@@ -54,12 +54,17 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
       - mcp-socket-proxy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:2375/version || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
 
   # ============================================================================
   # 0B. TRAEFIK UMBRELLA GATEWAY — Porta Host Unica 8100 & Streaming Tuning
   # ============================================================================
   traefik:
-    image: traefik:v3.6.7
+    image: traefik:v3.8.3
     container_name: mcp-traefik
     restart: unless-stopped
     user: "1000:1000"
@@ -73,7 +78,8 @@ services:
     tmpfs:
       - /tmp
     depends_on:
-      - socket-proxy
+      socket-proxy:
+        condition: service_healthy
     env_file: .env
     volumes:
       - /opt/mcp-fleet/acme:/acme
@@ -539,7 +545,8 @@ services:
     security_opt:
       - no-new-privileges:true
     depends_on:
-      - socket-proxy
+      socket-proxy:
+        condition: service_healthy
     environment:
       - DOCKER_HOST=tcp://socket-proxy:2375
       - DOZZLE_HOSTNAME=mcp-host

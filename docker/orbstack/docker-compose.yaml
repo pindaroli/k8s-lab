@@ -28,7 +28,7 @@ services:
   # 0A. DOCKER SOCKET PROXY
   # ============================================================================
   socket-proxy:
-    image: tecnativa/docker-socket-proxy:v0.4.1
+    image: tecnativa/docker-socket-proxy:v0.5.0
     container_name: mcp-socket-proxy
     restart: "no"
     privileged: false
@@ -79,7 +79,7 @@ services:
   # 0B. TRAEFIK UMBRELLA GATEWAY — Porta Host Unica 8100 & Streaming Tuning
   # ============================================================================
   traefik:
-    image: traefik:v3.7.16
+    image: traefik:v3.8.3
     container_name: mcp-traefik
     restart: "no"
     read_only: true

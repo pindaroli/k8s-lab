@@ -164,7 +164,6 @@ services:
       - /mnt/stripe/truenas-docker/jellyfin/metadata:/var/lib/jellyfin/metadata
       - /mnt/stripe/truenas-docker/jellyfin/data/data:/var/lib/jellyfin/data
       - /mnt/stripe/truenas-docker/jellyfin/root:/var/lib/jellyfin/root
-      - /mnt/stripe/truenas-docker/jellyfin/custom-cont-init.d:/custom-cont-init.d:ro
       - /mnt/stripe/truenas-docker/webhook-normalizer/songkong-license.properties:/etc/songkong/license.properties:ro
       - /mnt/stripe/truenas-docker/webhook-normalizer/filebot-license.psm:/etc/filebot/license.psm:ro
     ports:
@@ -426,7 +425,7 @@ services:
       start_period: 15s
 
   oauth2-proxy:
-    image: quay.io/oauth2-proxy/oauth2-proxy:v7.6.0
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
     container_name: oauth2-proxy
     restart: unless-stopped
     security_opt:
@@ -437,8 +436,6 @@ services:
       - OAUTH2_PROXY_CLIENT_ID=${OAUTH2_PROXY_CLIENT_ID}
       - OAUTH2_PROXY_CLIENT_SECRET=${OAUTH2_PROXY_CLIENT_SECRET}
       - OAUTH2_PROXY_COOKIE_SECRET=${OAUTH2_PROXY_COOKIE_SECRET}
-      - OAUTH2_PROXY_AUTHENTICATED_EMAILS_FILE=/emails/allowed.txt
-      - OAUTH2_PROXY_EMAIL_DOMAINS=gmail.com
     volumes:
       - /mnt/stripe/truenas-docker/oauth2-proxy/allowed.txt:/emails/allowed.txt:ro
     command:

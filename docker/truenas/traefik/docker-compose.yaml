@@ -2,7 +2,7 @@ name: truenas-traefik
 
 services:
   traefik:
-    image: traefik:v3.6.7
+    image: traefik:v3.8.3
     container_name: truenas-traefik
     restart: unless-stopped
     user: "1000:3000"
