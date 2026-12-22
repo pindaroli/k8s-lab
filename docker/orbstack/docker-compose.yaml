@@ -140,10 +140,10 @@ services:
       start_period: 5s
 
   # ============================================================================
-  # 9. HERMES AGENT (HermesMain) — Porta Host 9119 (Multi-Agente & v0.22.5)
+  # 9. HERMES AGENT (HermesMain) — Porta Host 9119 (Multi-Agente & v1.0.8)
   # ============================================================================
   hermes-agent:
-    image: nousresearch/hermes-agent:v0.22.5
+    image: nousresearch/hermes-agent:v1.0.8
     container_name: hermes-main
     restart: "no"
     ports:
