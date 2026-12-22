@@ -346,7 +346,7 @@ services:
 
   # --- Hermes Agent ---
   hermes-agent:
-    image: nousresearch/hermes-agent:v0.22.5
+    image: nousresearch/hermes-agent:v1.0.8
     container_name: hermes-main
     restart: unless-stopped
     ports:
