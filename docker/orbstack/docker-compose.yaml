@@ -194,7 +194,7 @@ services:
   # 10. DOZZLE LOG VIEWER — Porta Host 8888 (Protetto via Socket Proxy L7)
   # ============================================================================
   dozzle:
-    image: amir20/dozzle:v11.2.0
+    image: amir20/dozzle:v11.6.5
     container_name: dozzle
     restart: "no"
     security_opt:
@@ -235,7 +235,7 @@ services:
   # 11. HOMEPAGE MAC — Porta Host 3000 (Dashboard Unificata Failover Mac Studio)
   # ============================================================================
   homepage:
-    image: ghcr.io/gethomepage/homepage:v2.4.0
+    image: ghcr.io/gethomepage/homepage:v2.11.0
     container_name: homepage-mac
     restart: "no"
     mem_limit: 512m
