@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "hub": {
+    "id": "k8s-lab",
+    "name": "Kubernetes Homelab — Hub SSoT",
+    "wiki": "wiki/home.md",
+    "meta_index": "wiki/_meta/federated_index.md",
+    "compose_manifest": "docker/mcp/docker-compose.yaml"
+  },
+  "projects": [
+    {
+      "id": "pindaroli-arr-helm",
+      "name": "Servarr Helm Charts & Custom Images",
+      "path": "../pindaroli-arr-helm",
+      "type": "helm-chart",
+      "upstream_fork": false,
+      "local_only": false,
+      "runtime": "k8s namespace arr (release servarr)",
+      "repo": "https://github.com/pindaroli/pindaroli-arr-helm.git",
+      "version_source": "charts/servarr/Chart.yaml",
+      "version_check": "info"
+    },
+    {
+      "id": "arrstack-mcp",
+      "name": "Arrstack MCP Server (homelab branch)",
+      "path": "../arrstack-mcp",
+      "type": "mcp-server",
+      "upstream_fork": true,
+      "local_only": false,
+      "runtime": "mcp-host:8100/arrstack/mcp",
+      "compose_service": "arrstack-mcp",
+      "repo": "https://github.com/pindaroli/arrstack-mcp.git",
+      "version_source": "docker/mcp/in-house/arrstack-mcp/UPSTREAM_REF",
+      "version_check": "git_ref"
+    },
+    {
+      "id": "meross-mcp",
+      "name": "Meross Dual Gateway MCP",
+      "path": "../meross-mcp",
+      "type": "mcp-server",
+      "upstream_fork": false,
+      "local_only": false,
+      "runtime": "mcp-host:8100/meross/mcp",
+      "compose_service": "meross-mcp",
+      "repo": "https://github.com/pindaroli/meross-mcp.git",
+      "version_source": "pyproject.toml",
+      "version_check": "exact"
+    },
+    {
+      "id": "truenas-master-mcp",
+      "name": "TrueNAS Master MCP (Rust base image)",
+      "path": "../truenas-master-mcp",
+      "type": "mcp-server",
+      "upstream_fork": true,
+      "local_only": false,
+      "runtime": "mcp-host:8100/truenas/mcp",
+      "compose_service": "truenas-mcp",
+      "repo": "https://github.com/pindaroli/truenas-master-mcp.git",
+      "version_source": "Cargo.toml",
+      "version_check": "info"
+    },
+    {
+      "id": "llmwiki-mcp",
+      "name": "LLM Wiki MCP (v0.9.1-k8slab)",
+      "path": "../llmwiki-mcp",
+      "type": "mcp-server",
+      "upstream_fork": true,
+      "local_only": false,
+      "runtime": "local uv (Antigravity mcp_config.json)",
+      "repo": "https://github.com/pindaroli/llmwiki-mcp.git",
+      "version_source": "pyproject.toml",
+      "version_check": "info"
+    },
+    {
+      "id": "prefect-tasks",
+      "name": "Prefect Tasks & Workflows",
+      "path": "../prefect-tasks",
+      "type": "automation",
+      "upstream_fork": false,
+      "local_only": false,
+      "runtime": "k8s namespace prefect (prefect-internal.pindaroli.org)",
+      "wiki_home": "wiki/home.md",
+      "repo": "https://github.com/pindaroli/prefect-tasks.git",
+      "version_source": "pyproject.toml",
+      "version_check": "info"
+    },
+    {
+      "id": "kef-reverse-engineering",
+      "name": "KEF W2 Reverse Engineering & Control Suite",
+      "path": "../kef-reverse-engineering",
+      "type": "hardware-re",
+      "upstream_fork": false,
+      "local_only": true,
+      "runtime": "local CLI / libreria (target 10.10.20.210)",
+      "repo": null,
+      "version_source": null,
+      "version_check": "info"
+    }
+  ]
+}

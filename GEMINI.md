@@ -8,6 +8,7 @@ Non fare assunzioni su IP, nodi, VM, storage o stato del cluster: consulta sempr
 - **Storage ZFS & NFS**: [storage.json](file:///Users/olindo/prj/lab/k8s-lab/storage.json)
 - **Ansible Inventory**: [ansible/inventory.ini](file:///Users/olindo/prj/lab/k8s-lab/ansible/inventory.ini)
 - **Task List**: [todo.md](file:///Users/olindo/prj/lab/k8s-lab/todo.md)
+- **Federazione Repository**: [federation.json](file:///Users/olindo/prj/lab/k8s-lab/federation.json) e indice generato [wiki/_meta/federated_index.md](file:///Users/olindo/prj/lab/k8s-lab/wiki/_meta/federated_index.md) (`wiki/_meta/` è saltato da `kb_search`; rigenerato da `scripts/wiki/sync_federation.py` e `build_wiki_context.py`)
 - **Wiki (Entità, Piani, Incidenti, Pattern)**: [wiki/index.md](file:///Users/olindo/prj/lab/k8s-lab/wiki/index.md) e server MCP `llmwiki` (`kb_search`, `kb_get`, `kb_list`).
   - *Governance*: `[[purpose]]`, `[[SCHEMA]]`
   - *Core Entities*: `[[OPNsense]]`, `[[Talos_Cluster]]`, `[[TrueNAS]]`, `[[Traefik]]`, `[[OAuth2_Proxy]]`, `[[NUT_UPS]]`, `[[MCP_Platform]]`, `[[Homepage]]`, `[[Monitoring]]`, `[[Servarr]]`

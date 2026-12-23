@@ -12,6 +12,7 @@ provenance:
   - "docker/mcp/docker-compose.yaml"
   - "/mnt/stripe/truenas-docker/mcp/"
   - "mcp-gateway/mcp-gateway-values.yaml"
+  - "federation.json"
 ---
 
 # Piattaforma MCP (Model Context Protocol)
@@ -172,6 +173,12 @@ I sorgenti e i `Dockerfile` di compilazione della flotta MCP sono organizzati ne
 - **`docker/mcp/upstream-tracking/`**: per server che compilano codice da repository Git upstream senza release ufficiali (`kef-mcp`).
 - **`docker/mcp/in-house/`**: per server con codebase interna al monorepo (`arrstack-mcp`, `gemini-deepsearch-mcp`, `ragflow-mcp`).
 - **`docker/mcp/docker-compose.yaml`**: orchestratore di flotta a livello root per il runtime su TrueNAS SCALE.
+
+---
+
+## 9. Catalogo Federato Repository MCP
+
+Il collegamento tra `docker/mcp/docker-compose.yaml`, i pin `UPSTREAM_REF` e i repository MCP esterni (`arrstack-mcp`, `meross-mcp`, `truenas-master-mcp`, `llmwiki-mcp`) è censito nel manifest [`federation.json`](../../federation.json) e riflesso nell'indice auto-generato [`wiki/_meta/federated_index.md`](../_meta/federated_index.md) tramite `scripts/wiki/sync_federation.py` (con controllo `exact` su `meross-mcp` e `git_ref` su `arrstack-mcp`).
 
 
 

@@ -18,6 +18,7 @@ Uso:
 import os
 import re
 import json
+import subprocess
 import sys
 from pathlib import Path
 from datetime import datetime
@@ -417,6 +418,19 @@ def main():
             sys.exit(rc)
     except Exception as exc:
         print(f"⚠️  Impossibile eseguire sync_todo.py: {exc}", file=sys.stderr)
+
+    # Sincronizza l'indice federato (fail-loud su errori strutturali exit 2; drift solo su stderr)
+    sync_fed_script = Path(__file__).resolve().parent / "sync_federation.py"
+    if not sync_fed_script.is_file():
+        print(f"❌ [sync_federation] Script non trovato: {sync_fed_script}", file=sys.stderr)
+        sys.exit(2)
+    fed_proc = subprocess.run([sys.executable, str(sync_fed_script)], check=False)
+    if fed_proc.returncode != 0:
+        print(
+            f"❌ Errore strutturale durante sync_federation.py (exit {fed_proc.returncode}).",
+            file=sys.stderr,
+        )
+        sys.exit(fed_proc.returncode)
 
 
 if __name__ == "__main__":

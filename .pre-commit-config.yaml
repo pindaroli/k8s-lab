@@ -26,3 +26,9 @@ repos:
         entry: python3 scripts/wiki/sync_todo.py --pre-commit
         pass_filenames: false
         files: ^(todo\.md|wiki/(plans|incidents)/.*\.md)$
+      - id: sync-federation
+        name: Validate federation.json & wiki/_meta/federated_index.md
+        language: system
+        entry: python3 scripts/wiki/sync_federation.py --check
+        pass_filenames: false
+        files: ^(federation\.json|scripts/wiki/sync_federation\.py|wiki/_meta/federated_index\.md|docker/mcp/docker-compose\.yaml|docker/mcp/in-house/.*/UPSTREAM_REF)$
