@@ -30,7 +30,7 @@ ragflow:
         s3:
             access_key: QV0KC55MWYYAAQORHVCR
             secret_key: 873PZoOWGp6Hs57L8UdQ8r4IOesldT2VEe8SXX6K
-            endpoint_url: http://10.10.20.50:3900
+            endpoint_url: http://10.10.50.50:3900
             bucket: ragflow-docs
             region: garage
             signature_version: v4
@@ -95,7 +95,7 @@ sops:
             VDVjbFBHYjdPdE9UMXQ0N3QwNGFZelUKrTDAblNOyhrneVQKWK16TeEqYQy394BO
             i+fCo4KUbbBjye8MNedv31WNbrC+207n5JdGrUt7LA7HLci66PmO3A==
             -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2026-12-12T10:29:56Z"
-    mac: ENC[AES256_GCM,data:1v5GPFuZ0870aGdogM0b+q8GES/oI1Hm/V3+fY3Y2NmMU7Dvfy7bX/VWbgwW9PLQwdAda0igA8i1hpppbQxdcF5J0JMaf+WOMB9/NUKmowlhsNz9btZfkIremxFS/qR8BH9iuAsgmX74MU9SCZbyMahf7VziTFxjYsSY0vpJ40c=,iv:p6/dYckQh2nMonyFdfI9x/Et/VilSocUfSuGEsEI6po=,tag:a8zuW5AUEUqH9pldRkGpjg==,type:str]
+    lastmodified: "2026-12-21T17:59:51Z"
+    mac: ENC[AES256_GCM,data:HLQnAeY1QcZlAhbr9uxsEIkO2X/CiEvIvAC/1WW21QZ5wrw2BUcrupzoTrvIOOvVtIbNRVxdbQ3DJR9XyKh4E2ncBOtu8bmCu5m74ZRxN+Pvwd6z/wMM2LvH90UAnr4ZuPKQfncEgD8bph16Vcgl0jM5mowQU5ace6whXoi6xQM=,iv:c6FZmyx6wJPvs9+jxBtZyCtFNwNk1UipLc31oq6ZlrU=,tag:15Z3uDPN6e1aRbpmMcxlxg==,type:str]
     encrypted_regex: ^(data|stringData|password|secret|token|key|apiKey|client.*)$
     version: 3.12.2

@@ -35,31 +35,40 @@ La verifica diagnostica ha escluso cause lato client macOS (nessun evento Sleep/
 Dec 22 07:17:43 truenas kernel: x86/amd: Previous system reset reason [0x08000800]: an uncorrected error caused a data fabric sync flood event
 ```
 
-### Statistica Storica dei Riavvii (ultimi 10 giorni: 2026-12-12 → 2026-12-22)
-Analizzando `journalctl --list-boots` (39 entry totali, 38 boot con `Previous system reset reason` ispezionati da `boot 0` a `boot -37`):
+### Statistica Storica dei Riavvii (da installazione `27.0.0`: 2026-12-12 05:49 → 2026-12-22 17:19)
+Analizzando `journalctl --list-boots` (**39 boot** con `Previous system reset reason` ispezionati da `boot 0` a `boot -38`):
 
 | Causa Reset | Conteggio | Percentuale |
 | :--- | ---: | ---: |
-| `0x08000800` — Data Fabric Sync Flood (uncorrected error) | **32** | **84.2%** |
-| `0x00200800` — Transizione ACPI pulita | 5 | 13.2% |
-| Altro / non registrato | 1 | 2.6% |
-| **Totale** | **38** | **100%** |
+| `0x08000800` — Data Fabric Sync Flood (uncorrected error) | **33** | **84.6%** |
+| `0x00200800` — Transizione ACPI pulita | 5 | 12.8% |
+| `0x00080800` — Reset software (`0xCF9`, primo boot di `27.0.0`) | 1 | 2.6% |
+| **Totale** | **39** | **100%** |
 
-### Ultimi 12 Boot (Dettaglio Temporale)
+> [!IMPORTANT] Correlazione con l'upgrade a TrueNAS `27.0.0` (`EARLY_ADOPTER`)
+> - `boot-pool/ROOT/25.10.8` creato il `2026-12-12 05:38 CET`
+> - `boot-pool/ROOT/27.0.0` creato il `2026-12-12 05:47 CET` (kernel `6.18.65-production+truenas`, train `TrueNAS-27` / `EARLY_ADOPTER`)
+> - `boot -38` (`2026-12-12 05:49:07 CET`): primo avvio di `27.0.0` (reset software `0x00080800`)
+> - `boot -37` (`2026-12-12 07:26:50 CET`): **primo sync flood `0x08000800` registrato**, meno di 2 ore dopo l'upgrade.
+> - **Rollback ancora sicuro:** i pool `oliraid` e `stripe` hanno alert `PoolUpgraded` pendenti (non ancora aggiornati ai nuovi feature flags ZFS di `27.0.0`).
+> - **Update applicato (`2026-12-22 17:37 CET`):** TrueNAS aggiornato a **`27.0.1`** (kernel `6.18.67-production+truenas`). Boot `0` avviato alle `17:37:13 CET` con reset software pulito `[0x00080800]`, pool `all pools are healthy`, servizi `smbd`/`nfs-server`/`middlewared`/`docker` tutti `active`. In attesa di verifica stabilità (24–48 ore / 7 giorni).
+
+### Ultimi 13 Boot (Dettaglio Temporale)
 | IDX | Boot Start (CET) | Last Entry (CET) | Reset Reason Precedente |
 | :--- | :--- | :--- | :--- |
-| `0` | `2026-12-22 07:17:43` | *(in corso)* | **`0x08000800` sync flood** |
-| `-1` | `2026-12-22 05:06:18` | `2026-12-22 07:11:46` | `0x00200800` ACPI |
-| `-2` | `2026-12-21 16:32:21` | `2026-12-21 20:41:15` | `0x00200800` ACPI |
-| `-3` | `2026-12-21 10:03:53` | `2026-12-21 16:16:23` | **`0x08000800` sync flood** |
-| `-4` | `2026-12-21 07:18:06` | `2026-12-21 10:02:17` | **`0x08000800` sync flood** |
-| `-5` | `2026-12-21 01:52:55` | `2026-12-21 07:16:55` | **`0x08000800` sync flood** |
-| `-6` | `2026-12-20 19:09:42` | `2026-12-21 01:50:02` | `0x00200800` ACPI |
-| `-7` | `2026-12-20 12:16:10` | `2026-12-20 19:05:46` | **`0x08000800` sync flood** |
-| `-8` | `2026-12-20 12:04:28` | `2026-12-20 12:11:21` | **`0x08000800` sync flood** |
-| `-9` | `2026-12-20 11:49:20` | `2026-12-20 12:01:49` | **`0x08000800` sync flood** |
-| `-10` | `2026-12-20 11:05:08` | `2026-12-20 11:47:35` | **`0x08000800` sync flood** |
-| `-11` | `2026-12-20 10:12:09` | `2026-12-20 11:03:03` | **`0x08000800` sync flood** |
+| `0` | `2026-12-22 17:19:56` | *(in corso)* | **`0x08000800` sync flood** |
+| `-1` | `2026-12-22 07:17:43` | `2026-12-22 17:17:01` | **`0x08000800` sync flood** |
+| `-2` | `2026-12-22 05:06:18` | `2026-12-22 07:11:46` | `0x00200800` ACPI |
+| `-3` | `2026-12-21 16:32:21` | `2026-12-21 20:41:15` | `0x00200800` ACPI |
+| `-4` | `2026-12-21 10:03:53` | `2026-12-21 16:16:23` | **`0x08000800` sync flood** |
+| `-5` | `2026-12-21 07:18:06` | `2026-12-21 10:02:17` | **`0x08000800` sync flood** |
+| `-6` | `2026-12-21 01:52:55` | `2026-12-21 07:16:55` | **`0x08000800` sync flood** |
+| `-7` | `2026-12-20 19:09:42` | `2026-12-21 01:50:02` | `0x00200800` ACPI |
+| `-8` | `2026-12-20 12:16:10` | `2026-12-20 19:05:46` | **`0x08000800` sync flood** |
+| `-9` | `2026-12-20 12:04:28` | `2026-12-20 12:11:21` | **`0x08000800` sync flood** |
+| `-10` | `2026-12-20 11:49:20` | `2026-12-20 12:01:49` | **`0x08000800` sync flood** |
+| `-11` | `2026-12-20 11:05:08` | `2026-12-20 11:47:35` | **`0x08000800` sync flood** |
+| `-12` | `2026-12-20 10:12:09` | `2026-12-20 11:03:03` | **`0x08000800` sync flood** |
 
 ### Configurazione Hardware Rilevata
 - **Motherboard:** ASUSTeK COMPUTER INC. `TUF GAMING B550M-PLUS` (Rev X.0x)
@@ -71,6 +80,21 @@ Analizzando `journalctl --list-boots` (39 entry totali, 38 boot con `Previous sy
   - `DIMM_B1`: `8 GB` SK Hynix `HMA81GU7AFR8N-UH` (2400 MT/s)
   - `DIMM_B2`: `16 GB` Micron `18ASF2G72AZ-2G3B1` (2400 MT/s)
 - **EDAC / MCE:** `mc0/ce_count = 0`, `mc0/ue_count = 0` nel boot corrente (un sync flood resetta la macchina prima che il kernel possa loggare la banca MCE). `/sys/fs/pstore/` vuoto.
+
+### Nuovo Sync Flood Rilevato (2026-12-22 17:19 CET)
+- `boot -1` (`2026-12-22 07:17:43 CET`) si è interrotto bruscamente alle **`17:17:01 CET`**.
+- `boot 0` è ripartito alle **`17:19:56 CET`** con `Previous system reset reason [0x08000800]: an uncorrected error caused a data fabric sync flood event`.
+- Verificato alle `17:23 CET`: BIOS ancora `3607`, RAM ancora mista `2x8 GB SK Hynix + 2x16 GB Micron`, servizi `smbd`/`nfs-server`/`middlewared`/`docker` attivi e pool ZFS sani (`all pools are healthy`).
+
+### Esito TrueNAS `27.0.1` + BIOS `3645` (2026-12-22 18:05–21:23 CET)
+- **`27.0.1` (`6.18.67-production+truenas`):** dopo il boot pulito delle `17:37:13 CET`, nuovo sync flood **`0x08000800`** già alle **`18:05:22 CET`** (23 minuti dopo l'upgrade).
+- **BIOS `3645` (`09/10/2026`):** aggiornato con successo da `3607` via EZ Flash 3. Alla riaccensione, **3 crash/reset consecutivi in 5 minuti** prima di stabilizzarsi su `boot 0`:
+  - `boot -3`: `21:17:02` → `21:17:33 CET` (31 s)
+  - `boot -2`: `21:18:59` → `21:18:59 CET` (crash immediato)
+  - `boot -1`: `21:19:54` → `21:20:45 CET` (51 s)
+  - `boot 0`: `21:21:57` → `21:23:25 CET` (1 min 28 s, `Previous system reset reason [0x08000800] sync flood`).
+  - **Root cause del crash-loop post-flash:** nella sessione BIOS erano stati attivati setting aggressivi di risparmio energetico (`DF Cstates = Enabled`, `Global C-state Control = Enabled`, `DRAM Power Down Enable = Enabled`, `PSPP Policy = Power Saving`, `CPU PCIE ASPM Mode Control = L0s And L1 Entry`).
+- **Baseline stabile applicata (`2026-12-22 21:42:58 CET`):** dopo aver invertito i 4 parametri sopra, `boot 0` si è avviato con reset software pulito `[0x00080800]`, nessuno stato `cpuidle` esposto lato kernel, `all pools are healthy`. Inizio monitoraggio (obiettivo: 0 sync flood per ≥ 7 giorni).
 
 ---
 
@@ -90,10 +114,54 @@ Su piattaforma AMD Zen 3 (`F19h_M50h`) un *data fabric sync flood* indica un err
 ---
 
 ## Piano di Isolamento & Mitigazione
-- [ ] **Step 1 (BIOS):** verificare e impostare:
-  - `Power Supply Idle Control` = `Typical Current Idle`
-  - `Global C-state Control` = `Disabled` (test di stabilità)
-  - Verificare se è disponibile un aggiornamento BIOS successivo a `3607` per `TUF GAMING B550M-PLUS`.
-- [ ] **Step 2 (RAM):** se i reset persistono, testare isolando un solo kit omogeneo alla volta (prima solo i `2x16 GB Micron` in `A2`/`B2`, poi verificare se emergono errori con `memtest86+` su USB).
-- [ ] **Step 3 (Monitoraggio):** monitorare la frequenza dei reset `0x08000800` su `journalctl --list-boots` dopo ogni variazione hardware/BIOS (obiettivo: **0 sync flood per ≥ 7 giorni consecutivi**).
-- [ ] **Step 4 (I/O & Termica):** verificare log SMART/HBA, temperature CPU/VRM/HBA e alimentatore se i punti 1 e 2 non risolvono.
+- [x] **Step 0 (OS / Kernel):** aggiornato TrueNAS da `27.0.0` (`6.18.65`) a **`27.0.1`** (`6.18.67`) il `2026-12-22 17:37 CET`. *Non* aggiornare i feature flags ZFS di `oliraid` e `stripe` finché il sistema non è stabile, per mantenere possibile il rollback a `25.10.8`.
+- [x] **Step 1 (BIOS — aggiornamento prima dei tweak):** aggiornato il BIOS dalla `3607` (`03/22/2024`, AGESA `1.2.0.Ca`) alla **`3645` (`09/10/2026`)** il `2026-12-22 21:17 CET`. **Esito:** *non risolutivo da solo* — al rientro si sono verificati 3 boot rapidissimi in 5 minuti (`21:17:02`, `21:18:59`, `21:19:54`) fino a `boot 0` (`21:21:57`, reset reason `0x08000800` sync flood).
+- [x] **Step 2 (BIOS — stabilità idle AMD Zen 3):** applicato il `2026-12-22 21:42 CET` dopo aver riscontrato che la configurazione precedente puntava al risparmio energetico estremo (causando 4 reset rapidi `21:17`–`21:23 CET`):
+  - **`DF Cstates`** = **`Disabled`** (`Advanced → AMD CBS → DF Common Options`)
+  - **`Global C-state Control`** = **`Disabled`** (`Advanced → AMD CBS`, confermato lato Linux: nessuno stato `cpuidle` esposto)
+  - **`Power Down Enable`** = **`Disabled`/`Auto`** (`DRAM Power Options`)
+  - **`PSPP Policy`** / **`CPU PCIE ASPM Mode Control`** = **`Auto`**
+  - *Nota:* `Power Supply Idle Control` non è esposto in questo BIOS/AGESA su `TUF GAMING B550M-PLUS`.
+- [ ] **Step 3 (Rollback OS / RAM):** se i reset persistono anche dopo BIOS/C-states:
+  - valutare rollback al boot environment `boot-pool/ROOT/25.10.8` (ancora presente in **System → Boot**) per escludere definitivamente regressioni del kernel `6.18`;
+  - isolare un solo kit RAM omogeneo alla volta (prima solo i `2x16 GB Micron` in `A2`/`B2`, poi eventuale test con `memtest86+` su USB).
+- [ ] **Step 4 (Monitoraggio):** monitorare la frequenza dei reset `0x08000800` su `journalctl --list-boots` dopo ogni variazione (obiettivo: **0 sync flood per ≥ 7 giorni consecutivi**).
+  - **Alert autonomo h24 attivo (`2026-12-22 21:48 CET`):** script `/mnt/oliraid/bin/check-sync-flood.py` registrato come hook nativo TrueNAS `POSTINIT` (`id=5`, `enabled=true`). Nessun segreto hardcoded (legge a runtime `alertservice` Telegram `id=3` via `midclt`), storico in `/mnt/oliraid/bin/sync-flood-check.log`, invia alert Telegram solo se rileva `0x08000800` (`--test` verificato con successo).
+  - **Monitoraggio opzionale Antigravity:** sidecar `truenas-sync-flood-monitor` creato su Mac (orario `0 * * * *`, disabilitato di default).
+- [x] **Step 5 (I/O & Termica):** verificati log SMART/HBA (`mpt2sas_cm0`), AER/MCE/EDAC e temperature CPU/VRM/RAM/dischi (2026-12-22 07:25 CET). Nessuna anomalia termica o HBA attiva correlata al sync flood; dettagli nella sezione seguente.
+
+---
+
+## Verifica Diagnostica Approfondita (2026-12-22 07:25 CET)
+
+### 1. Aggiornamenti BIOS (`TUF GAMING B550M-PLUS`)
+- **Installato:** `3607` (`03/22/2024`, AGESA ComboV2PI `1.2.0.Ca`).
+- **Disponibili (ASUS):**
+  - `3611` (`2024/11/04`): AGESA `1.2.0.Cc`, fix eccezione CPU su sleep/hibernate/soft-off.
+  - `3621` (`2025/04/01`): AGESA `1.2.0.E`, security update.
+  - `3631` *(Beta, `2025/08/14`)*: AGESA `1.2.0.F`, security update.
+  - Release successive 2025/2026 segnalate: `3634`, `3636`, `3644`, `3645` (verificare ultima stabile su pagina ASUS prima del flash).
+
+### 2. Step 3 — Controllo Boot & Reset (`journalctl`)
+- Uptime al controllo: `8 min` (boot `0` iniziato alle `07:17:43` CET), `39` boot totali nel journal.
+- Ultimi 10 boot: **7/10** `0x08000800` sync flood, **3/10** `0x00200800` ACPI pulito.
+- Nota: `boot -3` (`2026-12-21 10:03:53`) ha registrato un arresto pulito (`systemd-shutdown`) alle `16:16:23`; `boot -1` (`2026-12-22 05:06:18`) si è invece interrotto bruscamente alle `07:11:46` senza shutdown, causando il sync flood del boot `0`.
+
+### 3. Step 4 — Kernel/HBA, Termica & SMART
+- **Log Kernel / HBA (`boot 0`, `-1`, `-3`, `-4`, `-5`):** nessun errore `MCE`, `EDAC`, `AER`, `PCIe Bus Error`, `mpt2sas` fault/reset, `ata`/`nvme` error, `oops`, `panic` o `hung_task`.
+- **Pool ZFS:** `zpool status -x` → `all pools are healthy`.
+- **Temperature (`sensors` / `hwmon`):** tutte nella norma:
+  - CPU `k10temp` `Tctl` / `TSI0_TEMP`: `+35.6°C` (`CPUTIN` `+27.5°C`)
+  - Motherboard (`SYSTIN`, `AUXTIN1-4`): `26–34°C`
+  - iGPU `amdgpu edge`: `+29.0°C` (`PPT: 9.0 W`)
+  - NIC `r8169`: `+36.0°C`
+  - RAM `jc42` (4 DIMM): `29.8–31.2°C`
+  - NVMe: `nvme0n1` `31°C` (S2 `38°C`), `nvme1n1` `33°C` (S2 `34°C`)
+  - HDD/SSD SAS (`drivetemp`): `29–36°C`
+  - *Nota `nct6798`:* `AUXTIN0: +90.0°C (ALARM)` fisso (ingresso non collegato/floating tipico ASUS B550/nct6798); gli `ALARM` su `in1..in14` hanno soglie `min=0, max=0`.
+- **SMART (10/10 dischi `PASSED`, 0 `Pending` / `Offline_Uncorrectable`):** contatori storici da monitorare (non necessariamente correlati al sync flood):
+  - `/dev/sdc` (`CT2000MX500SSD1`): `UDMA_CRC_Error_Count = 3852` (max storica `71°C`, attuale `30°C`).
+  - `/dev/sdf` (`WDC WUH721414ALE6L1`): `UDMA_CRC_Error_Count = 273` (max storica `72°C`, attuale `33°C`).
+  - `/dev/sdd` (`ST16000NM001G-2KK103`): `Reallocated_Sector_Ct = 8`.
+  - `/dev/sdb` (`MK000960GWUGH`): `Reallocated_Sector_Ct = 3`.
+  - `/dev/nvme1n1` (`Samsung SSD 990 PRO 4TB`): `Warning Comp. Temperature Time = 40969` (storico; ora `33°C`, `Media Errors = 0`, `6%` used).

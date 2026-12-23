@@ -56,7 +56,7 @@
       "wol": {
         "supported": true,
         "enabled": true,
-        "primary_interface": "enp8s0",
+        "primary_interface": "enp7s0",
         "target_mac": "3c:7c:3f:d9:fd:73",
         "broadcast_address": "192.168.100.255",
         "vlan": 99,
@@ -89,8 +89,8 @@
           "note": "Piano LAN/Client/PBS/ECO H24 (10.10.20.50/24 gw 10.10.20.1 + vlan10 per VM PBS, zero failover)"
         },
         {
-          "id": "enp8s0",
-          "os_name": "enp8s0",
+          "id": "enp7s0",
+          "os_name": "enp7s0",
           "mac": "3c:7c:3f:d9:fd:73",
           "speed": "2.5Gbs",
           "ip": "192.168.100.50",
@@ -295,7 +295,7 @@
           "mode": "ACCESS",
           "speed": "2.5Gbs",
           "pvid": 99,
-          "connected_to": "truenas enp8s0"
+          "connected_to": "truenas enp7s0"
         },
         {
           "id": "6",
@@ -1234,9 +1234,7 @@
         "qbittorrent",
         "jellyfin",
         "home",
-        "minio",
         "nas",
-        "n8n",
         "grafana",
         "ap",
         "prefect",
@@ -1247,8 +1245,6 @@
         "ragflow",
         "ragflow-internal",
         "mcp-internal",
-        "mcp-ui",
-        "mcp-ui-internal",
         "github-mcp-internal",
         "truenas-mcp-internal",
         "opnsense-mcp-internal",
@@ -1326,19 +1322,6 @@
     }
   ],
   "applicazioni": [
-    {
-      "id": "n8n",
-      "label": "n8n Workflow Automation",
-      "version": "1.40.0",
-      "deployment": "Kubernetes (n8n namespace)",
-      "database": {
-        "cluster": "postgres-main",
-        "namespace": "cnpg-system",
-        "user": "n8n",
-        "host": "postgres-main-rw.cnpg-system.svc.cluster.local"
-      },
-      "status": "Migrated to postgres-main (Fresh Start)"
-    },
     {
       "id": "prefect",
       "label": "Prefect Orchestrator",

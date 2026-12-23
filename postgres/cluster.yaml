@@ -35,10 +35,6 @@ spec:
       owner: app
   managed:
     roles:
-    - name: n8n
-      login: true
-      passwordSecret:
-        name: n8n-db-password
     - name: ragflow
       login: true
       passwordSecret:

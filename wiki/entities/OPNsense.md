@@ -30,6 +30,9 @@ Il nodo OPNsense è il cuore della sicurezza, del routing L3 inter-VLAN, del DHC
 - **Hostname Accesso Diretto**: `https://firewall-direct.pindaroli.org` (`192.168.100.1`).
 - **Ruolo DNS**: Autorevole per il dominio interno (`pindaroli.org`). Fornisce risoluzione Split-Horizon su `192.168.2.254`.
 - **Indipendenza da Switch Extreme**: Lo Switch Extreme X620-X10 è stato demoted a puro L2 (nessun SVI su VLAN 10/20 né `bootprelay`); `SWITCH_L3_GW` e le rotte statiche verso `10.10.10.0/24` e `10.10.20.0/24` sono stati rimossi.
+- **Policy NAT Reflection (Opzione 3B, `2026-12-22`)**:
+  - `disablenatreflection = yes` (globale disabilitata di default) + `enablenatreflectionhelper = yes` (`Automatic outbound NAT for Reflection` attivo).
+  - La reflection si abilita **solo per-rule** sui Port Forward (`natreflection = purenat`, attualmente `Traefik Ingress HTTPS` e `olilab-worker SSH`); **vietato** aggiungere regole Outbound NAT manuali su `opt2` per la reflection (vedi [[opnsense-nat-reflection-and-proxmox-nfs-alignment]]).
 
 ## 2. Configurazione DNS (Unbound)
 Il servizio Unbound gestisce la risoluzione interna per evitare l'uso di DNS pubblici per i record locali.

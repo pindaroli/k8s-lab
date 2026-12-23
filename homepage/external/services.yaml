@@ -11,11 +11,6 @@
         siteMonitor: http://headlamp.headlamp.svc.cluster.local:80/
 
 - "AI services":
-    - n8n:
-        href: https://n8n.pindaroli.org
-        description: Workflow automation platform
-        icon: n8n.png
-        siteMonitor: http://n8n.n8n.svc.cluster.local:5678/healthz
     - RAGFlow:
         href: https://ragflow.pindaroli.org
         description: Enterprise RAG & DeepDoc Document Intelligence
@@ -25,11 +20,6 @@
         href: https://antigravity.google.com
         description: Antigravity Headless Remote Control — pve-fw-antigravity (LXC 102)
         icon: sh-google-antigravity
-    # - MCP Gateway & Fleet:
-    #     href: https://mcp-ui.pindaroli.org
-    #     description: Model Context Protocol Fleet Gateway & Web Console (Google OAuth2)
-    #     icon: mdi-transit-connection-variant
-    #     siteMonitor: http://mcp-inspector.mcp-system.svc.cluster.local:6274
 
 
 

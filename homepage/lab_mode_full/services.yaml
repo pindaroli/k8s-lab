@@ -11,11 +11,6 @@
         siteMonitor: http://headlamp.headlamp.svc.cluster.local:80/
 
 - "AI services":
-    - n8n:
-        href: https://n8n.pindaroli.org
-        description: Workflow automation platform
-        icon: n8n.png
-        siteMonitor: http://n8n.n8n.svc.cluster.local:5678/healthz
     - Hermes Agent:
         href: http://10.10.20.50:9119
         description: LLM-based Kubernetes & Infra Agent (TrueNAS Docker)
@@ -40,11 +35,6 @@
         href: https://antigravity.google.com
         description: Antigravity Headless Remote Control — pve-fw-antigravity (LXC 102)
         icon: sh-google-antigravity
-    # - MCP Gateway & Fleet:
-    #     href: https://mcp-ui-internal.pindaroli.org
-    #     description: Model Context Protocol Fleet Gateway & Web Console (Internal)
-    #     icon: mdi-transit-connection-variant
-    #     siteMonitor: http://mcp-inspector.mcp-system.svc.cluster.local:6274
 
 
 

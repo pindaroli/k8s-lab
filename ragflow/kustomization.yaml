@@ -3,5 +3,4 @@ kind: Kustomization
 namespace: ragflow-system
 
 resources:
-  - minio-service.yaml
   - ragflow-ingress-routes.yaml
