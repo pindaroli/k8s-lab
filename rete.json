@@ -42,7 +42,6 @@
       "domain": "pindaroli.org",
       "aliases": [
         "s3",
-        "nas-direct",
         "hermes",
         "dozzle"
       ],
@@ -507,10 +506,7 @@
       "vm_id": "100",
       "model": "OPNsense 26.7 VM on pve-fw (4 vCPU host / 6 GB RAM / 40 GB ZFS)",
       "management_ip": "192.168.100.1",
-      "aliases": [
-        "opnsense",
-        "firewall-direct"
-      ],
+      "aliases": [],
       "configuration_notes": [
         "Kea DHCPv4 is the active native DHCP server on opt2 (vtnet0_vlan20). Ansible playbooks manage static DHCP reservations via the Kea API.",
         "OPNsense owns L3 gateways for all VLANs (10.10.10.1/24 opt1, 10.10.20.1/24 opt2, 10.10.30.1/24 opt3, 192.168.2.254/24 opt4, 192.168.100.1/24 lan) with zero dependency on Extreme Switch.",
@@ -654,7 +650,7 @@
       ]
     },
     {
-      "id": "mac studio",
+      "id": "mac-studio",
       "label": "Mac Studio M2 Ultra",
       "hostname": "olindo-macstudio",
       "aliases": [
@@ -690,7 +686,9 @@
           "gateway": "none (Split-Routing)",
           "dns": "none",
           "connected_to": "switch-25g-letto Port 6",
-          "notes": "Interfaccia virtuale taggata VLAN 99 per amministrazione protetta e out-of-band dell'infrastruttura Proxmox. Prestazioni 10G native."
+          "notes": "Interfaccia virtuale taggata VLAN 99 per amministrazione protetta e out-of-band dell'infrastruttura Proxmox. Prestazioni 10G native.",
+          "vlan": "99",
+          "dns_alias": "mac-oob"
         },
         {
           "interface": "vlan1 (Virtual Interface on en0)",
@@ -754,9 +752,7 @@
       "id": "pve-fw",
       "label": "Proxmox Firewall & Quorum Host (HomeLab Cluster)",
       "type": "Hypervisor",
-      "aliases": [
-        "pve-fw-direct"
-      ],
+      "aliases": [],
       "version": "Proxmox VE 9.3.1",
       "OS": "Debian 13 (Trixie)",
       "hardware": "Intel Core i3-12100 (4C/8T), MSI PRO H610M-E DDR4, 16GB DDR4",
@@ -844,10 +840,7 @@
       "id": "pve1",
       "label": "Proxmox Node 1",
       "type": "Hypervisor",
-      "aliases": [
-        "pve-direct",
-        "pve1-direct"
-      ],
+      "aliases": [],
       "version": "Proxmox VE 9.2",
       "OS": "Debian 13 (Trixie)",
       "nic_card": "Intel Ethernet Controller X710 for 10GbE SFP+ (quad port 8086:1572, NVM 7.10) - PCI 01:00.0..01:00.3 - driver i40e",
@@ -936,9 +929,7 @@
       "id": "pve2",
       "label": "Proxmox Node 2",
       "type": "Hypervisor",
-      "aliases": [
-        "pve2-direct"
-      ],
+      "aliases": [],
       "version": "Proxmox VE 9.2",
       "OS": "Debian 13 (Trixie)",
       "hardware": "64GB RAM, 2TB NVMe, Minisforum DRFXL (BIOS 1.09, PCIE1 forced Gen3, Above 4G Enabled, ASPM Disabled)",

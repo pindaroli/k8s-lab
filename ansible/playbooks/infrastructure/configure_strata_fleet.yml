@@ -20,12 +20,12 @@
         strata_api_key: "{{ (lookup('pipe', 'sops -d ' + playbook_dir + '/../../../secrets-sops/strata-secrets.enc.yaml') | from_yaml).stringData.STRATA_API_KEY }}"
       no_log: true
 
-    - name: "Estrai configurazione servizio strata per mac studio"
+    - name: "Estrai configurazione servizio strata per mac-studio"
       ansible.builtin.set_fact:
         home_dir: "{{ lookup('env', 'HOME') }}"
         strata_svc: >-
           {{
-            (network_registry.nodi | selectattr('id', 'equalto', 'mac studio') | first).services
+            (network_registry.nodi | selectattr('id', 'equalto', 'mac-studio') | first).services
             | selectattr('id', 'equalto', 'strata') | first
           }}
 

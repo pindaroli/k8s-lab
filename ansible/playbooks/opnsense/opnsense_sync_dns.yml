@@ -43,17 +43,10 @@
       debug:
         msg: "Loaded {{ dns_h | length }} records from Python generator."
 
-    - name: Prune Duplicate and Conflicting DNS records
-      command:
-        cmd: "python3 {{ playbook_dir }}/../scripts/opnsense/prune_opnsense_dns.py --api-key '{{ api_key }}' --api-secret '{{ api_secret }}' --url '{{ opnsense_url }}'"
-      environment:
-        PRUNE_ORPHANS: "true"
-        RETE_JSON_PATH: "{{ playbook_dir }}/../../../rete.json"
-      register: prune_result
-      changed_when: "'Deleted' in prune_result.stdout"
-
     # ---------------------------------------------------------
-    # STEP 5: PUSH TO OPNSENSE API
+    # STEP 2: PUSH DESIRED HOST OVERRIDES TO OPNSENSE API
+    # Note: OPNsense addHostOverride always inserts a new row, so we
+    # run prune_opnsense_dns.py AFTER to deduplicate and drop orphans.
     # ---------------------------------------------------------
     - name: Add/Update Host Overrides in OPNsense
       uri:
@@ -75,6 +68,15 @@
         return_content: yes
       loop: "{{ dns_h }}"
       register: api_result
+
+    - name: Prune Duplicate, Conflicting and Orphan DNS records
+      command:
+        cmd: "python3 {{ playbook_dir }}/../scripts/opnsense/prune_opnsense_dns.py --api-key '{{ api_key }}' --api-secret '{{ api_secret }}' --url '{{ opnsense_url }}'"
+      environment:
+        PRUNE_ORPHANS: "true"
+        RETE_JSON_PATH: "{{ playbook_dir }}/../../../rete.json"
+      register: prune_result
+      changed_when: "'Deleted' in prune_result.stdout"
 
     - name: Apply Unbound Configuration
       uri:

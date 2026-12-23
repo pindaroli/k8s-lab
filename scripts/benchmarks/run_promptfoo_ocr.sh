@@ -187,7 +187,7 @@ fi
 
 # Inserimento nodi Strata & LiteLLM (SSoT da rete.json)
 # 1. Mac Studio Locale (Strata Metal)
-MAC_PORT=$(jq -r '.nodi[] | select(.id=="mac studio") | .services[] | select(.id=="strata") | .port // 8080' "$RETE_JSON" 2>/dev/null || echo "8080")
+MAC_PORT=$(jq -r '.nodi[] | select(.id=="mac-studio") | .services[] | select(.id=="strata") | .port // 8080' "$RETE_JSON" 2>/dev/null || echo "8080")
 DISCOVERED_NODE_NAMES+=("mac-studio")
 DISCOVERED_NODE_IPS+=("127.0.0.1")
 DISCOVERED_NODE_MEMS+=("${LOCAL_MEM_DESC}")

@@ -27,7 +27,7 @@ Il nodo OPNsense è il cuore della sicurezza, del routing L3 inter-VLAN, del DHC
   - **`opt3` (`vtnet0_vlan30`, `LAN_IOT`)**: `10.10.30.1/24`
   - **`opt4` (`vtnet0`, `TRANSIT`)**: `192.168.2.254/24` (DNS primario lab e management switch)
   - **`lan` (`vtnet0_vlan99`, `ADMIN_LAN`)**: `192.168.100.1/24` (OOB management)
-- **Hostname Accesso Diretto**: `https://firewall-direct.pindaroli.org` (`192.168.100.1`).
+- **Hostname Accesso Diretto**: `https://opnsense.pindaroli.org` (`192.168.100.1`).
 - **Ruolo DNS**: Autorevole per il dominio interno (`pindaroli.org`). Fornisce risoluzione Split-Horizon su `192.168.2.254`.
 - **Indipendenza da Switch Extreme**: Lo Switch Extreme X620-X10 è stato demoted a puro L2 (nessun SVI su VLAN 10/20 né `bootprelay`); `SWITCH_L3_GW` e le rotte statiche verso `10.10.10.0/24` e `10.10.20.0/24` sono stati rimossi.
 - **Policy NAT Reflection (Opzione 3B, `2026-12-22`)**:
@@ -59,7 +59,7 @@ OPNsense usa il modulo nativo di Unbound per il blocco dei domini traccianti.
 - **Importante**: Per attivare le nuove wildcard DNS, lo script esegue un **`service/restart`** di Unbound (Vedi [[2026-05-16-dnsbl-automation-payload-mismatch]]).
 
 ## 5. Protezione Anti-Rebind
-Per accedere all'interfaccia web di OPNsense usando un dominio personalizzato (es. `firewall-direct.pindaroli.org`), tale dominio deve essere registrato in `System -> Settings -> Administration -> Alternate Hostnames`.
+Per accedere all'interfaccia web di OPNsense usando un dominio personalizzato (es. `opnsense.pindaroli.org`), tale dominio deve essere registrato in `System -> Settings -> Administration -> Alternate Hostnames`.
 
 ## 6. Documentazione Ufficiale Offline e RAGFlow (Release 26.1)
 La documentazione ufficiale di OPNsense allineata alla versione in esecuzione nel lab (**OPNsense 26.1 "Witty Woodpecker"**) è estratta, convertita con risoluzione dei link semantici e ottimizzata per l'ingestione in RAGFlow.

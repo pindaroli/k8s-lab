@@ -63,12 +63,29 @@ def check_duplicates(file_path, mode='validate'):
                 log_name = log_iface.get('name', '')
                 if log_name and 'ip' in log_iface:
                     log_ip = log_iface['ip']
+                    # Skip deprecated opnsense-gw-admin alias
+                    if node.get('id') == 'opnsense' and log_name == 'gw-admin':
+                        continue
                     if log_ip and log_ip.lower() != 'none':
                         records.append({
                             'hostname': f"{node.get('id')}-{log_name}",
                             'ip': log_ip,
                             'source': f"Logical Interface of {node.get('id')}"
                         })
+
+        # DNS Policy: Add VLAN 99 OOB service ports/interfaces (<dns_alias> or <node_id>-oob)
+        # Only emit when the OOB IP differs from the node's primary IP (avoids redundant aliases on opnsense/pve-fw)
+        for iface_list_key in ('ports', 'interfaces'):
+            for iface in node.get(iface_list_key, []):
+                iface_ip = iface.get('ip', '')
+                iface_vlan = str(iface.get('vlan', ''))
+                if iface_ip and iface_ip != ip and (iface_vlan == '99' or iface_ip.startswith('192.168.100.')):
+                    oob_host = iface.get('dns_alias') or f"{node.get('id')}-oob"
+                    records.append({
+                        'hostname': oob_host,
+                        'ip': iface_ip,
+                        'source': f"OOB VLAN 99 of {node.get('id')}"
+                    })
 
     # 2. Analyze or Output
     if mode == 'json':

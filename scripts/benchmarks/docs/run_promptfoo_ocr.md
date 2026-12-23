@@ -5,7 +5,7 @@ Valuta la qualità di estrazione OCR (Markdown strutturato con tabelle + JSON ti
 
 ## Prerequisiti
 - macOS (`Darwin`) con `promptfoo` (`brew install promptfoo` o `npx promptfoo`), `jq`, `sops`.
-- `rete.json` aggiornato con i nodi `mac studio` e `lxc-strata`.
+- `rete.json` aggiornato con i nodi `mac-studio` e `lxc-strata`.
 
 ## Esempi CLI e Wizard `go.py`
 ```bash
