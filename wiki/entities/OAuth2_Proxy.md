@@ -1,6 +1,6 @@
 ---
 title: "OAuth2 Proxy (Security Shield)"
-last_updated: "2026-05-03"
+last_updated: "2026-12-23"
 confidence: "High"
 tags:
   - "#security"
@@ -12,7 +12,7 @@ provenance:
 
 # OAuth2 Proxy (Google Authentication)
 
-OAuth2 Proxy è il componente responsabile della protezione dei servizi esposti su internet tramite Google OAuth.
+OAuth2 Proxy (`quay.io/oauth2-proxy/oauth2-proxy:v7.15.6`, allineato su TrueNAS Docker e Kubernetes il `2026-12-23` con [[docker-stacks-progressive-upgrade]]) è il componente responsabile della protezione dei servizi esposti su internet tramite Google OAuth.
 
 ## 1. Funzionamento
 Agisce come un guardiano davanti a [[Traefik]]. Quando un utente tenta di accedere a un servizio esterno (es. `n8n.pindaroli.org`), Traefik interroga OAuth2 Proxy per verificare se l'utente ha una sessione valida.

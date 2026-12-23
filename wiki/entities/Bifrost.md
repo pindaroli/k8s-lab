@@ -2,7 +2,7 @@
 title: "Bifrost (AI Inference & MCP Gateway H24)"
 status: active
 certified_for_ai: true
-last_updated: "2026-12-20"
+last_updated: "2026-12-23"
 confidence: "High"
 tags:
   - "#bifrost"
@@ -21,13 +21,13 @@ provenance:
 
 # Bifrost (Go AI & MCP Gateway H24)
 
-**Bifrost** (`maximhq/bifrost:latest`, v2.9.2) è il gateway di inferenza, router LLM e **MCP Gateway mode-aware** centralizzato del lab. Scritto in Go con database SQLite embedded (`/app/data/config.db`, zero Postgres), gira **H24** su **`pve-fw` → `VM 101 mcp-host` (`10.10.20.10:4000`)** insieme al sidecar CPU `bge-m3-embed` (`cpus: "2.0"`), servendo sia `FULL`/`ECO` (TrueNAS Hermes) che `OFF` (OrbStack Hermes).
+**Bifrost** (`maximhq/bifrost:v2.9.2`, tag pinnato il `2026-12-22`) è il gateway di inferenza, router LLM e **MCP Gateway mode-aware** centralizzato del lab. Scritto in Go con database SQLite embedded (`/app/data/config.db`, zero Postgres), gira **H24** su **`pve-fw` → `VM 101 mcp-host` (`10.10.20.10:4000`)** insieme al sidecar CPU `bge-m3-embed` (`llama.cpp:server@sha256:717b514a...`, `cpus: "2.0"`), servendo sia `FULL`/`ECO` (TrueNAS Hermes) che `OFF` (OrbStack Hermes).
 
 ---
 
 ## 1. Dettagli di Deployment & Architettura
 - **Host H24**: `VM 101 mcp-host` (`10.10.20.10`, 5 GB RAM, `pve-fw`), rete Docker interna `mcp-network`.
-- **Immagine**: `maximhq/bifrost:latest` (v2.9.2).
+- **Immagine**: `maximhq/bifrost:v2.9.2`.
 - **Configurazione SSoT**: `docker/mcp/bifrost/config.json` (sincronizzata in `/opt/mcp-fleet/bifrost/config.json`).
 - **Persistenza**: `config_store` SQLite embedded (`/app/data/config.db`); nessun container Postgres dedicato.
 - **Log & Metriche (zero-disk)**: `logs_store` SQLite su **`tmpfs` in RAM** (`/app/logs/logs.db`, `64m`) con `client.enable_logging: true`.

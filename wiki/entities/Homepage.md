@@ -1,6 +1,6 @@
 ---
 title: "Homepage Dashboard"
-last_updated: "2026-10-25"
+last_updated: "2026-12-23"
 confidence: "High"
 tags:
   - "#app"
@@ -15,7 +15,7 @@ provenance:
 
 # Homepage Dashboard
 
-Homepage è la dashboard centrale del lab, che fornisce una vista aggregata di tutti i servizi, lo stato del cluster Kubernetes e le metriche in tempo reale. Tutte le istanze sono allineate alla versione **v2.4.0** (`ghcr.io/gethomepage/homepage:v2.4.0`) e riorganizzate sotto l'unica directory canonica `homepage/` a seguito del piano [[homepage-four-modes-reorganization]].
+Homepage è la dashboard centrale del lab, che fornisce una vista aggregata di tutti i servizi, lo stato del cluster Kubernetes e le metriche in tempo reale. Tutte le istanze sono allineate alla versione **v2.11.0** (`ghcr.io/gethomepage/homepage:v2.11.0`, aggiornato il `2026-12-23` con [[docker-stacks-progressive-upgrade]]) e riorganizzate sotto l'unica directory canonica `homepage/` a seguito del piano [[homepage-four-modes-reorganization]].
 
 ## 1. Accesso & Le 4 Modalità Unificate in `homepage/`
 Tutte e 4 le varianti di Homepage sono versionate su Git in sottocartelle omogenee di `homepage/` contenenti i file nativi YAML/CSS/JS (`services.yaml`, `widgets.yaml`, `settings.yaml`, `bookmarks.yaml`, `custom.css`, `custom.js`):

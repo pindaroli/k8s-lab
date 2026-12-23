@@ -1,6 +1,6 @@
 ---
 title: "MCP Platform (Model Context Protocol Hub & Inspector)"
-last_updated: "2026-12-12"
+last_updated: "2026-12-23"
 confidence: "High"
 tags:
   - "#mcp"
@@ -111,7 +111,7 @@ I dataset rispettano lo schema NFS standard del lab: `chmod 777`, ownership `oli
 
 ## 4. Catalogo Server MCP Attivi H24 su `mcp-host` (`10.10.20.10`)
 
-Lo stack Docker Compose in `/opt/mcp-fleet/` (VM `101` su `pve-fw`) ospita i 14 server MCP della flotta GEMINI + `homelab-executor`, tutti protetti dal gateway **Traefik v3.6.7** su porta host unica **`8100`** (`http://mcp.pindaroli.org:8100/<prefix>/...`) con sidecar **Docker Socket Proxy L7** (`tecnativa/docker-socket-proxy:v0.4.1`), unificati sullo standard **Streamable HTTP RFC 2025**:
+Lo stack Docker Compose in `/opt/mcp-fleet/` (VM `101` su `pve-fw`) ospita i 14 server MCP della flotta GEMINI + `homelab-executor`, tutti protetti dal gateway **Traefik v3.8.3** su porta host unica **`8100`** (`http://mcp.pindaroli.org:8100/<prefix>/...`) con sidecar **Docker Socket Proxy L7** (`tecnativa/docker-socket-proxy:v0.5.0`, con `healthcheck` e `condition: service_healthy`), `mcp-dozzle-agent:v11.6.5` e `bge-m3-embed` (`llama.cpp:server@sha256:717b514a...`, `v1.2.0`), unificati sullo standard **Streamable HTTP RFC 2025**:
 
 | Server MCP | Immagine Container (GHCR Immutabile) | Transport MCP Container | Porta Host Traefik | Endpoint Client Antigravity (`serverUrl`) | Protocollo e Target Backend |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -119,7 +119,7 @@ Lo stack Docker Compose in `/opt/mcp-fleet/` (VM `101` su `pve-fw`) ospita i 14 
 | **`opnsense`** | `ghcr.io/pindaroli/opnsense-mcp:0.5.3-r1` | Streamable HTTP `/mcp` (Supergateway) | **`8100`** | `http://10.10.20.50:8100/opnsense/mcp` | OPNsense Firewall REST API (`https://192.168.100.1:443`) |
 | **`talos`** | `ghcr.io/pindaroli/talos-mcp:2.5.1-r1` | Streamable HTTP `/mcp` (Supergateway) | **`8100`** | `http://10.10.20.50:8100/talos/mcp` | Talos Control Plane gRPC API (`10.10.20.141/55:50000`) |
 | **`gemini-deepsearch`** | `ghcr.io/pindaroli/gemini-deepsearch-mcp:0.2.0` | Nativo FastMCP Streamable HTTP `/mcp` | **`8100`** | `http://10.10.20.50:8100/gemini/mcp` | Google Gemini Cloud API |
-| **`kubernetes`** | `ghcr.io/containers/kubernetes-mcp-server@sha256:6992...` | Nativo Go Streamable HTTP `/mcp` | **`8100`** | `http://10.10.20.50:8100/kubernetes/mcp` | Kubernetes API Server VIP (`10.10.20.55:6443`) |
+| **`kubernetes`** | `ghcr.io/containers/kubernetes-mcp-server@sha256:2435...` (`v0.2.0`) | Nativo Go Streamable HTTP `/mcp` | **`8100`** | `http://10.10.20.10:8100/kubernetes/mcp` | Kubernetes API Server VIP (`10.10.20.55:6443`) |
 | **`kef`** | `ghcr.io/pindaroli/kef-mcp:1.0.0` | Nativo FastMCP Streamable HTTP `/mcp` | **`8100`** | `http://10.10.20.50:8100/kef/mcp` | Casse KEF LSX II LT (`10.10.20.210`) |
 | **`github-mcp-server`** | `ghcr.io/pindaroli/github-mcp-server:0.7.0-r1` | Streamable HTTP `/mcp` (Supergateway) | **`8100`** | `http://10.10.20.50:8100/github/mcp` | GitHub Cloud REST/GraphQL API (`api.github.com`) |
 | **`arrstack-mcp`** | `ghcr.io/pindaroli/arrstack-mcp:1.3.0` | Nativo FastMCP Streamable HTTP `/mcp` | **`8100`** | `http://10.10.20.50:8100/arrstack/mcp` | Radarr, Lidarr, Prowlarr, qBittorrent, Bitmagnet (61 tool: indexers, apps, categories, trackers, tags, interactive releases, GraphQL DHT search) |

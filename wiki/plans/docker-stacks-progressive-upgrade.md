@@ -1,9 +1,11 @@
 ---
 title: "Piano Operativo: Aggiornamento Progressivo degli Stack Docker (TrueNAS, MCP Fleet, OrbStack) + Allineamento K8s"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-12-22
+archived_at: 2026-12-23
+resolved: true
 tags:
   - "#plan"
   - "#docker"

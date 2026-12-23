@@ -1,6 +1,6 @@
 ---
 title: "Traefik (Ingress Controller)"
-last_updated: "2026-05-03"
+last_updated: "2026-12-23"
 confidence: "High"
 tags:
   - "#network"
@@ -12,7 +12,7 @@ provenance:
 
 # Traefik (Edge Router)
 
-Traefik è l'Ingress Controller del cluster, responsabile del routing del traffico HTTP/HTTPS e della terminazione SSL.
+Traefik è l'Ingress Controller del cluster (e gateway degli stack Docker `mcp-fleet`, `truenas-traefik`, `orbstack`), con tutte le istanze allineate a **`traefik:v3.8.3`** (`2026-12-23`, [[docker-stacks-progressive-upgrade]]). Gestisce routing HTTP/HTTPS e terminazione SSL.
 
 ## 1. Configurazione di Rete
 - **Entrypoints**: `web` (80) e `websecure` (443).

@@ -1,6 +1,6 @@
 ---
 title: "TrueNAS (Storage & Management)"
-last_updated: "2026-12-22"
+last_updated: "2026-12-23"
 confidence: "High"
 tags:
   - "#storage"
@@ -47,7 +47,7 @@ TrueNAS è il fornitore centrale di storage per l'intera infrastruttura Lab.
 - **NFS**: Utilizzato per montare lo storage sul [[Talos_Cluster]] e sui nodi esterni come il Mac Studio.
 - **SMB**: Utilizzato per l'accesso amministrativo da Windows/macOS.
 - **S3 Object Storage Nativo (TrueNAS 27)**: Servizio integrato `s3d` su OpenZFS (dual listener **`10.10.20.50:3900`** + **`10.10.50.50:3900`**, HTTP, `region=""` wildcard), `managed_root_dataset: stripe/s3` (`compression=zstd`, `dnodesize=auto`), con snapshot ricorsivo orario (Task `#6`, `1 WEEK`) e replica automatica su `oliraid/backup-stripe` (Replication Task `#3`). Buckets: `postgres-wal`, `velero`, `ragflow-docs` (ex container Docker Garage dismesso). Endpoint CNPG, Velero BSL e RAGFlow `minio` puntano a `http://10.10.50.50:3900` (`vmbr50` MTU 9000).
-- **Monitoraggio Dischi (Scrutiny)**: Container `scrutiny` v0.9.5-omnibus in `docker-compose.yaml` (dataset `/mnt/stripe/truenas-docker/scrutiny`), porte 31054 (WebUI/API) e 31055 (InfluxDB). Monitora tutti i dischi SATA e NVMe.
+- **Monitoraggio Dischi (Scrutiny)**: Container `scrutiny` `v0.11.0-omnibus` in `docker-compose.yaml` (dataset `/mnt/stripe/truenas-docker/scrutiny`), porte 31054 (WebUI/API) e 31055 (InfluxDB `v2.8.0`). Monitora tutti i dischi SATA e NVMe.
 - **Docker Compose Stack (`/mnt/stripe/truenas-docker`)**: Stack Docker permanente unificato per tutti i container host (Media/Failover, Hermes/Bifrost, Dozzle, Scrutiny, Homepage). Tutte le app del catalogo nativo TrueNAS (`ix-apps`) sono state completamente migrate e decommissionate.
 - **NUT Server (UPS)**: Servizio UPS attivo in modalità Master (`10.10.20.50:3493`) per telemetria e broadcast di shutdown coordinato verso i nodi Proxmox. Monitoraggio sessioni TCP client con `HOSTSYNC 120` e soglia di sicurezza software al 40% di carica residua.
 
