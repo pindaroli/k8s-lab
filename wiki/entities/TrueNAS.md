@@ -23,7 +23,7 @@ TrueNAS è il fornitore centrale di storage per l'intera infrastruttura Lab.
   - **Storage Dedicato K8s (`enp1s0f0np0`, MTU 9000)**: `10.10.50.50/24` (no gateway, L2 diretto su `vmbr50`), attestata su `pve2` Intel X710-DA4 Porta 3 (`enp1s0f2np2`). Serve tutti i mount NFS di [[Talos_Cluster]] e il backend S3 `s3d` su `10.10.50.50:3900` (attivo in `FULL`).
   - *Nota storica*: lo script `POSTINIT` ID `4` (`bond0 updelay=30000`) è stato disabilitato allo scioglimento di `bond0`.
   - L'host non ha un indirizzo sulla VLAN 10; la VM PBS è attaccata a `vlan10` (tag 10, senza IP sull'host) e resta `10.10.10.100`.
-- **IP OOB**: `192.168.100.50` (VLAN 99 OOB 2.5G, `enp8s0`)
+- **IP OOB**: `192.168.100.50` (VLAN 99 OOB 2.5G, `enp7s0`, `Wake-on: g` via `POSTINIT` ID `2`; *ex `enp8s0` rinominata su TrueNAS `27.0.1`*)
 - **OS**: TrueNAS SCALE 27.0.0 (Debian-based).
 - **RAM & Gestione Memoria (ZFS ARC Tuning)**: Host dotato di 48 GB di RAM (senza swap). Per prevenire la saturazione della memoria da parte dell'ARC e proteggere i 17 container Docker e la VM PBS dall'OOM killer, il parametro `zfs_arc_max` è configurato in modo permanente tramite tunable TrueNAS (`midclt call tunable.create` ID 1) a **24 GiB** (`25769803776` bytes). Questo garantisce permanentemente ~24 GB di RAM disponibile (> 25% MemAvailable) per Docker, PBS e processi host, eliminando alla radice l'allarme di low memory in [[Hermes_Agent]] anche durante picchi di carico (Rif: [[2026-10-25-truenas-zfs-arc-memory-starvation-hermes-warning]]).
 - **UPS**: Master NUT. Il cavo USB dell'UPS Tecnoware Exa 1000 è attestato fisicamente su TrueNAS (Vendor ID `0665:5161`). Driver `nutdrv_qx`, soglia software 40% (`ignorelb`), `HOSTSYNC: 120`.
