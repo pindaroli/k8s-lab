@@ -38,7 +38,7 @@
       {
         "plugin": "local_file",
         "title": "ZX310S-8T2XS",
-        "url": "/Users/olindo/prj/k8s-lab/raw/ZX310S-8T2XS.pdf"
+        "url": "/Users/olindo/prj/lab/k8s-lab/raw/ZX310S-8T2XS.pdf"
       }
     ]
   },
@@ -111,7 +111,7 @@
       {
         "plugin": "local_file",
         "title": "ZX310S-8T2XS",
-        "url": "/Users/olindo/prj/k8s-lab/raw/ZX310S-8T2XS.pdf"
+        "url": "/Users/olindo/prj/lab/k8s-lab/raw/ZX310S-8T2XS.pdf"
       }
     ]
   },
@@ -129,7 +129,7 @@
       {
         "plugin": "local_file",
         "title": "servicenow-k8s-discovery-guide",
-        "url": "/Users/olindo/prj/k8s-lab/raw/servicenow-k8s-discovery-guide.html"
+        "url": "/Users/olindo/prj/lab/k8s-lab/raw/servicenow-k8s-discovery-guide.html"
       }
     ]
   },

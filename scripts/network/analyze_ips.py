@@ -3,6 +3,7 @@
 
 import json
 import os
+from pathlib import Path
 
 def analyze_rete(file_path):
     if not os.path.exists(file_path):
@@ -100,4 +101,4 @@ def analyze_rete(file_path):
         print("- **OK**: No duplicated names found across different IPs.")
 
 if __name__ == "__main__":
-    analyze_rete('/Users/olindo/prj/k8s-lab/rete.json')
+    analyze_rete(Path(__file__).resolve().parents[2] / "rete.json")

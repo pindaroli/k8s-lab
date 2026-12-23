@@ -25,7 +25,7 @@ La gestione automatizzata degli switch **Extreme Networks EXOS** (inclusa la ver
 
 ## 1. Requisiti e Dipendenze
 
-La collection viene gestita in modo dichiarativo tramite il file [`ansible/requirements.yml`](file:///Users/olindo/prj/k8s-lab/ansible/requirements.yml):
+La collection viene gestita in modo dichiarativo tramite il file [`ansible/requirements.yml`](../../ansible/requirements.yml):
 
 ```yaml
 collections:
@@ -114,4 +114,4 @@ ansible_httpapi_validate_certs=false
 
 ## Relazioni Architetturali
 - Gestisce i dispositivi registrati in: [[Network_Registry]]
-- Integrato nella pipeline Ansible del repository under [`ansible/`](file:///Users/olindo/prj/k8s-lab/ansible/).
+- Integrato nella pipeline Ansible del repository under [`ansible/`](../../ansible/).

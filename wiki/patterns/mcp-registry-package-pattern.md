@@ -125,7 +125,7 @@ I server MCP pacchettizzati devono comunicare nativamente tramite `stdio`. Qualo
 La pipeline CI/CD (`.github/workflows/docker-<app>.yml`) deve taggare e pubblicare l'immagine su GHCR prioritariamente con la versione semantica del pacchetto (es. `ghcr.io/pindaroli/opnsense-mcp:0.5.3`) e il commit short SHA (`sha-xxxxxxx`). L'eventuale tag `:latest` può essere aggiornato solo ad uso informativo, ma non deve mai essere referenziato nei valori GitOps di produzione.
 
 ### 6. Configurazione Dichiarativa Helm
-Nessun manifesto loose: il container compilato viene censito in [mcp-gateway-values.yaml](file:///Users/olindo/prj/k8s-lab/mcp-gateway/mcp-gateway-values.yaml) all'interno del blocco `servers`, specificando:
+Nessun manifesto loose: il container compilato viene censito in [mcp-gateway-values.yaml](../../mcp-gateway/mcp-gateway-values.yaml) all'interno del blocco `servers`, specificando:
 * Nome del server e prefisso Kuadrant (`prefix: "<name>_"`).
 * Immagine con tag semantico fisso (`image: ghcr.io/pindaroli/<app>:<version>`).
 * Host Ingress LAN (`<name>-mcp-internal.pindaroli.org`).

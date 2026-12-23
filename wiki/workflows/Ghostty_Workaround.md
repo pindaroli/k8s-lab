@@ -25,7 +25,7 @@ Per ovviare al problema è stata creata un'applicazione AppleScript nativa (`Avv
 L'AppleScript sfrutta l'API di scripting di Ghostty per inviare il comando come stringa di testo (`input text`) all'interno di una shell già inizializzata. Poiché l'input simula l'interazione diretta della tastiera, Ghostty considera l'azione fidata e non mostra alcun popup di sicurezza.
 
 ### Codice Sorgente del Lanciatore
-Il codice sorgente è memorizzato in modo permanente nel repository in [tadarr-script.applescript](file:///Users/olindo/prj/k8s-lab/tdarr/tadarr-script.applescript):
+Il codice sorgente è memorizzato in modo permanente nel repository in [tadarr-script.applescript](../../tdarr/tadarr-script.applescript):
 ```applescript
 tell application "Ghostty"
 	activate

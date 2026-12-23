@@ -301,5 +301,5 @@ Tuttavia, per mantenere l'architettura pulita e disaccoppiata (**Single Responsi
 ## 🔗 Relazioni & Riferimenti
 - [[Power_Sequence]]: Sequenza operativa di accensione e spegnimento del rack.
 - [[homelab-full-power-automation]]: Piano di implementazione WoL idempotente e gestione allarmi.
-- [`procedure_scope.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/procedure_scope.sh): Modulo dedicato per la gestione dello scope di processo.
-- [`utils.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/utils.sh): Libreria unificata notifiche SMTP e Telegram.
+- [`procedure_scope.sh`](../../scripts/infrastructure/procedure_scope.sh): Modulo dedicato per la gestione dello scope di processo.
+- [`utils.sh`](../../scripts/infrastructure/utils.sh): Libreria unificata notifiche SMTP e Telegram.

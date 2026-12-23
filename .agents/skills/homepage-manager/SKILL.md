@@ -29,10 +29,10 @@ La skill si attiva automaticamente quando l'utente scrive o richiede comandi com
 ## 🎯 Obiettivo
 Governare in modo deterministico e impeccabile l'intero ciclo di vita delle **4 dashboard Homepage** del lab, tutte centralizzate in `homepage/`:
 1. **Allineamento Simmetrico Multi-Modalità**:
-   - **Esterna (`home.pindaroli.org`)**: [homepage/external/services.yaml](file:///Users/olindo/prj/k8s-lab/homepage/external/services.yaml) (K8s protetto da OAuth2).
-   - **Interna `FULL` (`home-internal.pindaroli.org` su K8s)**: [homepage/lab_mode_full/services.yaml](file:///Users/olindo/prj/k8s-lab/homepage/lab_mode_full/services.yaml).
-   - **Interna `ECO` (`home-internal.pindaroli.org` su TrueNAS Docker)**: [homepage/lab_mode_eco/services.yaml](file:///Users/olindo/prj/k8s-lab/homepage/lab_mode_eco/services.yaml) (sincronizzata via `rsync` su `/mnt/stripe/truenas-docker/homepage/`).
-   - **Interna `OFF` (`home-internal.pindaroli.org` su Mac OrbStack)**: [homepage/lab_mode_off/services.yaml](file:///Users/olindo/prj/k8s-lab/homepage/lab_mode_off/services.yaml).
+   - **Esterna (`home.pindaroli.org`)**: [homepage/external/services.yaml](file:///Users/olindo/prj/lab/k8s-lab/homepage/external/services.yaml) (K8s protetto da OAuth2).
+   - **Interna `FULL` (`home-internal.pindaroli.org` su K8s)**: [homepage/lab_mode_full/services.yaml](file:///Users/olindo/prj/lab/k8s-lab/homepage/lab_mode_full/services.yaml).
+   - **Interna `ECO` (`home-internal.pindaroli.org` su TrueNAS Docker)**: [homepage/lab_mode_eco/services.yaml](file:///Users/olindo/prj/lab/k8s-lab/homepage/lab_mode_eco/services.yaml) (sincronizzata via `rsync` su `/mnt/stripe/truenas-docker/homepage/`).
+   - **Interna `OFF` (`home-internal.pindaroli.org` su Mac OrbStack)**: [homepage/lab_mode_off/services.yaml](file:///Users/olindo/prj/lab/k8s-lab/homepage/lab_mode_off/services.yaml).
 2. **Risoluzione Icone con Verifica Preventiva (7 Livelli)**: Prima di salvare qualsiasi configurazione, testare preventivamente la reale raggiungibilità HTTP 200 dell'asset, evitando icone rotte o invisibili.
 3. **Rollout e Verifica Automatica K8s (`kubectl apply -k homepage/`)**: Applicare tramite Kustomize (`configMapGenerator` con hash suffix automatico) e verificare lo stato `1/1 Running`.
 

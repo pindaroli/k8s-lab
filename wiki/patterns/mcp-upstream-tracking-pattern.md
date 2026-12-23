@@ -99,7 +99,7 @@ flowchart TD
    * `image_tag`: versione semantica da assegnare all'immagine finale su GHCR (es. `1.0.0`, `1.1.0`).
 
 5. **Immutabilità dei Tag OCI**:
-   In produzione su Kubernetes ([mcp-gateway-values.yaml](file:///Users/olindo/prj/k8s-lab/mcp-gateway/mcp-gateway-values.yaml)), il deployment deve puntare esclusivamente a tag semantici versionati (es. `1.0.0`) o commit SHA corti, evitando in modo categorico `:latest`.
+   In produzione su Kubernetes ([mcp-gateway-values.yaml](../../mcp-gateway/mcp-gateway-values.yaml)), il deployment deve puntare esclusivamente a tag semantici versionati (es. `1.0.0`) o commit SHA corti, evitando in modo categorico `:latest`.
 
 6. **Hardening del Container**:
    Anche se il codice upstream gira come root, il `Dockerfile` locale deve creare un utente non-root (UID 1000 `appuser`) e garantire la conformità con `securityContext.readOnlyRootFilesystem: true` imposto da ToolHive Operator.

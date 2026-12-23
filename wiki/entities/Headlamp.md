@@ -22,7 +22,7 @@ provenance:
 ## 1. Dettagli di Deployment
 - **Namespace**: `headlamp` (namespace dedicato isolato).
 - **Chart Ufficiale**: `headlamp/headlamp` (Repo: `https://kubernetes-sigs.github.io/headlamp/`).
-- **File Valori Dichiarativo**: [`headlamp/headlamp-values.yaml`](file:///Users/olindo/prj/k8s-lab/headlamp/headlamp-values.yaml).
+- **File Valori Dichiarativo**: [`headlamp/headlamp-values.yaml`](../../headlamp/headlamp-values.yaml).
 - **Service Type**: `ClusterIP` su porta 80 (`targetPort: 4466`).
 - **CoreDNS Interno**: `http://headlamp.headlamp.svc.cluster.local:80/`.
 

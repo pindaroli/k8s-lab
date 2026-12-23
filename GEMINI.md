@@ -4,11 +4,11 @@ Manuale operativo unico (Single Source of Truth) per l'agente in `k8s-lab`.
 
 ## 1. Fonti Canoniche di Verità (SSoT)
 Non fare assunzioni su IP, nodi, VM, storage o stato del cluster: consulta sempre le SSoT reali:
-- **Rete & Topologia**: [rete.json](file:///Users/olindo/prj/k8s-lab/rete.json)
-- **Storage ZFS & NFS**: [storage.json](file:///Users/olindo/prj/k8s-lab/storage.json)
-- **Ansible Inventory**: [ansible/inventory.ini](file:///Users/olindo/prj/k8s-lab/ansible/inventory.ini)
-- **Task List**: [todo.md](file:///Users/olindo/prj/k8s-lab/todo.md)
-- **Wiki (Entità, Piani, Incidenti, Pattern)**: [wiki/index.md](file:///Users/olindo/prj/k8s-lab/wiki/index.md) e server MCP `llmwiki` (`kb_search`, `kb_get`, `kb_list`).
+- **Rete & Topologia**: [rete.json](file:///Users/olindo/prj/lab/k8s-lab/rete.json)
+- **Storage ZFS & NFS**: [storage.json](file:///Users/olindo/prj/lab/k8s-lab/storage.json)
+- **Ansible Inventory**: [ansible/inventory.ini](file:///Users/olindo/prj/lab/k8s-lab/ansible/inventory.ini)
+- **Task List**: [todo.md](file:///Users/olindo/prj/lab/k8s-lab/todo.md)
+- **Wiki (Entità, Piani, Incidenti, Pattern)**: [wiki/index.md](file:///Users/olindo/prj/lab/k8s-lab/wiki/index.md) e server MCP `llmwiki` (`kb_search`, `kb_get`, `kb_list`).
   - *Governance*: `[[purpose]]`, `[[SCHEMA]]`
   - *Core Entities*: `[[OPNsense]]`, `[[Talos_Cluster]]`, `[[TrueNAS]]`, `[[Traefik]]`, `[[OAuth2_Proxy]]`, `[[NUT_UPS]]`, `[[MCP_Platform]]`, `[[Homepage]]`, `[[Monitoring]]`, `[[Servarr]]`
   - *Registry & Procedure*: `[[Network_Registry]]`, `[[Storage_Registry]]`, `[[Secret_Registry]]`, `[[Power_Sequence]]`, `[[Certificate_Renewal]]`, `[[truenas-backup-restore]]`

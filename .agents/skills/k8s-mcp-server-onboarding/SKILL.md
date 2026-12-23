@@ -19,7 +19,7 @@ tags:
 
 Questa skill standardizza l'intero ciclo di vita per l'introduzione di nuovi server **Model Context Protocol (MCP)** nell'homelab, oggi orchestrati in **Docker Compose** sulla VM dedicata `mcp-host` (`10.10.20.10`, definita in `rete.json`).
 
-I server MCP sono containerizzati nel monorepo sotto la tassonomia unificata `docker/mcp/<category>/<app>/` (`registry-package`, `upstream-tracking`, `in-house`), pubblicati su **GHCR** via GitHub Actions, dichiarati in [docker/mcp/docker-compose.yaml](file:///Users/olindo/prj/k8s-lab/docker/mcp/docker-compose.yaml), esposti via **Traefik** ([docker/mcp/dynamic.yaml](file:///Users/olindo/prj/k8s-lab/docker/mcp/dynamic.yaml)) e registrati centralmente in `~/.gemini/config/mcp_config.json`.
+I server MCP sono containerizzati nel monorepo sotto la tassonomia unificata `docker/mcp/<category>/<app>/` (`registry-package`, `upstream-tracking`, `in-house`), pubblicati su **GHCR** via GitHub Actions, dichiarati in [docker/mcp/docker-compose.yaml](file:///Users/olindo/prj/lab/k8s-lab/docker/mcp/docker-compose.yaml), esposti via **Traefik** ([docker/mcp/dynamic.yaml](file:///Users/olindo/prj/lab/k8s-lab/docker/mcp/dynamic.yaml)) e registrati centralmente in `~/.gemini/config/mcp_config.json`.
 
 ---
 
@@ -59,8 +59,8 @@ I server MCP sono containerizzati nel monorepo sotto la tassonomia unificata `do
 
 ### Fase 3: Segreti (SOPS) & Dichiarazione in `docker/mcp/docker-compose.yaml`
 1. Cifrare eventuali credenziali/token con SOPS (`secrets-sops/`) e proiettarle come env/file read-only sul container.
-2. Aggiungere il servizio in [docker/mcp/docker-compose.yaml](file:///Users/olindo/prj/k8s-lab/docker/mcp/docker-compose.yaml) sulla rete `mcp-network`, con `restart: unless-stopped`, `read_only: true` e `no-new-privileges:true`.
-3. Se il servizio richiede routing HTTP/HTTPS dedicato, aggiornare [docker/mcp/dynamic.yaml](file:///Users/olindo/prj/k8s-lab/docker/mcp/dynamic.yaml) e verificare eventuale Host Override DNS su OPNsense Unbound.
+2. Aggiungere il servizio in [docker/mcp/docker-compose.yaml](file:///Users/olindo/prj/lab/k8s-lab/docker/mcp/docker-compose.yaml) sulla rete `mcp-network`, con `restart: unless-stopped`, `read_only: true` e `no-new-privileges:true`.
+3. Se il servizio richiede routing HTTP/HTTPS dedicato, aggiornare [docker/mcp/dynamic.yaml](file:///Users/olindo/prj/lab/k8s-lab/docker/mcp/dynamic.yaml) e verificare eventuale Host Override DNS su OPNsense Unbound.
 
 ### Fase 4: Deploy su `mcp-host` & Client Antigravity
 1. Eseguire il rollout Docker Compose su `mcp-host` (`10.10.20.10`) e verificare che il container sia `Up (healthy)`.

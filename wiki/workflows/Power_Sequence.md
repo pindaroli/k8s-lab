@@ -22,9 +22,9 @@ L'infrastruttura è governata da tre entrypoint principali che eseguono la conve
 
 | Modalità Target | Script Eseguibile | Mattoni Atomici Eseguiti | Core (`pve-fw`) | Storage TrueNAS | Compute (PVE + K8s) | OrbStack Failover | Notifiche Start & Stop |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **Full Lab (Tutto Attivo)** | [`lab_mode_full.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_full.sh) | 0. `ensure_core_network_on`<br>1. `ensure_storage_on`<br>2. `orbstack_failover` (`deactivate`)<br>3. `ensure_compute_on`<br>4. `orbstack_failover` (`set_backend=full`)<br>5. `sync_bifrost_mcp_mode.py --mode full` | `pve-fw` **ONLINE**<br>`mcp-host` (`Bifrost` + `bge-m3-embed` + MCP) **H24** | **ONLINE** (ZFS sani, primario `pve2 P3`, failover `pve-fw nic3`) | **ONLINE** (3 nodi Ready, uncordoned; `pve2` Hub 10G) | **STANDBY** | Start: Telegram<br>Stop: TG + Email HTML |
-| **Eco Lab (Solo TrueNAS)** | [`lab_mode_eco.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_eco.sh) | 0. `ensure_core_network_on`<br>1. `ensure_storage_on`<br>2. `orbstack_failover` (`deactivate`)<br>3. `ensure_compute_off`<br>4. Verifica failover `TrueNAS bond0` (`pve-fw nic3`)<br>5. `sync_bifrost_mcp_mode.py --mode eco` | `pve-fw` **ONLINE**<br>`mcp-host` (`Bifrost` + `bge-m3-embed` + MCP) **H24** | **ONLINE** (failover `enp1s0f1np1` → `pve-fw` X710 P3) | **OFFLINE** (PVE e K8s spenti) | **STANDBY** | Start: Telegram<br>Stop: TG + Email HTML |
-| **Rack Dark (Tutto Spento)** | [`lab_mode_off.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/lab_mode_off.sh) | 0. `ensure_core_network_on`<br>1. `ensure_compute_off`<br>2. `orbstack_failover` (`sync_from_truenas`)<br>3. `ensure_storage_off`<br>4. `orbstack_failover` (`activate`)<br>5. `sync_bifrost_mcp_mode.py --mode off` | `pve-fw` **ONLINE H24**<br>`mcp-host` (`Bifrost` + `bge-m3-embed` + MCP) **H24** | **OFFLINE** (Bare metal spento) | **OFFLINE** (PVE e K8s spenti) | **ONLINE** (`10.10.20.100`: Hermes, Dozzle — usa Bifrost H24 su `10.10.20.10:4000`) | Start: Telegram<br>Stop: TG + Email HTML |
+| **Full Lab (Tutto Attivo)** | [`lab_mode_full.sh`](../../scripts/infrastructure/lab_mode_full.sh) | 0. `ensure_core_network_on`<br>1. `ensure_storage_on`<br>2. `orbstack_failover` (`deactivate`)<br>3. `ensure_compute_on`<br>4. `orbstack_failover` (`set_backend=full`)<br>5. `sync_bifrost_mcp_mode.py --mode full` | `pve-fw` **ONLINE**<br>`mcp-host` (`Bifrost` + `bge-m3-embed` + MCP) **H24** | **ONLINE** (ZFS sani, primario `pve2 P3`, failover `pve-fw nic3`) | **ONLINE** (3 nodi Ready, uncordoned; `pve2` Hub 10G) | **STANDBY** | Start: Telegram<br>Stop: TG + Email HTML |
+| **Eco Lab (Solo TrueNAS)** | [`lab_mode_eco.sh`](../../scripts/infrastructure/lab_mode_eco.sh) | 0. `ensure_core_network_on`<br>1. `ensure_storage_on`<br>2. `orbstack_failover` (`deactivate`)<br>3. `ensure_compute_off`<br>4. Verifica failover `TrueNAS bond0` (`pve-fw nic3`)<br>5. `sync_bifrost_mcp_mode.py --mode eco` | `pve-fw` **ONLINE**<br>`mcp-host` (`Bifrost` + `bge-m3-embed` + MCP) **H24** | **ONLINE** (failover `enp1s0f1np1` → `pve-fw` X710 P3) | **OFFLINE** (PVE e K8s spenti) | **STANDBY** | Start: Telegram<br>Stop: TG + Email HTML |
+| **Rack Dark (Tutto Spento)** | [`lab_mode_off.sh`](../../scripts/infrastructure/lab_mode_off.sh) | 0. `ensure_core_network_on`<br>1. `ensure_compute_off`<br>2. `orbstack_failover` (`sync_from_truenas`)<br>3. `ensure_storage_off`<br>4. `orbstack_failover` (`activate`)<br>5. `sync_bifrost_mcp_mode.py --mode off` | `pve-fw` **ONLINE H24**<br>`mcp-host` (`Bifrost` + `bge-m3-embed` + MCP) **H24** | **OFFLINE** (Bare metal spento) | **OFFLINE** (PVE e K8s spenti) | **ONLINE** (`10.10.20.100`: Hermes, Dozzle — usa Bifrost H24 su `10.10.20.10:4000`) | Start: Telegram<br>Stop: TG + Email HTML |
 
 ---
 
@@ -81,15 +81,15 @@ Arresta l'intero rack in sicurezza per portare l'assorbimento a standby / zero w
 
 ### 1.4 Bifrost H24 & Sincronizzazione MCP Mode-Aware (`sync_bifrost_mcp_mode.py`)
 `bifrost` e `bge-m3-embed` girano **H24** su `pve-fw` → `VM 101 mcp-host` (`10.10.20.10:4000`) e non vengono mai spenti nelle transizioni `FULL` / `ECO` / `OFF`.
-- Al termine di ogni `lab_mode_{full,eco,off}.sh`, lo script idempotente [`sync_bifrost_mcp_mode.py`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/sync_bifrost_mcp_mode.py) (`--mode full|eco|off`) legge le credenziali UI da `secrets-sops/bifrost-secrets.enc.yaml` e aggiorna via API (`PUT /api/mcp/client/{id}`) solo i client MCP il cui stato `disabled` differisce dalla matrice della modalità target (`kubernetes`, `talos`, `ragflow` spenti in `ECO`/`OFF`; `truenas`, `arrstack` spenti in `OFF`).
+- Al termine di ogni `lab_mode_{full,eco,off}.sh`, lo script idempotente [`sync_bifrost_mcp_mode.py`](../../scripts/infrastructure/sync_bifrost_mcp_mode.py) (`--mode full|eco|off`) legge le credenziali UI da `secrets-sops/bifrost-secrets.enc.yaml` e aggiorna via API (`PUT /api/mcp/client/{id}`) solo i client MCP il cui stato `disabled` differisce dalla matrice della modalità target (`kubernetes`, `talos`, `ragflow` spenti in `ECO`/`OFF`; `truenas`, `arrstack` spenti in `OFF`).
 - Riferimento architetturale: [[Bifrost]] e [[bifrost-h24-mcp-gateway-mode-aware]].
 
 ---
 
 ## 🛡️ Gestione Errori e Notifiche
 - **Pattern Architetturale**: [[hierarchical-automation-alerting-pattern]] (Zero start emails, single summary success report per procedure root, fail-fast incondizionato su tutti gli errori).
-- **Gestore Scope Gerarchico**: [`scripts/infrastructure/procedure_scope.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/procedure_scope.sh) (Governa il ciclo di vita e la variabile d'ambiente `HOMELAB_PARENT_PROCEDURE`).
-- **Libreria Notifiche & I/O**: [`scripts/infrastructure/utils.sh`](file:///Users/olindo/prj/k8s-lab/scripts/infrastructure/utils.sh) (Invio Telegram bot e Email HTML via Gmail SMTP con caricamento credenziali protette da SOPS).
+- **Gestore Scope Gerarchico**: [`scripts/infrastructure/procedure_scope.sh`](../../scripts/infrastructure/procedure_scope.sh) (Governa il ciclo di vita e la variabile d'ambiente `HOMELAB_PARENT_PROCEDURE`).
+- **Libreria Notifiche & I/O**: [`scripts/infrastructure/utils.sh`](../../scripts/infrastructure/utils.sh) (Invio Telegram bot e Email HTML via Gmail SMTP con caricamento credenziali protette da SOPS).
 - **Zero Plaintext Secrets**: tutte le credenziali (Telegram bot/chat ID e credenziali SMTP Gmail) vengono caricate dinamicamente in memoria tramite `sops` dai file cifrati in `secrets-sops/`.
 - **Trap di Errore**: in caso di fallimento di qualsiasi comando o checkpoint, lo script bash intercetta l'uscita anomala (`trap ERR`), invia un alert immediato su Telegram e inoltra un'email HTML con **allegato il file di log completo della sessione** salvato in `logs/automation/`.
 
@@ -99,6 +99,6 @@ Arresta l'intero rack in sicurezza per portare l'assorbimento a standby / zero w
 - Piano Operativo: [[homelab-idempotent-mode-scripts]]
 - Pattern Notifiche: [[hierarchical-automation-alerting-pattern]]
 - Pattern Launcher CLI: [[go-launcher-script-pattern]]
-- Launcher Interattivo: [`scripts/go.py`](file:///Users/olindo/prj/k8s-lab/scripts/go.py)
-- Utilità WoL: [`wake_node.py`](file:///Users/olindo/prj/k8s-lab/scripts/network/wake_node.py)
+- Launcher Interattivo: [`scripts/go.py`](../../scripts/go.py)
+- Utilità WoL: [`wake_node.py`](../../scripts/network/wake_node.py)
 - Componenti: [[TrueNAS]], [[Talos_Cluster]], [[OPNsense]], [[Bifrost]], [[sops-secret-sovereignty]]
