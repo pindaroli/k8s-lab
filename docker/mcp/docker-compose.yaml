@@ -324,7 +324,7 @@ services:
   # ============================================================================
   arrstack-mcp:
     container_name: mcp-arrstack
-    image: ghcr.io/pindaroli/arrstack-mcp:1.4.0
+    image: ghcr.io/pindaroli/arrstack-mcp:0.2.0
     restart: unless-stopped
     env_file: .env
     environment:

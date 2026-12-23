@@ -30,8 +30,8 @@
       "runtime": "mcp-host:8100/arrstack/mcp",
       "compose_service": "arrstack-mcp",
       "repo": "https://github.com/pindaroli/arrstack-mcp.git",
-      "version_source": "docker/mcp/in-house/arrstack-mcp/UPSTREAM_REF",
-      "version_check": "git_ref"
+      "version_source": "arrstack_mcp/__init__.py",
+      "version_check": "info"
     },
     {
       "id": "meross-mcp",

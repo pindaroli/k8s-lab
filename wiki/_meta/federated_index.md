@@ -8,7 +8,7 @@
 | Progetto | Tipo | Runtime | Origine | Immagine / Pin Hub |
 | :--- | :--- | :--- | :--- | :--- |
 | [`pindaroli-arr-helm`](#pindaroli-arr-helm) | `helm-chart` | `k8s namespace arr (release servarr)` | Repository proprio | — |
-| [`arrstack-mcp`](#arrstack-mcp) | `mcp-server` | `mcp-host:8100/arrstack/mcp` | Fork upstream | `ghcr.io/pindaroli/arrstack-mcp:1.4.0` (pin `8f660cbc0234`) |
+| [`arrstack-mcp`](#arrstack-mcp) | `mcp-server` | `mcp-host:8100/arrstack/mcp` | Fork upstream | `ghcr.io/pindaroli/arrstack-mcp:0.2.0` |
 | [`meross-mcp`](#meross-mcp) | `mcp-server` | `mcp-host:8100/meross/mcp` | Repository proprio | `ghcr.io/pindaroli/meross-mcp:0.1.2` |
 | [`truenas-master-mcp`](#truenas-master-mcp) | `mcp-server` | `mcp-host:8100/truenas/mcp` | Fork upstream | `ghcr.io/pindaroli/truenas-mcp:1.0.0-r1` |
 | [`llmwiki-mcp`](#llmwiki-mcp) | `mcp-server` | `local uv (Antigravity mcp_config.json)` | Fork upstream | — |
@@ -33,8 +33,7 @@
 
 - **Tipo**: `mcp-server` · **Runtime**: `mcp-host:8100/arrstack/mcp` · **Origine**: Fork upstream
 - **Repository**: [https://github.com/pindaroli/arrstack-mcp.git](https://github.com/pindaroli/arrstack-mcp.git)
-- **Compose (`arrstack-mcp`)**: `ghcr.io/pindaroli/arrstack-mcp:1.4.0` (`version_check: git_ref`)
-- **Pin Hub**: [`docker/mcp/in-house/arrstack-mcp/UPSTREAM_REF`](../../docker/mcp/in-house/arrstack-mcp/UPSTREAM_REF) (`8f660cbc0234`)
+- **Compose (`arrstack-mcp`)**: `ghcr.io/pindaroli/arrstack-mcp:0.2.0` (`version_check: info`)
 - **Documentazione**:
   - [`README.md`](../../../arrstack-mcp/README.md)
 <!-- END project:arrstack-mcp -->
