@@ -59,8 +59,8 @@ def main():
     if os.path.isfile(config_path):
         os.environ["LLMWIKI_CONFIG"] = config_path
 
-    # 2. Mappatura trasparente variabili LLM generiche -> upstream (LiteLLM / Strata)
-    base_url = os.getenv("LLM_BASE_URL", "http://10.10.20.50:4000/v1")
+    # 2. Mappatura trasparente variabili LLM generiche -> upstream (Bifrost / Strata)
+    base_url = os.getenv("LLM_BASE_URL", "http://10.10.20.10:4000/v1")
     api_key = os.getenv("LLM_API_KEY", "sk-local")
     model = os.getenv("LLM_MODEL", "big-chat")
 
