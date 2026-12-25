@@ -2,7 +2,7 @@
 title: "Piano: Adeguamento Procedure lab_mode* per pve-fw, Indipendenza Extreme e Automazione Presa Smart Meross"
 type: plan
 status: archived
-certified_for_ai: true
+certified_for_ai: false
 created_at: 2026-11-27
 last_updated: 2026-12-12
 tags:

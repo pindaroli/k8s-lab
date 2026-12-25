@@ -2,7 +2,7 @@
 title: "INC-2026-11-01: Disconnessione Servizi Homelab da LAN per Mancata Corrispondenza Header L7 CF-Ray su Traefik IngressRoute"
 type: incident
 status: archived
-certified_for_ai: true
+certified_for_ai: false
 date: 2026-11-01
 severity: P2
 resolved: true

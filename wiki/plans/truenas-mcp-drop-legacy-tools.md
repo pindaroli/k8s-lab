@@ -2,7 +2,7 @@
 title: "Togliere da truenas-master-mcp la zavorra pre-25"
 type: plan
 status: archived
-certified_for_ai: true
+certified_for_ai: false
 created_at: 2026-09-22
 tags:
   - "#plan"
