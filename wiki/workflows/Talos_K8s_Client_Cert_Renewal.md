@@ -155,7 +155,7 @@ Se una qualsiasi fase fallisce, ripristinare i file `.bak-$TS` sugli host coinvo
 
 | Data rinnovo | TTL | Nuova scadenza Talos (`os:admin`) | Nuova scadenza K8s (`system:masters`) | Serial Talos | Serial K8s | Promemoria prossimo rinnovo | Note |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`2026-12-25`** | `8760h` (1a) | `Dec 25 19:42:30 2027 GMT` | `Dec 25 19:42:30 2027 GMT` | `4B4916994A003E1AD8BE17D7BA97BEEE` | `014790AAD42C583C0B851A62D561F2BA` | **Fine novembre 2027** | Rinnovo completo Mac, VM 101, TrueNAS e SOPS; `namespace: default` uniforme. `macfreud` (`10.10.20.102`) offline al momento del rinnovo: verificare quando acceso. |
+| **`2026-12-25`** | `8760h` (1a) | `Dec 25 19:42:30 2027 GMT` | `Dec 25 19:42:30 2027 GMT` | `4B4916994A003E1AD8BE17D7BA97BEEE` | `014790AAD42C583C0B851A62D561F2BA` | **`2027-11-25`** (GCal ID `26k6db67m19uabfn58633icdeg`) | Rinnovo completo Mac, VM 101, TrueNAS e SOPS (commit `2e253eb`); `namespace: default` uniforme. `macfreud` (`10.10.20.102`) offline al momento del rinnovo: verificare quando acceso. |
 
 ---
 

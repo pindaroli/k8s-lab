@@ -296,9 +296,11 @@ Punto di non ritorno solo per il router Traefik TrueNAS e il GGUF su `VM 101` (e
 ## 💾 Stato di Ripristino (AI Save-State)
 
 - **Fase Attiva**: **Fase 0 + Fase 1 COMPLETATE** (`2026-12-25`) — **Gate 0: 5/5 PASS**, **Gate 1: 10/10 PASS**.
-- **Commit locali su `main` (non pushati)**:
+- **Commit su `main` (pushati)**:
   - `d98a6e61b918b5bf5549e2fcc5974ce9f1972aaf` — `fix(ragflow): sync TrueNAS native S3 credentials via Helm chart v0.1.2 and bump CPU limit to 6000m`
   - `3830e204c8d1ad8a3f3607ebc6a09a43d693bace` — `feat(hermes-migration): fase 1 - offload bge-m3 su Mac Studio, rimozione sidecar e hardening VM 101`
+  - `b31ee46` — `docs(hermes-migration): fase 1 - persist AI save-state after Gate 0 and Gate 1 PASS`
+  - `2e253eb` — `chore(certs): renew Talos os:admin and K8s admin client certs to 2027-12-25`
 - **Safety Net Fase 0**:
   - Proxmox `vzdump 101` su `pbs`: `vm/101/2026-12-25T14:22:32Z` (`INFO: Finished Backup of VM 101 (00:00:02)`).
   - Snapshot ZFS TrueNAS: `stripe/hermesAgent@pre-migration-2026-12-25` (`433M`).
@@ -311,4 +313,4 @@ Punto di non ritorno solo per il router Traefik TrueNAS e il GGUF su `VM 101` (e
   - **Nota operativa SSH `pve-fw`**: usare `root@192.168.100.2` (da `ansible/inventory.ini`), non `pve3`/`10.10.10.31` (host key obsoleta in `~/.ssh/known_hosts:60`).
   - **Nota eventi runtime**: un riavvio di TrueNAS alle ~18:18 durante il re-parse è stato assorbito automaticamente senza errori da CNPG (`ContinuousArchiving: True`), RAGFlow (`0` restart) e Redis NFSv4.1.
 - **Prossimo Passo Operativo**: **Fase 2** — Preparazione Stack Hermes su `VM 101` (senza avvio, `profiles: ["hermes-cutover"]`).
-- **Blocchi/Decisioni Pendenti**: Nessuno. *(Nota fuori scope certificati client Talos/K8s: **risolta** il `2026-12-25`, nuova scadenza `2027-12-25` — vedi [[Talos_K8s_Client_Cert_Renewal]].)*
+- **Blocchi/Decisioni Pendenti**: Nessuno. *(Nota fuori scope certificati client Talos/K8s: **risolta** il `2026-12-25`, commit `2e253eb`, nuova scadenza `2027-12-25`, promemoria Google Calendar `2027-11-25` — vedi [[Talos_K8s_Client_Cert_Renewal]].)*
