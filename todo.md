@@ -7,6 +7,7 @@
 # 🗺️ Piani Aperti
 <!-- Sezione gestita automaticamente da scripts/wiki/sync_todo.py (SSoT: wiki/plans/) -->
 <!-- BEGIN:AUTO-PLANS -->
+- 🟢 **[ACTIVE]** Migrazione Hermes Agent H24 su pve-fw (VM 101 mcp-host) + Offload bge-m3-embed su Mac Studio Metal [[hermes-agent-pve-fw-lxc-migration]] *(2026-12-25)*
 - 🟢 **[ACTIVE]** Piano di Organizzazione e Federazione — /Users/olindo/prj/lab/ [[lab-federation-plan]] *(2026-12-23)*
 - 📝 **[DRAFT]** Refactoring Alerting Telegram su Supergruppo con Topic Dedicati [[telegram-topic-supergroup-alerting-refactoring]] *(2026-10-26)* — `[0/5]`
 <!-- END:AUTO-PLANS -->

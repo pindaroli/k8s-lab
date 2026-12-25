@@ -99,6 +99,10 @@ services:
       - "--entrypoints.mcp.transport.respondingTimeouts.readTimeout=0s"
       - "--entrypoints.mcp.transport.respondingTimeouts.writeTimeout=0s"
       - "--entrypoints.mcp.transport.respondingTimeouts.idleTimeout=3600s"
+      - "--entrypoints.mcp-antigravity.address=:8101"
+      - "--entrypoints.mcp-antigravity.transport.respondingTimeouts.readTimeout=0s"
+      - "--entrypoints.mcp-antigravity.transport.respondingTimeouts.writeTimeout=0s"
+      - "--entrypoints.mcp-antigravity.transport.respondingTimeouts.idleTimeout=3600s"
       - "--providers.file.filename=/etc/traefik/dynamic.yaml"
       - "--providers.file.watch=true"
       - "--certificatesresolvers.cloudflare.acme.dnschallenge=true"
@@ -117,6 +121,7 @@ services:
       - "80:80"
       - "443:443"
       - "8100:8100"
+      - "8101:8101"
     networks:
       - mcp-network
       - mcp-socket-proxy
@@ -623,6 +628,7 @@ services:
       APP_DIR: "/app/data"
       LOG_LEVEL: "info"
       STRATA_API_KEY: ${STRATA_API_KEY}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
       BIFROST_UI_USERNAME: ${BIFROST_UI_USERNAME}
       BIFROST_UI_PASSWORD: ${BIFROST_UI_PASSWORD}
     volumes:

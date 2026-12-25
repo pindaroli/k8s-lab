@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-Motore OCI Distribution V2 per la verifica degli aggiornamenti delle immagini Docker su TrueNAS SCALE.
+Motore OCI Distribution V2 per la verifica degli aggiornamenti delle immagini Docker
+su tutti gli stack del lab (TrueNAS, mcp-host, OrbStack).
 Interroga i registri OCI (Docker Hub, GHCR, LinuxServer.io, Quay) senza dipendenze esterne.
 """
 
 import sys
-import os
 import re
 import json
 import ssl
@@ -17,7 +17,7 @@ from typing import Dict, List, Optional, Tuple, Any
 SSL_CTX = ssl.create_default_context()
 
 
-def parse_image_ref(image_str: str) -> Dict[str, str]:
+def parse_image_ref(image_str: str) -> Dict[str, Any]:
     """
     Scompone una stringa immagine (es. 'ghcr.io/org/repo:tag' o 'amir20/dozzle:v11.2.0')
     nei suoi componenti canonici.
@@ -51,31 +51,27 @@ def parse_image_ref(image_str: str) -> Dict[str, str]:
         "registry": registry,
         "repo": repo,
         "tag": tag,
-        "is_local": base.startswith("local/") or registry in ("localhost", "local")
+        "is_local": base.startswith("local/") or registry in ("localhost", "local"),
     }
 
 
 def get_auth_token(registry: str, repo: str) -> Optional[str]:
-    """
-    Ottiene un token Bearer anonimo per il repository richiesto.
-    """
+    """Ottiene un token Bearer anonimo per il repository richiesto."""
     try:
         if registry == "registry-1.docker.io":
             auth_url = f"https://auth.docker.io/token?service=registry.docker.io&scope=repository:{repo}:pull"
         elif registry == "ghcr.io":
             auth_url = f"https://ghcr.io/token?service=ghcr.io&scope=repository:{repo}:pull"
         elif registry == "lscr.io":
-            # lscr.io reindirizza l'autenticazione a GHCR
             auth_url = f"https://ghcr.io/token?service=ghcr.io&scope=repository:{repo}:pull"
         elif registry == "quay.io":
             auth_url = f"https://quay.io/v2/auth?service=quay.io&scope=repository:{repo}:pull"
         else:
-            # Probe Www-Authenticate generico
             probe_url = f"https://{registry}/v2/"
             req = urllib.request.Request(probe_url, headers={"User-Agent": "Docker-Client/24.0.0"})
             try:
                 urllib.request.urlopen(req, context=SSL_CTX, timeout=5)
-                return None  # Nessuna autenticazione richiesta
+                return None
             except urllib.error.HTTPError as e:
                 auth_header = e.headers.get("Www-Authenticate", "")
                 m_realm = re.search(r'realm="([^"]+)"', auth_header)
@@ -95,14 +91,8 @@ def get_auth_token(registry: str, repo: str) -> Optional[str]:
 
 
 def fetch_registry_tags(registry: str, repo: str, token: Optional[str]) -> List[str]:
-    """
-    Recupera l'elenco dei tag disponibili tramite API OCI Distribution V2.
-    """
-    # Mappatura host registry per API endpoint
-    api_host = registry
-    if registry == "lscr.io":
-        api_host = "ghcr.io"
-
+    """Recupera l'elenco dei tag disponibili tramite API OCI Distribution V2."""
+    api_host = "ghcr.io" if registry == "lscr.io" else registry
     url = f"https://{api_host}/v2/{repo}/tags/list"
     headers = {"User-Agent": "Docker-Client/24.0.0"}
     if token:
@@ -115,13 +105,8 @@ def fetch_registry_tags(registry: str, repo: str, token: Optional[str]) -> List[
 
 
 def fetch_remote_digest(registry: str, repo: str, tag: str, token: Optional[str]) -> Optional[str]:
-    """
-    Recupera il Docker-Content-Digest remoto di un dato tag.
-    """
-    api_host = registry
-    if registry == "lscr.io":
-        api_host = "ghcr.io"
-
+    """Recupera il Docker-Content-Digest remoto di un dato tag."""
+    api_host = "ghcr.io" if registry == "lscr.io" else registry
     url = f"https://{api_host}/v2/{repo}/manifests/{tag}"
     headers = {
         "User-Agent": "Docker-Client/24.0.0",
@@ -129,7 +114,7 @@ def fetch_remote_digest(registry: str, repo: str, tag: str, token: Optional[str]
             "application/vnd.docker.distribution.manifest.v2+json, "
             "application/vnd.oci.image.index.v1+json, "
             "application/vnd.docker.distribution.manifest.list.v2+json"
-        )
+        ),
     }
     if token:
         headers["Authorization"] = f"Bearer {token}"
@@ -143,10 +128,7 @@ def fetch_remote_digest(registry: str, repo: str, tag: str, token: Optional[str]
 
 
 def parse_semver(tag: str) -> Optional[Tuple[int, int, int, int]]:
-    """
-    Estrae una tupla semantica numerica da un tag.
-    Supporta formati 'v1.2.3', '1.2.3', '1.2' etc.
-    """
+    """Estrae una tupla semantica numerica da un tag ('v1.2.3', '1.2.3', '1.2')."""
     clean = tag.lstrip("v")
     m = re.match(r"^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?$", clean)
     if m:
@@ -162,11 +144,7 @@ def is_prerelease(tag: str) -> bool:
 
 
 def find_latest_tag(current_tag: str, all_tags: List[str]) -> Tuple[str, bool]:
-    """
-    Confronta il tag corrente con tutti i tag disponibili e determina
-    se esiste una versione stabile più recente.
-    Ritorna: (latest_tag_name, is_outdated)
-    """
+    """Confronta il tag corrente con tutti i tag disponibili nei registri."""
     if not all_tags:
         return (current_tag, False)
 
@@ -182,8 +160,7 @@ def find_latest_tag(current_tag: str, all_tags: List[str]) -> Tuple[str, bool]:
         if matching_ls_tags:
             matching_ls_tags.sort(key=lambda x: x[0], reverse=True)
             highest_ls_build, highest_ls_tag = matching_ls_tags[0]
-            current_build = int(ls_match.group(2))
-            if highest_ls_build > current_build:
+            if highest_ls_build > int(ls_match.group(2)):
                 return (highest_ls_tag, True)
             return (current_tag, False)
 
@@ -195,12 +172,10 @@ def find_latest_tag(current_tag: str, all_tags: List[str]) -> Tuple[str, bool]:
     for t in all_tags:
         if is_prerelease(t):
             continue
-        # Se il tag corrente ha 'v', preferisci tag con 'v' (o viceversa) se coerenti
         if has_v_prefix and not t.startswith("v"):
             continue
         if not has_v_prefix and t.startswith("v"):
             continue
-
         parsed = parse_semver(t)
         if parsed:
             valid_candidates.append((parsed, t))
@@ -212,41 +187,45 @@ def find_latest_tag(current_tag: str, all_tags: List[str]) -> Tuple[str, bool]:
             if highest_parsed > curr_v:
                 return (highest_tag, True)
             return (current_tag, False)
-        else:
-            return (highest_tag, False)
+        return (highest_tag, False)
 
     return (current_tag, False)
 
 
-def check_container(item: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    Esegue l'audit completo di un singolo container.
-    """
+def check_container(item: Dict[str, Any], cache: Dict[Tuple[str, str, str], Tuple[str, bool, str, str]]) -> Dict[str, Any]:
+    """Esegue l'audit di un singolo container, con cache per immagine/tag."""
+    stack_name = item.get("Stack", "unknown")
     container_name = item.get("Names", "unknown")
     raw_image = item.get("Image", "")
     local_id = item.get("ImageID", "")
 
     parsed = parse_image_ref(raw_image)
     result = {
+        "stack": stack_name,
         "container": container_name,
         "image": raw_image,
         "current_version": parsed["tag"],
         "latest_version": parsed["tag"],
         "outdated": False,
         "status_note": "",
-        "is_local": parsed["is_local"]
+        "is_local": parsed["is_local"],
     }
 
     if parsed["is_local"]:
         result["latest_version"] = "[Locale / Build interna]"
         return result
 
+    cache_key = (parsed["registry"], parsed["repo"], parsed["tag"])
     try:
-        token = get_auth_token(parsed["registry"], parsed["repo"])
-
-        # Gestione tag :latest tramite confronto digest
         if parsed["tag"] == "latest":
-            remote_digest = fetch_remote_digest(parsed["registry"], parsed["repo"], "latest", token)
+            if cache_key in cache:
+                latest_ver, _, _, _ = cache[cache_key]
+                remote_digest = latest_ver if latest_ver.startswith("sha256:") else None
+            else:
+                token = get_auth_token(parsed["registry"], parsed["repo"])
+                remote_digest = fetch_remote_digest(parsed["registry"], parsed["repo"], "latest", token)
+                cache[cache_key] = (remote_digest or "", False, "", "")
+
             short_local = local_id.replace("sha256:", "")[:12] if local_id else "locale"
             if remote_digest:
                 short_remote = remote_digest.replace("sha256:", "")[:12]
@@ -261,15 +240,18 @@ def check_container(item: Dict[str, Any]) -> Dict[str, Any]:
                 result["latest_version"] = "latest"
             return result
 
-        # Gestione tag specifici di versione
-        tags = fetch_registry_tags(parsed["registry"], parsed["repo"], token)
-        latest_tag, outdated = find_latest_tag(parsed["tag"], tags)
+        if cache_key in cache:
+            latest_tag, outdated, status_note, _ = cache[cache_key]
+        else:
+            token = get_auth_token(parsed["registry"], parsed["repo"])
+            tags = fetch_registry_tags(parsed["registry"], parsed["repo"], token)
+            latest_tag, outdated = find_latest_tag(parsed["tag"], tags)
+            status_note = " ⚠️ (Aggiornamento disponibile)" if outdated else " ✓ (Aggiornato)"
+            cache[cache_key] = (latest_tag, outdated, status_note, "")
+
         result["latest_version"] = latest_tag
         result["outdated"] = outdated
-        if outdated:
-            result["status_note"] = " ⚠️ (Aggiornamento disponibile)"
-        else:
-            result["status_note"] = " ✓ (Aggiornato)"
+        result["status_note"] = status_note
 
     except Exception as e:
         result["latest_version"] = f"[Verifica fallita: {str(e)[:30]}]"
@@ -277,31 +259,31 @@ def check_container(item: Dict[str, Any]) -> Dict[str, Any]:
     return result
 
 
-def print_table(results: List[Dict[str, Any]]):
-    """
-    Formatta e stampa la tabella finale nello stile di Nova.
-    """
-    header_img = "CONTAINER / IMMAGINE"
-    header_curr = "VERSIONE IN PRODUZIONE"
-    header_latest = "VERSIONE STABILE NEI REGISTRI"
+def print_table(results: List[Dict[str, Any]], stack_status: List[Dict[str, Any]]):
+    """Formatta e stampa la tabella unica unificata con colonna STACK."""
+    print("==========================================================================================================================================")
+    print("📦 IMMAGINI CONTAINER (DOCKER FLEET: TRUENAS / MCP-HOST / ORBSTACK)")
+    print("==========================================================================================================================================")
+    if stack_status:
+        parts = [f"{s['stack']}={s['status']}" + (f" ({s['reason']})" if s.get("reason") else "") for s in stack_status]
+        print("Stato stack: " + " | ".join(parts))
+        print("-" * 138)
 
-    print("====================================================================================================")
-    print("📦 IMMAGINI CONTAINER (TRUENAS DOCKER)")
-    print("====================================================================================================")
-    print(f"{header_img:<55} | {header_curr:<24} | {header_latest:<40}")
-    print("-" * 125)
+    print(f"{'STACK':<10} | {'CONTAINER / IMMAGINE':<50} | {'VERSIONE IN PRODUZIONE':<24} | {'VERSIONE STABILE NEI REGISTRI':<40}")
+    print("-" * 138)
 
     if not results:
         print("Nessun container o immagine trovata.")
         return
 
     for r in results:
+        stack = str(r.get("stack", "unknown"))[:10]
         disp_name = f"{r['container']} ({r['image'].split(':')[0]})"
-        if len(disp_name) > 54:
-            disp_name = disp_name[:51] + "..."
+        if len(disp_name) > 49:
+            disp_name = disp_name[:46] + "..."
         curr = str(r["current_version"])[:24]
         latest_str = str(r["latest_version"]) + r["status_note"]
-        print(f"{disp_name:<55} | {curr:<24} | {latest_str}")
+        print(f"{stack:<10} | {disp_name:<50} | {curr:<24} | {latest_str}")
 
 
 def main():
@@ -310,28 +292,31 @@ def main():
         print("Nessun dato JSON ricevuto da stdin.", file=sys.stderr)
         sys.exit(1)
 
+    stack_status: List[Dict[str, Any]] = []
     try:
-        # Supporto a un array JSON completo o linee JSON separate
-        if raw_input.startswith("["):
-            items = json.loads(raw_input)
+        parsed = json.loads(raw_input)
+        if isinstance(parsed, dict) and "items" in parsed:
+            items = parsed.get("items", [])
+            stack_status = parsed.get("stacks", [])
+        elif isinstance(parsed, list):
+            items = parsed
         else:
-            items = []
-            for line in raw_input.splitlines():
-                if line.strip():
-                    items.append(json.loads(line.strip()))
-    except Exception as e:
-        print(f"Errore nel parsing dell'input JSON: {e}", file=sys.stderr)
-        sys.exit(1)
+            items = [parsed]
+    except Exception:
+        try:
+            items = [json.loads(line.strip()) for line in raw_input.splitlines() if line.strip()]
+        except Exception as e:
+            print(f"Errore nel parsing dell'input JSON: {e}", file=sys.stderr)
+            sys.exit(1)
 
-    results = []
-    for item in items:
-        res = check_container(item)
-        results.append(res)
+    cache: Dict[Tuple[str, str, str], Tuple[str, bool, str, str]] = {}
+    results = [check_container(item, cache) for item in items]
 
     if "--json" in sys.argv:
-        print(json.dumps(results, indent=2))
+        payload = {"stacks": stack_status, "results": results} if stack_status else results
+        print(json.dumps(payload, indent=2))
     else:
-        print_table(results)
+        print_table(results, stack_status)
 
 
 if __name__ == "__main__":

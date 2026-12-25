@@ -30,6 +30,27 @@
       "id": "40",
       "description": "VLAN KVM Extender Video Stream (Zero Latency 4K Multicast)",
       "subnet": "10.10.40.0/24"
+    },
+    {
+      "id": "90",
+      "description": "WireGuard VPN Nativa OPNsense (wg0, accesso remoto Control Plane)",
+      "subnet": "10.10.90.0/24",
+      "type": "vpn",
+      "interface": "wg0",
+      "gateway": "10.10.90.1",
+      "port_udp": 51820,
+      "dns": "192.168.2.254",
+      "allowed_ips": [
+        "192.168.100.0/24",
+        "10.10.20.0/24",
+        "10.10.10.0/24",
+        "192.168.2.254/32"
+      ],
+      "peers": [
+        {"name": "pixel9", "ip": "10.10.90.2/32"},
+        {"name": "ipad", "ip": "10.10.90.3/32"},
+        {"name": "macfreud", "ip": "10.10.90.4/32"}
+      ]
     }
   ],
   "nodi": [
@@ -629,6 +650,7 @@
       "id": "antigravity",
       "label": "Antigravity Headless (LXC 102 pve-fw)",
       "type": "LXC (Unprivileged)",
+      "status": "standby",
       "host_node": "pve-fw",
       "vm_id": "102",
       "hostname": "antigravity",
@@ -645,7 +667,7 @@
           "subnet": "10.10.20.0/24",
           "vlan_tag": "20",
           "connected_to": "pve-fw vmbr1 (tag=20)",
-          "notes": "Daemon headless H24 Antigravity CLI (agy remote-control start --name pve-fw-antigravity). Backup PBS giornaliero alle 03:30."
+          "notes": "In standby dal 2026-12-25: CT 102 fermo con onboot=0 (configurazione e rootfs preservati; backup-antigravity-daily in pausa). Daemon headless Antigravity CLI (agy remote-control start --name pve-fw-antigravity)."
         }
       ]
     },
@@ -1343,6 +1365,20 @@
     }
   ],
   "opnsense": {
+    "wireguard": {
+      "enabled": true,
+      "interface": "wg0",
+      "subnet": "10.10.90.0/24",
+      "tunnel_ip": "10.10.90.1/24",
+      "endpoint": "128.116.132.183:51820",
+      "dns": "192.168.2.254",
+      "mode": "split-tunnel",
+      "peers": [
+        {"name": "pixel9", "ip": "10.10.90.2/32"},
+        {"name": "ipad", "ip": "10.10.90.3/32"},
+        {"name": "macfreud", "ip": "10.10.90.4/32"}
+      ]
+    },
     "outbound": {
       "blocked-domain": [
         "google-analytics.com",

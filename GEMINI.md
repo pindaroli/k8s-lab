@@ -57,8 +57,9 @@ Non fare assunzioni su IP, nodi, VM, storage o stato del cluster: consulta sempr
 
 1. **Design & Approvazione**: usa `/grill-me` e `/plan` per chiarire requisiti e approvare il piano; usa `update_steps` e `/compact` durante l'esecuzione.
 2. **Materializzazione in `wiki/plans/`**: crea un file dedicato in `wiki/plans/[[nome-piano]].md` **solo** per piani architetturali o multi-sessione; per fix o interventi singoli è sufficiente l'artifact `/plan`. Non duplicare manualmente i piani in `todo.md`: le sezioni `Incidenti Attivi` e `Piani Aperti` di `todo.md` sono auto-generate da `scripts/wiki/sync_todo.py` (invocato da `build_wiki_context.py` e dall'hook `pre-commit` `sync-todo`). Usa la sezione manuale di `todo.md` solo per task standalone senza piano.
-3. **AI Save-State (Opzionale)**: la sezione `## 💾 Stato di Ripristino (AI Save-State)` in un piano `wiki/plans/` non è più obbligatoria a ogni passo; va scritta/aggiornata **solo** su richiesta esplicita dell'utente o in caso di blocco/pausa multi-sessione.
-4. **Knowledge Persistence**: a fine lavoro consolida sempre i cambiamenti stabili in `wiki/entities/`, `rete.json` e `storage.json`.
+3. **Gate di Test Bloccanti (Obbligatori)**: ogni piano (`/plan` o `wiki/plans/`) DEVE includere Gate di Test/Verifica bloccanti espliciti per ogni fase (comandi concreti e criteri oggettivi di pass/fail, in coerenza con `wiki/SCHEMA.md` §12) e un piano di rollback. Non si avanza alla fase successiva se un gate fallisce.
+4. **AI Save-State (Opzionale)**: la sezione `## 💾 Stato di Ripristino (AI Save-State)` in un piano `wiki/plans/` non è più obbligatoria a ogni passo; va scritta/aggiornata **solo** su richiesta esplicita dell'utente o in caso di blocco/pausa multi-sessione.
+5. **Knowledge Persistence**: a fine lavoro consolida sempre i cambiamenti stabili in `wiki/entities/`, `rete.json` e `storage.json`.
 
 ---
 

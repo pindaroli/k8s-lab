@@ -1,6 +1,6 @@
 ---
 title: "PVE-FW (Proxmox Firewall & Quorum Host)"
-last_updated: "2026-12-21"
+last_updated: "2026-12-25"
 confidence: "High"
 tags:
   - "#proxmox"
@@ -19,7 +19,7 @@ Host hypervisor **Proxmox VE 9.3.1** (Debian 13 Trixie, kernel `7.0.14-30-pve`) 
 ## 1. Hardware & Storage
 - **CPU / Board / RAM**: Intel Core i3-12100 (4C/8T), MSI PRO H610M-E DDR4, 16 GB DDR4.
 - **Storage**: NVMe `476.9 GB` (`SSDPEMKF512G8 NVMe INTEL 512GB`), partizionamento `ext4` + LVM-thin (`local` + `local-lvm`).
-- **Backup**: Storage cluster **`pbs`** (`10.10.10.100`, datastore `pbs-store`, `nodes pve1,pve2,pve-fw`) e job snapshot giornalieri `backup-opnsense-daily` (`03:00`, VM `100`), `backup-mcp-host-daily` (`03:15`, VM `101`) e `backup-antigravity-daily` (`03:30`, CT `102`).
+- **Backup**: Storage cluster **`pbs`** (`10.10.10.100`, datastore `pbs-store`, `nodes pve1,pve2,pve-fw`) e job snapshot giornalieri `backup-opnsense-daily` (`03:00`, VM `100`), `backup-mcp-host-daily` (`03:15`, VM `101`) e `backup-antigravity-daily` (`03:30`, CT `102`, **in pausa** `enabled=0`).
 
 ## 2. Rete & Bridge VLAN-Aware (`vmbr0` / `vmbr1`)
 - **`vmbr0` (OOB isolata)**: su `nic0` (Realtek RTL8111H onboard, `34:5a:60:d9:9d:13`), IP statico `192.168.100.2/24`, gateway `192.168.100.1`, attestata su `switch-25g-server` Porta 4 (VLAN 99). Totalmente isolata da `vmbr1`.
@@ -34,7 +34,15 @@ Host hypervisor **Proxmox VE 9.3.1** (Debian 13 Trixie, kernel `7.0.14-30-pve`) 
 ## 3. Carichi Ospitati
 - **VM `100` (`opnsense`, OPNsense 26.7)**: `onboot=1`, `startup order=1`, 4 vCPU `host`, 6 GB RAM, 40 GB LVM-thin. `vtnet0` su `vmbr1` (`trunks=1;10;20;30;99`), `vtnet1` su `vmbr1` (`tag=100` Eolo WAN).
 - **VM `101` (`mcp-host`, Debian 13 Trixie)**: `onboot=1`, `startup order=2,up=20`, 4 vCPU `host`, 5 GB RAM (`5120 MB`), 50 GB LVM-thin (`local-lvm`, `discard=on,ssd=1`). `eth0` su `vmbr1` (`tag=20`, IP statico `10.10.20.10/24`). Ospita permanentemente H24 la flotta server MCP, `homelab-executor` (`:2222` SSH + `/executor`), **`bifrost` (`:4000`, AI & MCP Gateway mode-aware)**, `bge-m3-embed` (`cpus: "2.0"`) e `mcp-traefik` (`:8100` + `:443`).
-- **CT `102` (`antigravity`, Debian 13 Trixie)**: `onboot=1`, `startup order=3,up=30`, 2 vCPU, 4 GB RAM, 25 GB LVM-thin (`local-lvm`). `eth0` su `vmbr1` (`tag=20`, IP statico `10.10.20.11/24`). Daemon headless `agy remote-control`.
+- **CT `102` (`antigravity`, Debian 13 Trixie)**: **standby (`stopped`) dal `2026-12-25`**, `onboot=0`, `startup order=3,up=30`, 2 vCPU, 4 GB RAM, 25 GB LVM-thin (`local-lvm`). `eth0` su `vmbr1` (`tag=20`, IP statico `10.10.20.11/24`). Daemon headless `agy remote-control`; configurazione, rootfs, firewall e `backup-antigravity-daily` (in pausa) preservati per riattivazione rapida.
+
+## 4. Hardening & Proxmox Firewall (`CT 102`)
+- **Backend & Scope Cluster (`2026-12-23`)**: `pve-firewall` attivo con backend `iptables` (`/etc/pve/firewall/cluster.fw`: `enable: 1`, `policy_in: ACCEPT`, `policy_out: ACCEPT`; `/etc/pve/nodes/pve-fw/host.fw`: `enable: 0`, `nf_conntrack_allow_invalid: 1` — richiesto in `host.fw`, non in `cluster.fw`, per evitare drop conntrack sui flussi VLAN/hairpin di OPNsense).
+- **Firewall Esclusivo `CT 102` (Fase 1 + Fase 2, `2026-12-23`)**: `firewall=1` applicato **solo** su `net0` di `CT 102` (`fwbr102i0`; `VM 100` OPNsense e `VM 101` `mcp-host` restano fuori da `fwbr`). `/etc/pve/firewall/102.fw`:
+  - `policy_in: DROP`, `policy_out: DROP`, `ipfilter: 1`, `macfilter: 1`, `ndp: 0`, `radv: 0`.
+  - IPSET `mgmt-clients`: `10.10.20.100`, `10.10.20.101`, `10.10.20.102`, `192.168.100.99`, `10.10.90.0/24` (WireGuard VPN) autorizzati solo per `22/tcp` e `icmp`.
+  - **Egress Allow-List (`OUT`)**: `192.168.2.254:53` (UDP/TCP), `10.10.20.10:8101/tcp` (MCP Bifrost filtrato), `10.10.20.55:6443/tcp` (K8s API VIP), `10.10.20.141-143:50000/tcp` (Talos API); `OUT DROP` RFC1918 (`10.0.0.0/8`, `192.168.0.0/16`, `172.16.0.0/12`); poi `OUT ACCEPT` Internet pubblico `443/tcp` e `22/tcp`.
+- **Hardening Locale `CT 102` & Isolamento Control Plane (Opzione B)**: OpenSSH `/etc/ssh/sshd_config.d/00-hardening.conf` su `ssh.service` (`ssh.socket` disabilitato, `AllowUsers olindo`, solo `publickey`), `known_hosts` pulito per `10.10.10.31`, rimozione `sudo NOPASSWD`, rimozione `~/.config/sops/age/keys.txt` (copia verificata su Mac Studio), revoca chiave `olindo@antigravity` per blob esatto su `mcp-host` (`10.10.20.10`), `pbs` (`10.10.10.100`) e cluster Proxmox (`/etc/pve/priv/authorized_keys`, symlink confermato da `/root/.ssh/authorized_keys`). Nessuna chiave `root` Proxmox su `CT 102`; gestione remota riservata a WireGuard OPNsense (`10.10.90.0/24`).
 
 ## Relazioni Architetturali
 - Ospita: [[OPNsense]], [[MCP_Platform]] (`VM 101` `mcp-host`)

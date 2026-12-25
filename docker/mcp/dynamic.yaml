@@ -28,6 +28,26 @@ http:
       tls:
         certResolver: cloudflare
 
+    mcp-antigravity:
+      rule: "PathPrefix(`/mcp`)"
+      entryPoints:
+        - mcp-antigravity
+      middlewares:
+        - antigravity-allowlist
+        - antigravity-mcp-headers
+      service: bifrost-svc
+
+  middlewares:
+    antigravity-allowlist:
+      ipAllowList:
+        sourceRange:
+          - "10.10.20.11/32"
+
+    antigravity-mcp-headers:
+      headers:
+        customRequestHeaders:
+          x-bf-mcp-include-clients: "arrstack,github,ragflow,kef,meross,tuya,google_contacts,kubernetes,talos"
+
   services:
     mcp-loopback-svc:
       loadBalancer:

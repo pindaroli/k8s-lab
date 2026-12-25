@@ -340,10 +340,10 @@ tools:
       properties: {}
       required: []
 
-  - name: "check_truenas_docker_updates"
-    description: "Verifica gli aggiornamenti delle immagini dei container Docker in esecuzione su TrueNAS SCALE tramite registry OCI V2"
+  - name: "check_docker_updates"
+    description: "Verifica gli aggiornamenti delle immagini dei container Docker su TrueNAS, mcp-host e OrbStack tramite registry OCI V2"
     type: "bash"
-    path: "scripts/truenas/check_truenas_docker_updates.sh"
+    path: "scripts/docker/check_docker_updates.sh"
     read_only: true
     async_capable: true
     executionType: "task"
@@ -352,10 +352,13 @@ tools:
       defaultMode: "async"
       asyncTriggerThresholdSeconds: 5
       maxTtlSeconds: 86400
-    timeout_seconds: 120
+    timeout_seconds: 180
     parameters:
       type: object
-      properties: {}
+      properties:
+        target:
+          type: string
+          description: "Stack da controllare: all, truenas, mcp-host, orbstack"
       required: []
 
   # ============================================================================

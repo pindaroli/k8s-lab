@@ -72,33 +72,19 @@ else
   echo "  ! Warning: ${SRC_SKILLS} not found, skipping"
 fi
 
-# 3. Filter mcp_config.json for Linux headless (HTTP/HTTPS MCPs only, excluding macOS-only servers)
-if [[ -f "${SRC_MCP_CONFIG}" ]]; then
-  echo "  -> Filtering and syncing ~/.gemini/config/mcp_config.json"
-  TMP_MCP="${TMP_DIR}/mcp_config.json"
-
-  EXCLUDE_JSON="$(printf '%s\n' "${EXCLUDED_MCPS[@]}" | jq -R . | jq -s .)"
-  jq --argjson excluded "${EXCLUDE_JSON}" '
-    .mcpServers |= (
-      to_entries
-      | map(
-          select(
-            (.key as $k | ($excluded | index($k)) == null)
-            and (((.value.url // .value.serverUrl // "") | test("^https?://")))
-          )
-        )
-      | from_entries
-    )
-  ' "${SRC_MCP_CONFIG}" > "${TMP_MCP}"
-
-  COUNT="$(jq '.mcpServers | length' "${TMP_MCP}")"
-  echo "     Keeping ${COUNT} HTTP MCP server(s):"
-  jq -r '.mcpServers | keys[] | "       - " + .' "${TMP_MCP}"
-
-  scp -q "${TMP_MCP}" "${LXC_TARGET}:~/.gemini/config/mcp_config.json"
-  ssh -o BatchMode=yes "${LXC_TARGET}" 'chmod 600 ~/.gemini/config/mcp_config.json'
-else
-  echo "  ! Warning: ${SRC_MCP_CONFIG} not found, skipping"
-fi
+# 3. Configure headless LXC 102 exclusively on the server-enforced Bifrost MCP entrypoint (:8101)
+echo "  -> Writing server-enforced ~/.gemini/config/mcp_config.json (http://10.10.20.10:8101/mcp)"
+TMP_MCP="${TMP_DIR}/mcp_config.json"
+cat <<'JSON' > "${TMP_MCP}"
+{
+  "mcpServers": {
+    "homelab": {
+      "serverUrl": "http://10.10.20.10:8101/mcp"
+    }
+  }
+}
+JSON
+scp -q "${TMP_MCP}" "${LXC_TARGET}:~/.gemini/config/mcp_config.json"
+ssh -o BatchMode=yes "${LXC_TARGET}" 'chmod 600 ~/.gemini/config/mcp_config.json'
 
 echo "==> Sync complete."

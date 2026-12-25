@@ -1,6 +1,6 @@
 ---
 title: "OPNsense (Firewall & Gateway)"
-last_updated: "2026-11-27"
+last_updated: "2026-12-23"
 confidence: "High"
 tags:
   - "#network"
@@ -39,7 +39,7 @@ Il servizio Unbound gestisce la risoluzione interna per evitare l'uso di DNS pub
 - **Interfacce Attive**: `lan, opt1, opt2, opt3, opt4`.
 - **Local Zone Type**: Impostato su `transparent` per permettere la coesistenza di record locali e fallback pubblici.
 - **Access Lists (ACL)**:
-  - Affinché i pod Kubernetes e i client possano risolvere i nomi, le subnet `10.244.0.0/16`, `10.10.10.0/24`, `10.10.20.0/24` e `192.168.100.0/24` sono esplicitamente inserite nelle ACL con policy `Allow` (`VLANs_Allow`).
+  - Affinché i pod Kubernetes, i client e la VPN WireGuard possano risolvere i nomi, le subnet `10.244.0.0/16`, `10.10.10.0/24`, `10.10.20.0/24`, `192.168.100.0/24` e `10.10.90.0/24` sono esplicitamente inserite nelle ACL con policy `Allow` (`VLANs_Allow`).
   - Tensioni Note: In passato l'assenza di questa ACL ha causato il blocco delle richieste provenienti dal [[Talos_Cluster]] (Vedi [[2026-05-03-dns-split-horizon-conflict]]).
 
 ## 3. Configurazione DHCP (Kea Nativo)
@@ -81,6 +81,14 @@ La documentazione ufficiale di OPNsense allineata alla versione in esecuzione ne
   - **`vtnet0`**: Trunk VirtIO (`queues=4`) su `vmbr1` (`trunks=1;10;20;30;99`), offloading disabilitato lato OPNsense.
   - **`vtnet1`**: WAN Eolo (`queues=4`) su `vmbr1` (`tag=100`, DHCP `128.116.132.183/28`).
 - **Vecchio Firewall Mini PC (Cold-Spare)**: Mini PC 4x 2.5GbE Intel i225/i226 conservato spento con configurazione intatta come backup fisico di disaster recovery.
+
+## 8. WireGuard VPN Nativo & Hardening (`2026-12-23`)
+- **WireGuard Kernel (`if_wg`, `wg0`)**: istanza `wg-homelab` attiva su `10.10.90.1/24`, porta `51820/UDP` su WAN `vtnet1` (`128.116.132.183`). Split-tunnel verso `192.168.100.0/24`, `10.10.20.0/24`, `10.10.10.0/24`, `192.168.2.254/32` (DNS `192.168.2.254`). Peer configurati con `PresharedKey` univoca (file client e QR salvati solo in locale con permessi `600`, esclusi da Git): `pixel9` (`10.10.90.2/32`), `ipad` (`10.10.90.3/32`), `macfreud` (`10.10.90.4/32`).
+- **Regole PF**:
+  - `wan`: `pass in quick on vtnet1` UDP `51820` verso `(vtnet1)`.
+  - `wireguard` (group): `pass in quick on wireguard` da `10.10.90.0/24` verso `any`.
+  - `opt2` (difesa in profondità per `LXC 102` `10.10.20.11`, **sopra** `Allow All`): blocchi `quick` verso `192.168.100.0/24` (VLAN 99), `10.10.10.31/32` (`pve-fw`) e `(self):443,22`.
+- **`miniupnpd` (`os-upnp`) disabilitato**: rimosso `enable` da `/conf/config.xml` e arrestato il demone (qBittorrent usa ora port forward NAT statico `30661` verso TrueNAS `10.10.20.50`).
 
 ## Relazioni Architetturali
 - Ospitato su: [[PVE_FW]]

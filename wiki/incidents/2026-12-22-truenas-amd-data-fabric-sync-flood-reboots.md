@@ -95,6 +95,26 @@ Analizzando `journalctl --list-boots` (**39 boot** con `Previous system reset re
   - `boot 0`: `21:21:57` → `21:23:25 CET` (1 min 28 s, `Previous system reset reason [0x08000800] sync flood`).
   - **Root cause del crash-loop post-flash:** nella sessione BIOS erano stati attivati setting aggressivi di risparmio energetico (`DF Cstates = Enabled`, `Global C-state Control = Enabled`, `DRAM Power Down Enable = Enabled`, `PSPP Policy = Power Saving`, `CPU PCIE ASPM Mode Control = L0s And L1 Entry`).
 - **Baseline stabile applicata (`2026-12-22 21:42:58 CET`):** dopo aver invertito i 4 parametri sopra, `boot 0` si è avviato con reset software pulito `[0x00080800]`, nessuno stato `cpuidle` esposto lato kernel, `all pools are healthy`. Inizio monitoraggio (obiettivo: 0 sync flood per ≥ 7 giorni).
+- **Nuovi sync flood dopo BIOS `3645` + C-states `Disabled` (`2026-12-23`):** da `/mnt/oliraid/bin/sync-flood-check.log` (**5 sync flood totali** nella giornata):
+  - `2026-12-23 01:56:52` — `sync_flood=True`, `bios=3645`, `kernel=6.18.67-production+truenas`, **`[0x08000800]: an uncorrected error caused a data fabric sync flood event`** (~4h 14m dopo il boot stabile).
+  - `2026-12-23 03:26:39` — `sync_flood=False`, **`[0x00200800]: ACPI power state transition occurred`** (riavvio successivo pulito; verifica alle `10:53 CET`: uptime `7h 28m`, `all pools are healthy`).
+  - `2026-12-23 12:16:43` — `sync_flood=True`, **`[0x08000800]`** (sync flood).
+  - `2026-12-23 12:57:18` — `sync_flood=True`, **`[0x08000800]`** (sync flood).
+  - `2026-12-23 14:24:31` — `sync_flood=True`, **`[0x08000800]`** (sync flood).
+  - `2026-12-23 14:53:24` — `sync_flood=True`, **`[0x08000800]`** (sync flood).
+  - `2026-12-23 21:14:32` — `sync_flood=False`, **`[0x00080800]: software wrote 0x6 to reset control register 0xCF9`** (riavvio software pulito; verifica alle `21:30 CET`: uptime `16 min`, `all pools are healthy`, load `1.29, 0.69, 0.64`).
+  - **Mitigazione kernel applicata (`2026-12-23 21:44 CET`):** impostato `kernel_extra_options="amd_pstate=disable pcie_aspm=off"` via `midclt` e riavviato TrueNAS. Verificato post-boot: `scaling_driver=acpi-cpufreq` (`schedutil`, al posto di `amd-pstate-epp`/`active`/`powersave`), `amdgpu` mantenuto attivo per transcoding iGPU, `amd64_edac` attivo, `all pools are healthy`, `middlewared`/`smbd`/`nfs-server` `active`.
+
+### Correlazione Storica Completa (`kern.log.3.gz` / `sar`, verifica `2026-12-25 09:20 CET`)
+L'analisi integrale dei log archiviati (`kern.log.3.gz`, `kern.log.2.gz`, `kern.log.1`, `kern.log` e `/var/log/sysstat/sa*`) ha rivelato che l'instabilità è **antecedente** all'upgrade a TrueNAS `27.0.0` (il kernel `6.12` non stampava ancora `Previous system reset reason`):
+- **`2026-05-30` → `2026-09-17` (110 giorni, `2/4` slot RAM, `32 GB` `2x16 GB Micron`, kernel `6.12.33/99`, BIOS `3607`):** soli **9 boot totali**.
+- **`2026-09-25 08:50:17`:** passaggio rilevato via DMI da `2/4` a **`4/4` slot RAM (`48 GB` misti: `2x16 GB Micron` + `2x8 GB SK Hynix`)**.
+- **`2026-10-08` → `2026-12-12 05:41` (65 giorni, `4/4` slot RAM, kernel `6.12.105`):** **`~75+` boot**, inclusi picchi di 4–5/giorno senza shutdown pulito (es. `12 Ott`: 5 boot troncati).
+- **`2026-12-12 05:49` → `2026-12-23` (`27.0.0`/`27.0.1`, kernel `6.18.65/67`):** `1–11` sync flood/giorno (`sar`: `17/12: 0`, `18/12: 2`, `19/12: 1`, `20/12: 10`, `21/12: 4`, `22/12: 10`, `23/12: 11`).
+- **`2026-12-23 21:44` → `2026-12-25 09:25` (dopo `amd_pstate=disable pcie_aspm=off`):** esplosione dei restart a **`58` il `24/12`** e **`39` nelle prime 9h del `25/12`** (`141` `sync flood` totali dal `12/12`).
+- **Rollback `25.10.x` (tentato dall'utente):** il sistema partiva ma si congelava senza output su console.
+- **Ripristino kernel defaults (`2026-12-25 09:25 CET`):** rimosso `amd_pstate=disable pcie_aspm=off` (`kernel_extra_options=''`) e riavviato TrueNAS via `system.reboot` (job `185`). *Nota:* anche durante questo shutdown (`09:26:05` → boot `09:27:29`) si è verificato un `0x08000800` sync flood. Verificato post-boot: `cmdline` pulito, `scaling_driver=amd-pstate-epp` (`powersave`, EPP `balance_performance`), `zfs_arc_max=25769803776`, `all pools are healthy`, `middlewared`/`nfs-server`/`docker` `active`.
+- **Nota collaterale (alert email ripetuti):** ogni reboot ri-notificava `ReplicationFailed` su Task `#2` (`zroot - oliraid/opnsense-disk-backup`, privo di snapshot `auto-*` su OPNsense VM `100` già backuppata su PBS alle `03:00`). Task `#2` disabilitato (`enabled=False`) il `2026-12-25 09:07`; l'alert è riapparso al boot successivo perché `state.state` resta `ERROR` finché il task non viene eliminato o rieseguito.
 
 ---
 

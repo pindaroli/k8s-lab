@@ -2,7 +2,7 @@
 title: "Bifrost (AI Inference & MCP Gateway H24)"
 status: active
 certified_for_ai: true
-last_updated: "2026-12-23"
+last_updated: "2026-12-25"
 confidence: "High"
 tags:
   - "#bifrost"
@@ -31,7 +31,7 @@ provenance:
 - **Configurazione SSoT**: `docker/mcp/bifrost/config.json` (sincronizzata in `/opt/mcp-fleet/bifrost/config.json`).
 - **Persistenza**: `config_store` SQLite embedded (`/app/data/config.db`); nessun container Postgres dedicato.
 - **Log & Metriche (zero-disk)**: `logs_store` SQLite su **`tmpfs` in RAM** (`/app/logs/logs.db`, `64m`) con `client.enable_logging: true`.
-- **Segreti SOPS**: `secrets-sops/bifrost-secrets.enc.yaml` (`BIFROST_UI_USERNAME`, `BIFROST_UI_PASSWORD`) + `secrets-sops/strata-secrets.enc.yaml` (`STRATA_API_KEY`), proiettati in `/opt/mcp-fleet/.env`.
+- **Segreti SOPS**: `secrets-sops/bifrost-secrets.enc.yaml` (`BIFROST_UI_USERNAME`, `BIFROST_UI_PASSWORD`), `secrets-sops/strata-secrets.enc.yaml` (`STRATA_API_KEY`) e `secrets-sops/deepseek-apikey.enc.yaml` (`DEEPSEEK_API_KEY`), proiettati in `/opt/mcp-fleet/.env`.
 - **DNS Statico Permanente (OPNsense Unbound)**: `bifrost.pindaroli.org` e `bifrost-internal.pindaroli.org` → `10.10.20.10` (esposti via `mcp-traefik` router `bifrost-https`).
 - **Esposizione & Auth**:
   - Healthcheck nativo: `GET http://10.10.20.10:4000/health` → `{"components":{"db_pings":"ok"},"status":"ok"}`.
@@ -46,11 +46,13 @@ provenance:
 | Provider | Base URL (senza `/v1`) | Modello | Timeout / Retry | Ruolo |
 | :--- | :--- | :--- | :--- | :--- |
 | `mac-strata` | `http://olindo-macstudio.pindaroli.org:8080` | `qwen4-35b-a3b-ud-q4_k_xl` (rollback: `qwen3.8-flash-next-q2_0`) | `300s` (stream idle `180s`), `max_retries: 0` | Primario (Order 1) |
+| `deepseek` | Provider nativo DeepSeek (`api.deepseek.com`) | `deepseek-flash` (`DeepSeek-V4.1-Flash-1214`, whitelist solo flash) | `120s`, `max_retries: 1` | Fallback H24 & alias diretto |
 | `bge-m3` | `http://bge-m3-embed:8080` | `bge-m3` | `60s`, `max_retries: 0` | Embedding CPU sidecar (`cpus: "2.0"`) |
 
 Regole di routing CEL (`governance.routing_rules`):
-- `route-chat-models` (priorità 1): `big-chat`, `chat`, `big-alt`, `vision`, `vision-light` → `mac-strata/qwen4-35b-a3b-ud-q4_k_xl`.
+- `route-chat-models` (priorità 1): `big-chat`, `chat`, `big-alt`, `vision`, `vision-light` → `mac-strata/qwen4-35b-a3b-ud-q4_k_xl`, con fallback automatico `["deepseek/deepseek-flash"]` (failover verificato in `0.676s` a Strata fermo / TCP `RST`).
 - `route-embed` (priorità 2): `embed` → `bge-m3/bge-m3`.
+- `route-deepseek-flash` (priorità 3): `deepseek-flash` → `deepseek/deepseek-flash`.
 
 ---
 

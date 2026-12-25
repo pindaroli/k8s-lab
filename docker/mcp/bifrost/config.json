@@ -68,6 +68,23 @@
           "enabled": true
         }
       ]
+    },
+    "deepseek": {
+      "network_config": {
+        "default_request_timeout_in_seconds": 120,
+        "max_retries": 1
+      },
+      "keys": [
+        {
+          "name": "deepseek-main",
+          "value": "env.DEEPSEEK_API_KEY",
+          "models": [
+            "deepseek-flash"
+          ],
+          "weight": 1.0,
+          "enabled": true
+        }
+      ]
     }
   },
   "governance": {
@@ -91,6 +108,9 @@
             "model": "qwen4-35b-a3b-ud-q4_k_xl",
             "weight": 1.0
           }
+        ],
+        "fallbacks": [
+          "deepseek/deepseek-flash"
         ]
       },
       {
@@ -105,6 +125,22 @@
           {
             "provider": "bge-m3",
             "model": "bge-m3",
+            "weight": 1.0
+          }
+        ]
+      },
+      {
+        "id": "route-deepseek-flash",
+        "name": "route-deepseek-flash",
+        "description": "Route explicit deepseek-flash requests directly to DeepSeek API",
+        "enabled": true,
+        "scope": "global",
+        "priority": 3,
+        "cel_expression": "model == \"deepseek-flash\"",
+        "targets": [
+          {
+            "provider": "deepseek",
+            "model": "deepseek-flash",
             "weight": 1.0
           }
         ]
