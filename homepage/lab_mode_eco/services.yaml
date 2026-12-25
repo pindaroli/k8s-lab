@@ -97,10 +97,10 @@
 
 - "AI & Automation":
     - Hermes Agent:
-        href: http://10.10.20.50:9119
-        description: LLM-based Kubernetes & Infra Agent (TrueNAS Docker)
+        href: https://hermes-internal.pindaroli.org
+        description: LLM-based Kubernetes & Infra Agent (mcp-host VM 101)
         icon: hermes.png
-        siteMonitor: http://10.10.20.50:9119/api/health
+        siteMonitor: http://10.10.20.10:9119/api/health
     - Bifrost:
         href: http://10.10.20.10:4000/
         description: Go AI & MCP Gateway H24 (mcp-host VM 101)
