@@ -290,3 +290,25 @@ Punto di non ritorno solo per il router Traefik TrueNAS e il GGUF su `VM 101` (e
 - Entità: [[PVE_FW]], [[MCP_Platform]], [[Bifrost]], [[Strata]], [[TrueNAS]], [[OPNsense]], [[Homepage]]
 - Registri: [[Network_Registry]], [[Storage_Registry]], [[Secret_Registry]]
 - Procedure: [[Power_Sequence]], [[Certificate_Renewal]]
+
+---
+
+## 💾 Stato di Ripristino (AI Save-State)
+
+- **Fase Attiva**: **Fase 0 + Fase 1 COMPLETATE** (`2026-12-25`) — **Gate 0: 5/5 PASS**, **Gate 1: 10/10 PASS**.
+- **Commit locali su `main` (non pushati)**:
+  - `d98a6e61b918b5bf5549e2fcc5974ce9f1972aaf` — `fix(ragflow): sync TrueNAS native S3 credentials via Helm chart v0.1.2 and bump CPU limit to 6000m`
+  - `3830e204c8d1ad8a3f3607ebc6a09a43d693bace` — `feat(hermes-migration): fase 1 - offload bge-m3 su Mac Studio, rimozione sidecar e hardening VM 101`
+- **Safety Net Fase 0**:
+  - Proxmox `vzdump 101` su `pbs`: `vm/101/2026-12-25T14:22:32Z` (`INFO: Finished Backup of VM 101 (00:00:02)`).
+  - Snapshot ZFS TrueNAS: `stripe/hermesAgent@pre-migration-2026-12-25` (`433M`).
+- **Stato applicato & varianti approvate in Fase 1**:
+  - **Mac Studio (`10.10.20.100`)**: `pmset sleep 0`; `llama.cpp 1.2.0` installato e pinnato via Homebrew; `bge-m3-Q8_0.gguf` in `~/Strata-data/models/` (SHA-256 `950f4a8e5e19477a6d3c26d2f162233c20002c601f75e4b002e3239997821167`, copia su `VM 101` mantenuta fino alla Fase 4); LaunchAgent `~/Library/LaunchAgents/org.pindaroli.bge-m3-embed.plist` su `:8081` (`MTL0`, 25/25 layer su GPU, `n_slots=1`, `n_ctx_slot=8192`, Flash Attention attiva).
+  - **Fix S3 + CPU RAGFlow via Helm/SOPS**: estratto chart `helm-charts/ragflow` v0.1.2 (segreti rimossi da `values.yaml`); aggiornati `secrets-sops/ragflow-values.enc.yaml` (`minio` + `s3` su TrueNAS native S3 `10.10.50.50:3900`, `redis.storage.className: local-postgres` invariato per immutabilità StatefulSet, `limits.cpu: 6000m`), `secrets-sops/ragflow-secrets.enc.yaml` (`S3_ENDPOINT=http://10.10.50.50:3900`) e `ragflow/values-hybrid.yaml` (`limits.cpu: "6000m"`). Release Helm `ragflow` revision `7` deployed su `talos-cp-02`.
+  - **RAGFlow modelli & re-parse completo**: istanze `OpenAI-API-Compatible` `mac-bge-m3` (`bge-m3`, id `fbd4ba1c006e11f2b18dd7355aedad0c`) e `bifrost` (`big-chat`, `vision` `model_type=9`); rimossi `litellm-strata` e `Ollama`; `parser_config.llm_id` allineato a `big-chat@bifrost@OpenAI-API-Compatible` su `knowledgebase` e tutti i 680 `document`; rimosso `RAGFLOW_DEFAULT_RERANK` da `ragflow-mcp`. Re-parse completo **`680/680 DONE`** (`728/728` task, `0` fail, `6.060` chunk totali: `acinque` 70, `k8s-lab` 2.158 con `VisionFigureParser`, `kef-api` 6, `opnsense` 2.529, `truenas` 1.297; `kb_chunks == doc_chunks_sum` su tutti e 5).
+  - **Bifrost fallback rapido su drop SYN** (senza ridurre `default_request_timeout_in_seconds: 300`, perché Bifrost v2.9.2 non espone `dial_timeout` in `network_config`): aggiunto `sysctls: [net.ipv4.tcp_syn_retries=2]` su `bifrost` in `docker/mcp/docker-compose.yaml` e `keep_alive_timeout_in_seconds: 5` su `mac-strata` in `docker/mcp/bifrost/config.json`. Verificato al Gate 1.7: `big-chat` fallback a `deepseek-flash` in `7.89s` (`FALLBACK_OK`), `vision` PNG 64×64 rosso fallback a `deepseek-flash` in `7.93s` (`'Red'`), recovery a `qwen4-35b-a3b-ud-q4_k_xl` in `1.21s`.
+  - **Hardening `VM 101` & `pve-fw`**: `bge-m3-embed` rimosso; `bifrost` `mem_limit: 1024m`; swapfile `2 GiB` + `/etc/fstab` + `vm.swappiness=10` (`Mem: 2.5Gi available`); `pve-fw` `cpuunits` `4096` (`VM 100`) / `500` (`VM 101`) / `200` (`CT 102`), nessun drop-in in `/etc/systemd/system.control/`.
+  - **Nota operativa SSH `pve-fw`**: usare `root@192.168.100.2` (da `ansible/inventory.ini`), non `pve3`/`10.10.10.31` (host key obsoleta in `~/.ssh/known_hosts:60`).
+  - **Nota eventi runtime**: un riavvio di TrueNAS alle ~18:18 durante il re-parse è stato assorbito automaticamente senza errori da CNPG (`ContinuousArchiving: True`), RAGFlow (`0` restart) e Redis NFSv4.1.
+- **Prossimo Passo Operativo**: **Fase 2** — Preparazione Stack Hermes su `VM 101` (senza avvio, `profiles: ["hermes-cutover"]`).
+- **Blocchi/Decisioni Pendenti**: Nessuno. *(Promemoria fuori scope urgente: rinnovo certificati client Talos/K8s in scadenza `2027-01-02`.)*

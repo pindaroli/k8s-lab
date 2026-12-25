@@ -22,7 +22,7 @@
 
 - **Tipo**: `helm-chart` · **Runtime**: `k8s namespace arr (release servarr)` · **Origine**: Repository proprio
 - **Repository**: [https://github.com/pindaroli/pindaroli-arr-helm.git](https://github.com/pindaroli/pindaroli-arr-helm.git)
-- **Versione sorgente** (`charts/servarr/Chart.yaml`): `1.10.2`
+- **Versione sorgente** (`charts/servarr/Chart.yaml`): `1.10.3`
 - **Documentazione**:
   - [`README.md`](../../../pindaroli-arr-helm/README.md)
   - [`GEMINI.md`](../../../pindaroli-arr-helm/GEMINI.md)
