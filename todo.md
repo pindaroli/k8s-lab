@@ -7,7 +7,7 @@
 # 🗺️ Piani Aperti
 <!-- Sezione gestita automaticamente da scripts/wiki/sync_todo.py (SSoT: wiki/plans/) -->
 <!-- BEGIN:AUTO-PLANS -->
-- 🟢 **[ACTIVE]** Piano di Organizzazione e Federazione — /Users/olindo/prj/lab/ [[lab-federation-plan]] *(2026-12-23)*
+- 🟢 **[ACTIVE]** Automazione Worker Tdarr Mac Studio (LaunchAgent Watcher + Script go) [[tdarr-macstudio-launchagent-watcher]] *(2026-12-25)*
 - 📝 **[DRAFT]** Refactoring Alerting Telegram su Supergruppo con Topic Dedicati [[telegram-topic-supergroup-alerting-refactoring]] *(2026-10-26)* — `[0/5]`
 <!-- END:AUTO-PLANS -->
 

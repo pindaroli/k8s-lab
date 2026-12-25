@@ -17,7 +17,7 @@
     }
   ],
   "nodeType": "mapped",
-  "unmappedNodeCache": "/Users/olindo/prj/k8s-lab/tdarr/unmappedNodeCache",
+  "unmappedNodeCache": "/Users/olindo/prj/lab/k8s-lab/tdarr/unmappedNodeCache",
   "logLevel": "INFO",
   "priority": -1,
   "cronPluginUpdate": "",

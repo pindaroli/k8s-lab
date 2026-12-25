@@ -731,7 +731,7 @@
           "label": "Tdarr External Node",
           "role": "Distributed Transcoding Worker",
           "port": 8268,
-          "config_file": "/Users/olindo/prj/k8s-lab/tdarr/node/start_node.sh",
+          "config_file": "/Users/olindo/Applications/tdarr-node/start_node.sh",
           "notes": "Avviato come Elemento del Login con nohup + tail. Log: ~/Library/Logs/tdarr-node.log"
         },
         {

@@ -1,10 +1,12 @@
 ---
 title: "Piano di Organizzazione e Federazione — /Users/olindo/prj/lab/"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
+resolved: true
+resolved_at: 2026-12-25
 created_at: 2026-12-23
-last_updated: 2026-12-23
+last_updated: 2026-12-25
 tags:
   - "#plan"
   - "#wiki"
