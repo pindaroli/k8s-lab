@@ -10,6 +10,7 @@ Supporta:
 import sys
 import os
 import base64
+import hmac
 import logging
 import asyncio
 from pathlib import Path
@@ -18,6 +19,7 @@ from typing import Optional
 import httpx
 import websockets
 from fastapi import APIRouter, FastAPI, Request, Response, WebSocket, WebSocketDisconnect
+from starlette.requests import HTTPConnection
 
 logger = logging.getLogger("hermes_cli.terminal_proxy")
 
@@ -26,29 +28,55 @@ router = APIRouter(tags=["terminal"])
 TTYD_HTTP_BASE = "http://127.0.0.1:7681"
 TTYD_WS_URL = "ws://127.0.0.1:7681/terminal/ws"
 
-def _is_authenticated(request: Request) -> bool:
-    """Valida se la richiesta ha una sessione attiva (cookie) o credenziali HTTP Basic Auth valide."""
-    # 1. Verifica sessione Hermes da request.state
-    if getattr(request.state, "session", None) is not None:
+def _is_authenticated(conn: HTTPConnection) -> bool:
+    """Valida se la connessione (HTTP o WebSocket) ha una sessione Hermes verificata, bearer valido o HTTP Basic Auth."""
+    # 1. Verifica sessione Hermes già validata dal middleware
+    if getattr(conn.state, "session", None) is not None:
         return True
 
-    # 2. Verifica cookie di sessione tramite modulo dashboard_auth
+    # 2. Verifica cookie di sessione Hermes v1.0.8 (read_session_cookies restituisce una tupla (at, rt))
     try:
-        from hermes_cli.dashboard_auth.cookies import read_session_cookies
-        if read_session_cookies(request) is not None:
-            return True
-    except Exception:
-        pass
+        from hermes_cli import webapp_sign_in
+        from hermes_cli.dashboard_auth import middleware as auth_mw
+        from hermes_cli.dashboard_auth.cookies import read_session_cookies, read_session_provider
 
-    # 3. Verifica credenziali HTTP Basic Auth
-    auth_header = request.headers.get("authorization", "")
+        gateway = webapp_sign_in.cookie_gateway(conn)
+        at, rt = read_session_cookies(conn, gateway)
+        if at or rt:
+            if webapp_sign_in.applies(conn) and not webapp_sign_in.check(conn):
+                return False
+            provider_hint = read_session_provider(conn, gateway)
+            if at:
+                session = auth_mw._verify_access_token(conn, access_token=at, provider_hint=provider_hint)
+                if session is not None:
+                    return True
+            if rt:
+                refreshed = auth_mw._attempt_refresh(conn, refresh_token=rt, provider_hint=provider_hint)
+                if refreshed is not None:
+                    return True
+    except Exception as exc:
+        logger.debug(f"Verifica cookie sessione Hermes fallita: {exc}")
+
+    # 3. Verifica Bearer token (se presente)
+    auth_header = conn.headers.get("authorization", "")
+    if auth_header.startswith("Bearer "):
+        token = auth_header[7:].strip()
+        if token:
+            try:
+                from hermes_cli.dashboard_auth import middleware as auth_mw
+                if auth_mw.verify_bearer(conn, token) is not None:
+                    return True
+            except Exception as exc:
+                logger.debug(f"Verifica bearer token Hermes fallita: {exc}")
+
+    # 4. Verifica credenziali HTTP Basic Auth (confronto constant-time)
     if auth_header.startswith("Basic "):
         try:
             raw = base64.b64decode(auth_header[6:]).decode("utf-8")
             user, pwd = raw.split(":", 1)
             exp_user = os.environ.get("HERMES_DASHBOARD_BASIC_AUTH_USERNAME", "admin")
             exp_pwd = os.environ.get("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD") or os.environ.get("HERMES_DASHBOARD_PASSWORD", "")
-            if user == exp_user and pwd == exp_pwd and exp_pwd:
+            if exp_pwd and hmac.compare_digest(user, exp_user) and hmac.compare_digest(pwd, exp_pwd):
                 return True
         except Exception:
             pass
@@ -125,6 +153,10 @@ async def proxy_ttyd_http(request: Request, full_path: str = ""):
 @router.websocket("/terminal/ws")
 async def proxy_ttyd_websocket(websocket: WebSocket):
     """Bridge bidirezionale asincrono WebSocket verso ttyd con subprotocol='tty'."""
+    if not _is_authenticated(websocket):
+        await websocket.close(code=1008)
+        return
+
     # Negozia e accetta il subprotocollo nativo ttyd
     await websocket.accept(subprotocol="tty")
 
