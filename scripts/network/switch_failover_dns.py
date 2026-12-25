@@ -3,9 +3,9 @@
 # FILE: scripts/network/switch_failover_dns.py
 # DESCRIZIONE: Switchover atomico, tri-stato (FULL / ECO / OFF) e idempotente
 #              degli Host Overrides Unbound su OPNsense con TTL resiliente.
-#              - full: home-internal -> K8s VIP (10.10.20.56), AI/log -> TrueNAS (10.10.20.50)
-#              - eco:  tutti i 5 servizi -> TrueNAS (10.10.20.50)
-#              - off:  tutti i 5 servizi -> Mac Studio OrbStack (10.10.20.100)
+#              - full: home-internal -> K8s VIP (10.10.20.56), dozzle -> TrueNAS (10.10.20.50)
+#              - eco:  tutti i 4 servizi -> TrueNAS (10.10.20.50)
+#              - off:  tutti i 4 servizi -> Mac Studio OrbStack (10.10.20.100)
 # ==============================================================================
 
 import argparse
@@ -40,7 +40,6 @@ TARGETS = {
             "home-internal": "10.10.20.56",
             "jellyfin": "10.10.20.56",
             "jellyfin-internal": "10.10.20.56",
-            "hermes": "10.10.20.50",
             "dozzle": "10.10.20.50",
         },
     },
@@ -51,7 +50,6 @@ TARGETS = {
             "home-internal": "10.10.20.50",
             "jellyfin": "10.10.20.50",
             "jellyfin-internal": "10.10.20.50",
-            "hermes": "10.10.20.50",
             "dozzle": "10.10.20.50",
         },
     },
@@ -62,7 +60,6 @@ TARGETS = {
             "home-internal": "10.10.20.100",
             "jellyfin": "10.10.20.100",
             "jellyfin-internal": "10.10.20.100",
-            "hermes": "10.10.20.100",
             "dozzle": "10.10.20.100",
         },
     },
@@ -78,7 +75,6 @@ HOST_DESCRIPTIONS = {
     "jellyfin": "Jellyfin Media Server (Direct WAN & LAN Ingress)",
     "jellyfin-internal": "Jellyfin Media Server (Internal Ingress)",
     "mcp": "MCP Fleet Traefik Umbrella Gateway (:8100)",
-    "hermes": "Hermes Agent AI Gateway & Dashboard (:9119)",
     "dozzle": "Dozzle Docker Log Viewer (:8888)",
 }
 

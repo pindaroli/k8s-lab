@@ -63,7 +63,6 @@
       "domain": "pindaroli.org",
       "aliases": [
         "s3",
-        "hermes",
         "dozzle"
       ],
       "memory": "48GB ECC (2x16GB Micron + 2x8GB SK Hynix DDR4 @ 2400 MT/s)",
@@ -632,7 +631,9 @@
         "executor",
         "executor-internal",
         "bifrost",
-        "bifrost-internal"
+        "bifrost-internal",
+        "hermes",
+        "hermes-internal"
       ],
       "interfaces": [
         {
@@ -642,7 +643,7 @@
           "subnet": "10.10.20.0/24",
           "vlan_tag": "20",
           "connected_to": "pve-fw vmbr1 (tag=20)",
-          "notes": "Host dedicato H24 per la flotta server MCP, homelab-executor (:2222 SSH, /executor), Bifrost AI & MCP Gateway (:4000), bge-m3-embed e mcp-traefik (:8100, :443)."
+          "notes": "Host dedicato H24 per la flotta server MCP, homelab-executor (:2222 SSH, /executor), Bifrost AI & MCP Gateway (:4000), Hermes Agent (:9119) e mcp-traefik (:8100, :443)."
         }
       ]
     },

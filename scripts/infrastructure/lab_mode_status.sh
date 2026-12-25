@@ -51,6 +51,7 @@ fi
 # ==============================================================================
 PVE_FW_HOST="192.168.100.2"
 OPNSENSE_HOST="192.168.100.1"
+MCP_HOST="10.10.20.10"
 TRUENAS_HOST="10.10.20.50"
 PVE1_HOST="10.10.10.11"
 PVE2_HOST="10.10.10.21"
@@ -88,6 +89,7 @@ _probe() {
 _probe "pve_fw_web" "$PVE_FW_HOST" 8006 &
 _probe "pve_fw_ssh" "$PVE_FW_HOST" 22 &
 _probe "opnsense_web" "$OPNSENSE_HOST" 443 &
+_probe "hermes_h24" "$MCP_HOST" 9119 &
 _probe "tn_ssh" "$TRUENAS_HOST" 22 &
 _probe "tn_web" "$TRUENAS_HOST" 443 &
 _probe "pve1" "$PVE1_HOST" 8006 &
@@ -100,6 +102,7 @@ wait
 PVE_FW_WEB=$(cat "$TMP_DIR/pve_fw_web" 2>/dev/null || echo "0")
 PVE_FW_SSH=$(cat "$TMP_DIR/pve_fw_ssh" 2>/dev/null || echo "0")
 OPNSENSE_UP=$(cat "$TMP_DIR/opnsense_web" 2>/dev/null || echo "0")
+HERMES_H24_UP=$(cat "$TMP_DIR/hermes_h24" 2>/dev/null || echo "0")
 TN_SSH=$(cat "$TMP_DIR/tn_ssh" 2>/dev/null || echo "0")
 
 PVE_FW_UP=false
@@ -166,13 +169,13 @@ DNS_MCP=$(_resolve_host "mcp.pindaroli.org")
 # ==============================================================================
 ORBSTACK_ACTIVE=false
 if command -v docker >/dev/null 2>&1; then
-    running_failover=$(docker ps --filter "name=homepage-mac" --filter "name=hermes-main" --filter "name=litellm" --format '{{.Names}}' 2>/dev/null || true)
+    running_failover=$(docker ps --filter "name=homepage-mac" --filter "name=litellm" --format '{{.Names}}' 2>/dev/null || true)
     if [ -n "$running_failover" ]; then
         ORBSTACK_ACTIVE=true
     fi
 fi
 if [ "$ORBSTACK_ACTIVE" = false ]; then
-    if "${NC_CMD[@]}" "$MAC_STUDIO_IP" 9119 >/dev/null 2>&1 || "${NC_CMD[@]}" "$MAC_STUDIO_IP" 8180 >/dev/null 2>&1; then
+    if "${NC_CMD[@]}" "$MAC_STUDIO_IP" 8180 >/dev/null 2>&1; then
         ORBSTACK_ACTIVE=true
     fi
 fi
@@ -190,6 +193,10 @@ fi
 
 if [ "$OPNSENSE_UP" = "0" ]; then
     CONTRADICTIONS+=("Firewall OPNsense ($OPNSENSE_HOST:443) è offline")
+fi
+
+if [ "$HERMES_H24_UP" = "0" ]; then
+    INFO_NOTES+=("Hermes Agent H24 ($MCP_HOST:9119) non raggiungibile")
 fi
 
 # 1. Controlli PVE e Storage
@@ -271,6 +278,7 @@ if [ "$VERBOSE" = true ]; then
     echo "--- DETTAGLIO CONTROLLI HOMELAB ---"
     echo "Core Firewall pve-fw ($PVE_FW_HOST): WebUI=$PVE_FW_WEB, SSH=$PVE_FW_SSH -> $([ "$PVE_FW_UP" = true ] && echo "ONLINE" || echo "OFFLINE")"
     echo "OPNsense ($OPNSENSE_HOST:443): $([ "$OPNSENSE_UP" = "1" ] && echo "ONLINE" || echo "OFFLINE")"
+    echo "Hermes Agent H24 ($MCP_HOST:9119): $([ "$HERMES_H24_UP" = "1" ] && echo "ONLINE" || echo "OFFLINE")"
     echo "Storage TrueNAS ($TRUENAS_HOST): SSH=$TN_SSH, WebUI=$TN_WEB -> $([ "$STORAGE_UP" = true ] && echo "ONLINE" || echo "OFFLINE")"
     echo "Hypervisors PVE compute: pve1=$PVE1_UP, pve2=$PVE2_UP -> $PVE_STATE ($PVE_ONLINE_COUNT/2)"
     echo "Kubernetes Talos: API VIP ($K8S_VIP)=$K8S_VIP_UP, Ingress VIP ($TRAEFIK_VIP)=$TRAEFIK_VIP_UP -> $K8S_STATE"

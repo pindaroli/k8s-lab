@@ -609,10 +609,9 @@ services:
       start_period: 15s
 
   # ============================================================================
-  # 18. HERMES AGENT — H24 su mcp-host (staging Fase 2: profilo hermes-cutover)
+  # 18. HERMES AGENT — H24 su mcp-host (VM 101)
   # ============================================================================
   hermes-agent:
-    profiles: ["hermes-cutover"]
     image: nousresearch/hermes-agent:v1.0.8
     container_name: hermes-main
     restart: unless-stopped

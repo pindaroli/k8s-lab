@@ -8,8 +8,6 @@
     truenas_host: "10.10.20.50"
     mac_studio_ip: "10.10.20.100"
     failover_runtime_dir: "{{ ansible_env.HOME | default('/Users/olindo') }}/.homelab-failover"
-    hermes_root_local: "{{ ansible_env.HOME | default('/Users/olindo') }}/hermesAgent"
-    hermes_root_remote: "/mnt/stripe/hermesAgent"
     controller_repo_root: "{{ playbook_dir | dirname | dirname | dirname }}"
   environment:
     PATH: "/opt/homebrew/bin:/usr/local/bin:{{ ansible_env.PATH | default('/usr/bin:/bin') }}"
@@ -43,8 +41,6 @@
             - "{{ failover_runtime_dir }}"
             - "{{ failover_runtime_dir }}/dozzle"
             - "{{ failover_runtime_dir }}/acme"
-            - "{{ hermes_root_local }}/HermesMain"
-            - "{{ hermes_root_local }}/common/prj"
 
         - name: Verifica connettività SSH TrueNAS (:22)
           ansible.builtin.wait_for:
@@ -109,86 +105,10 @@
                 dest: "{{ failover_runtime_dir }}/docker-compose.yaml"
                 mode: "0644"
 
-            - name: Quiescenza container Hermes su entrambi i nodi
-              block:
-                - name: Probe reattività Docker daemon OrbStack su Mac Studio
-                  ansible.builtin.command: docker info
-                  register: orbstack_docker_probe_pre_sync
-                  changed_when: false
-                  failed_when: false
-
-                - name: Determina disponibilità Docker daemon OrbStack (pre-sync)
-                  ansible.builtin.set_fact:
-                    orbstack_docker_ready_pre_sync: "{{ orbstack_docker_probe_pre_sync.rc == 0 }}"
-
-                - name: Verifica se hermes-main è attivo su OrbStack
-                  when: orbstack_docker_ready_pre_sync
-                  ansible.builtin.command: docker ps --filter "name=hermes-main" --filter "status=running" -q
-                  register: hermes_orbstack_pre_sync
-                  changed_when: false
-
-                - name: Stop locale preventivo hermes-agent su Mac Studio (se attivo)
-                  when:
-                    - orbstack_docker_ready_pre_sync
-                    - hermes_orbstack_pre_sync.stdout | default('') | trim != ''
-                  ansible.builtin.command: >
-                    docker compose --env-file "{{ failover_runtime_dir }}/.env"
-                    -f "{{ failover_runtime_dir }}/docker-compose.yaml" stop hermes-agent
-
-                - name: Verifica se hermes-main è attivo su TrueNAS
-                  delegate_to: truenas
-                  become: true
-                  ansible.builtin.command: docker ps --filter "name=hermes-main" --filter "status=running" -q
-                  register: hermes_truenas_pre_sync
-                  changed_when: false
-
-                - name: Stop preventivo hermes-main su TrueNAS (se attivo)
-                  when: hermes_truenas_pre_sync.stdout | default('') | trim != ''
-                  delegate_to: truenas
-                  become: true
-                  ansible.builtin.command: docker stop -t 25 hermes-main
-
-            - name: Pre-normalizzazione permessi su TrueNAS prima del sync
-              delegate_to: truenas
-              become: true
-              ansible.builtin.shell: >
-                find '{{ hermes_root_remote }}' -path '{{ hermes_root_remote }}/common' -prune
-                -o \( ! -uid 1000 -o ! -gid 1000 \) -exec chown -h olindo:k8s {} +
-                && chmod -R u+rwX,g+rwX,o+rX '{{ hermes_root_remote }}'
-              changed_when: true
-
-            - name: Sync Stato Istanza HermesMain (TrueNAS -> Mac Studio, rsync -az)
-              ansible.builtin.command: >
-                rsync -az --itemize-changes -e "ssh -o BatchMode=yes"
-                --rsync-path="sudo -n rsync"
-                --exclude='/common/**'
-                --exclude='*.sock'
-                --exclude='*.sock.*'
-                --exclude='/*.lock'
-                --exclude='gateway-locks/'
-                --exclude='.local/state/hermes/gateway-locks/'
-                --exclude='.DS_Store'
-                --exclude='__pycache__/'
-                --exclude='.pytest_cache/'
-                olindo@{{ truenas_host }}:{{ hermes_root_remote }}/HermesMain/
-                {{ hermes_root_local }}/HermesMain/
-              changed_when: true
-
-            - name: Sync Workspace Condiviso common (TrueNAS -> Mac Studio, rsync -auz additivo)
-              ansible.builtin.command: >
-                rsync -auz --itemize-changes -e "ssh -o BatchMode=yes"
-                --rsync-path="sudo -n rsync"
-                --exclude='.DS_Store'
-                --exclude='__pycache__/'
-                --exclude='.pytest_cache/'
-                olindo@{{ truenas_host }}:{{ hermes_root_remote }}/common/
-                {{ hermes_root_local }}/common/
-              changed_when: true
-
         - name: Notifica stato TrueNAS offline durante sync
           when: truenas_ssh_check is failed
           ansible.builtin.debug:
-            msg: "TrueNAS è già spento (transizione OFF -> OFF). Utilizzo dello stato locale in {{ hermes_root_local }}."
+            msg: "TrueNAS è già spento (transizione OFF -> OFF). Utilizzo della configurazione locale in {{ failover_runtime_dir }}."
 
     # ==========================================================================
     # AZIONE 2: activate (Avvio stack OrbStack e switchover DNS verso Mac Studio)
@@ -220,11 +140,10 @@
             -f "{{ failover_runtime_dir }}/docker-compose.yaml" up -d --remove-orphans
           changed_when: true
 
-        - name: Gate di verifica prontezza HTTP e TCP su OrbStack (:9119, :8180, :8888, :3000)
+        - name: Gate di verifica prontezza HTTP e TCP su OrbStack (:8180, :8888, :3000)
           ansible.builtin.shell: |
             retries=30
-            until curl -sf "http://127.0.0.1:9119/api/health" >/dev/null 2>&1 \
-               && nc -z -w 1 127.0.0.1 8180 >/dev/null 2>&1 \
+            until nc -z -w 1 127.0.0.1 8180 >/dev/null 2>&1 \
                && nc -z -w 1 127.0.0.1 8888 >/dev/null 2>&1 \
                && nc -z -w 1 127.0.0.1 3000 >/dev/null 2>&1; do
               retries=$((retries - 1))
@@ -275,89 +194,11 @@
           ansible.builtin.set_fact:
             orbstack_docker_ready_deactivate: "{{ orbstack_docker_probe_deactivate.rc == 0 }}"
 
-        - name: Verifica se container hermes è attivo su OrbStack
-          when: orbstack_docker_ready_deactivate
-          ansible.builtin.command: docker ps --filter "name=hermes-main" --filter "status=running" -q
-          register: hermes_running_stat
-          changed_when: false
-
-        - name: Failback dello stato Hermes da Mac Studio a TrueNAS (se failover era attivo)
-          when: failover_marker_stat.stat.exists or (hermes_running_stat.stdout | default('') | trim != '')
-          block:
-            - name: Stop preventivo hermes locale su Mac Studio (se attivo)
-              when:
-                - orbstack_docker_ready_deactivate
-                - hermes_running_stat.stdout | default('') | trim != ''
-              ansible.builtin.command: >
-                docker compose --env-file "{{ failover_runtime_dir }}/.env"
-                -f "{{ failover_runtime_dir }}/docker-compose.yaml" stop hermes-agent
-
-            - name: Verifica se hermes-main è attivo su TrueNAS
-              delegate_to: truenas
-              become: true
-              ansible.builtin.command: docker ps --filter "name=hermes-main" --filter "status=running" -q
-              register: hermes_truenas_running_failback
-              changed_when: false
-
-            - name: Stop preventivo hermes-main su TrueNAS (se attivo)
-              when: hermes_truenas_running_failback.stdout | default('') | trim != ''
-              delegate_to: truenas
-              become: true
-              ansible.builtin.command: docker stop -t 25 hermes-main
-
-            - name: Pre-normalizzazione permessi su TrueNAS prima del push
-              delegate_to: truenas
-              become: true
-              ansible.builtin.shell: >
-                mkdir -p '{{ hermes_root_remote }}/HermesMain' '{{ hermes_root_remote }}/common/prj'
-                && find '{{ hermes_root_remote }}' -path '{{ hermes_root_remote }}/common' -prune
-                -o \( ! -uid 1000 -o ! -gid 1000 \) -exec chown -h olindo:k8s {} +
-                && chmod -R u+rwX,g+rwX,o+rX '{{ hermes_root_remote }}'
-              changed_when: true
-
-            - name: Push HermesMain da Mac Studio a TrueNAS (rsync -az)
-              ansible.builtin.command: >
-                rsync -az --no-owner --no-group --itemize-changes -e "ssh -o BatchMode=yes"
-                --rsync-path="sudo -n rsync"
-                --exclude='/common/**'
-                --exclude='*.sock'
-                --exclude='*.sock.*'
-                --exclude='/*.lock'
-                --exclude='gateway-locks/'
-                --exclude='.local/state/hermes/gateway-locks/'
-                --exclude='.DS_Store'
-                --exclude='__pycache__/'
-                --exclude='.pytest_cache/'
-                {{ hermes_root_local }}/HermesMain/
-                olindo@{{ truenas_host }}:{{ hermes_root_remote }}/HermesMain/
-              changed_when: true
-
-            - name: Push Workspace Condiviso common da Mac Studio a TrueNAS (rsync -auz additivo)
-              ansible.builtin.command: >
-                rsync -auz --no-owner --no-group --itemize-changes -e "ssh -o BatchMode=yes"
-                --rsync-path="sudo -n rsync"
-                --exclude='.DS_Store'
-                --exclude='__pycache__/'
-                --exclude='.pytest_cache/'
-                {{ hermes_root_local }}/common/
-                olindo@{{ truenas_host }}:{{ hermes_root_remote }}/common/
-              changed_when: true
-
-            - name: Post-normalizzazione permessi e avvio hermes-main su TrueNAS
-              delegate_to: truenas
-              become: true
-              ansible.builtin.shell: >
-                find '{{ hermes_root_remote }}' -path '{{ hermes_root_remote }}/common' -prune
-                -o \( ! -uid 1000 -o ! -gid 1000 \) -exec chown -h olindo:k8s {} +
-                && chmod -R u+rwX,g+rwX,o+rX '{{ hermes_root_remote }}'
-                && find '{{ hermes_root_remote }}' -type d -exec chmod g+s {} +
-                && (docker start hermes-main || true)
-              changed_when: true
-
-            - name: Rimozione file marker .failover_active
-              ansible.builtin.file:
-                path: "{{ failover_runtime_dir }}/.failover_active"
-                state: absent
+        - name: Rimozione file marker .failover_active
+          when: failover_marker_stat.stat.exists
+          ansible.builtin.file:
+            path: "{{ failover_runtime_dir }}/.failover_active"
+            state: absent
 
         - name: Sincronizzazione dichiarativa homepage/lab_mode_eco -> TrueNAS
           ansible.builtin.command: >
@@ -369,34 +210,34 @@
             olindo@{{ truenas_host }}:/mnt/stripe/truenas-docker/homepage/
           changed_when: true
 
-        - name: Self-healing porte TrueNAS (:9119, :8888)
+        - name: Self-healing porta TrueNAS (:8888)
           block:
-            - name: Check rapido porte TrueNAS
+            - name: Check rapido porta TrueNAS
               ansible.builtin.wait_for:
                 host: "{{ truenas_host }}"
                 port: "{{ item }}"
                 timeout: 15
                 state: started
-              loop: [9119, 8888]
+              loop: [8888]
               register: truenas_ports_initial_check
               ignore_errors: true
 
-            - name: Riavvio docker compose su TrueNAS se una porta è chiusa
+            - name: Riavvio docker compose su TrueNAS se la porta è chiusa
               when: truenas_ports_initial_check is failed
               delegate_to: truenas
               become: true
               ansible.builtin.shell: >
-                cd /mnt/stripe/truenas-docker && docker compose up -d hermes-agent dozzle
+                cd /mnt/stripe/truenas-docker && docker compose up -d dozzle
                 && cd /mnt/stripe/truenas-docker/traefik && docker compose up -d
               changed_when: true
 
-        - name: Gate di verifica porte attive su TrueNAS (:9119, :8888)
+        - name: Gate di verifica porta attiva su TrueNAS (:8888)
           ansible.builtin.wait_for:
             host: "{{ truenas_host }}"
             port: "{{ item }}"
             timeout: 30
             state: started
-          loop: [9119, 8888]
+          loop: [8888]
 
         - name: Configurazione backend Traefik su TrueNAS per home-internal (ECO)
           delegate_to: truenas

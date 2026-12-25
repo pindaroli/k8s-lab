@@ -6,8 +6,8 @@
 #              - traefik (:8100 Umbrella Gateway MCP)
 #              - I 5 Server MCP attivi a rack spento: opnsense, gemini-deepsearch,
 #                kef, github, meross
-#              - hermes-agent (:9119 con stato sincronizzato via rsync in ~/.homelab-failover/hermes-data; usa Bifrost H24 su 10.10.20.10:4000)
 #              - dozzle (:8888 Log Viewer connesso via socket-proxy)
+#              - homepage (:3000 Dashboard Unificata Failover)
 # ==============================================================================
 name: orbstack-failover
 
@@ -19,9 +19,6 @@ networks:
     name: orbstack-socket-proxy
     driver: bridge
     internal: true
-  ai-network:
-    name: orbstack-ai-network
-    driver: bridge
 
 services:
   # ============================================================================
@@ -131,64 +128,12 @@ services:
     networks:
       - mcp-network
       - mcp-socket-proxy
-      - ai-network
     healthcheck:
       test: ["CMD", "traefik", "healthcheck", "--ping"]
       interval: 15s
       timeout: 3s
       retries: 3
       start_period: 5s
-
-  # ============================================================================
-  # 9. HERMES AGENT (HermesMain) — Porta Host 9119 (Multi-Agente & v1.0.8)
-  # ============================================================================
-  hermes-agent:
-    image: nousresearch/hermes-agent:v1.0.8
-    container_name: hermes-main
-    restart: "no"
-    ports:
-      - "9119:9119"
-    env_file: ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/.env
-    environment:
-      HERMES_HOME: "/opt/data"
-      HERMES_DASHBOARD: "1"
-      HERMES_DASHBOARD_HOST: "0.0.0.0"
-      HERMES_DASHBOARD_PORT: "9119"
-      HERMES_AUTH_PROVIDER: "password"
-      HERMES_DASHBOARD_BASIC_AUTH_USERNAME: ${HERMES_DASHBOARD_USERNAME:-admin}
-      HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${HERMES_DASHBOARD_PASSWORD}
-      HERMES_DASHBOARD_PASSWORD: ${HERMES_DASHBOARD_PASSWORD}
-      HERMES_HOST_NODE: "orbstack-mac"
-      OPENAI_API_BASE: "http://10.10.20.10:4000/v1"
-      OPENAI_API_KEY: "sk-no-key-required"
-      BIFROST_API_KEY: "sk-no-key-required"
-    command: ["hermes", "gateway", "run"]
-    volumes:
-      - ${HERMES_ROOT_DIR:-/Users/olindo/hermesAgent}/HermesMain:/opt/data
-      - ${HERMES_ROOT_DIR:-/Users/olindo/hermesAgent}/common:/opt/data/common
-      - ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/hermes/bin/ttyd:/usr/local/bin/ttyd:ro
-      - ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/hermes/bin/kubectl:/usr/local/bin/kubectl:ro
-      - ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/hermes/s6/99-hermes-terminal.sh:/etc/cont-init.d/99-hermes-terminal.sh:ro
-      - ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/hermes/s6/ttyd-run.sh:/etc/services.d/ttyd/run:ro
-      - ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/hermes/web/terminal_proxy.py:/opt/hermes/hermes_cli/terminal_proxy.py:ro
-      - ${FAILOVER_RUNTIME_DIR:-/Users/olindo/.homelab-failover}/hermes/web/terminal-inject.js:/opt/hermes/hermes_cli/web_dist/terminal-inject.js:ro
-    networks:
-      - ai-network
-      - mcp-network
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=orbstack-ai-network"
-      - "traefik.http.routers.hermes-https.entrypoints=websecure"
-      - "traefik.http.routers.hermes-https.rule=Host(`hermes.pindaroli.org`) || Host(`hermes-internal.pindaroli.org`)"
-      - "traefik.http.routers.hermes-https.tls=true"
-      - "traefik.http.routers.hermes-https.tls.certresolver=cloudflare"
-      - "traefik.http.services.hermes-https.loadbalancer.server.port=9119"
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:9119/api/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 30s
 
   # ============================================================================
   # 10. DOZZLE LOG VIEWER — Porta Host 8888 (Protetto via Socket Proxy L7)
