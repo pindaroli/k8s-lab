@@ -731,8 +731,8 @@
           "label": "Tdarr External Node",
           "role": "Distributed Transcoding Worker",
           "port": 8268,
-          "config_file": "/Users/olindo/Applications/tdarr-node/start_node.sh",
-          "notes": "Avviato come Elemento del Login con nohup + tail. Log: ~/Library/Logs/tdarr-node.log"
+          "config_file": "/Users/olindo/prj/lab/k8s-lab/scripts/tdarr/tdarr_worker_start.sh",
+          "notes": "Gestito automaticamente dal LaunchAgent utente org.pindaroli.tdarr-node (polling ogni 15s su tdarr-api.pindaroli.org:8266 e TrueNAS 10.10.20.50:2049) + script ./go in scripts/tdarr/. Binari in ~/Applications/tdarr-node/ (symlink ~/Applications/configs -> tdarr/configs). Log: ~/Library/Logs/tdarr-node.log e tdarr-watcher.log."
         },
         {
           "id": "strata",

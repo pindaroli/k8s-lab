@@ -1,0 +1,76 @@
+# Override homelab per release Helm `tdarr` (namespace `tdarr`)
+image:
+  repository: ghcr.io/haveagitgat/tdarr
+  tag: "3.14.00"
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+revisionHistoryLimit: 3
+
+initWaitForInternet:
+  enabled: false
+
+env:
+  TZ: "Europe/Rome"
+  PUID: "1000"
+  PGID: "1000"
+  serverIP: "0.0.0.0"
+  serverPort: "8266"
+  SERVER_PORT: "8266"
+  webUIPort: "8265"
+  WEB_UI_PORT: "8265"
+  internalNode: "false"
+  inContainer: "true"
+  auth: "false"
+  enableDockerAutoUpdater: "false"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+storage:
+  pvName: pv-tdarr-config
+  pvcName: tdarr-config
+  storageClassName: nfs-csi
+  size: 1Gi
+  reclaimPolicy: Retain
+  keepResourcePolicy: true
+  nfsServer: "10.10.50.50"
+  configShare: "/mnt/stripe/k8s-arr/tdarr-config"
+  mediaShare: "/mnt/oliraid/arrdata/media"
+  cacheShare: "/mnt/stripe/k8s-arr/tdarr-cache"
+
+service:
+  name: tdarr-service
+  type: LoadBalancer
+  externalTrafficPolicy: Cluster
+  loadBalancerIP: "10.10.20.61"
+  metallbPool: "tdarr-api-pool"
+  apiPort: 8266
+  webUIPort: 8265
+
+ingress:
+  enabled: true
+  entryPoint: websecure
+  tlsSecret: pindaroli-wildcard-tls
+  serversTransport:
+    name: tdarr-transport
+    dialTimeout: 30s
+    responseHeaderTimeout: 0s
+    idleConnTimeout: 0s
+  external:
+    enabled: true
+    name: tdarr-ui-external
+    host: tdarr.pindaroli.org
+    matchExtra: "&& (HeaderRegexp(`CF-Ray`, `.*`) || ClientIP(`10.0.0.0/8`) || ClientIP(`192.168.0.0/16`))"
+    middleware:
+      name: oauth2-auth
+      namespace: traefik
+  internal:
+    enabled: true
+    name: tdarr-ui-internal
+    host: tdarr-internal.pindaroli.org

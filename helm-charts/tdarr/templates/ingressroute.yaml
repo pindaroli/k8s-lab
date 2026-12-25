@@ -1,0 +1,80 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: traefik.io/v1alpha1
+kind: ServersTransport
+metadata:
+  name: {{ .Values.ingress.serversTransport.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "tdarr.labels" . | nindent 4 }}
+spec:
+  forwardingTimeouts:
+    dialTimeout: {{ .Values.ingress.serversTransport.dialTimeout }}
+    responseHeaderTimeout: {{ .Values.ingress.serversTransport.responseHeaderTimeout }}
+    idleConnTimeout: {{ .Values.ingress.serversTransport.idleConnTimeout }}
+{{- if .Values.ingress.external.enabled }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ .Values.ingress.external.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "tdarr.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - {{ .Values.ingress.entryPoint }}
+  routes:
+    - match: Host(`{{ .Values.ingress.external.host }}`){{ if .Values.ingress.external.matchExtra }} {{ .Values.ingress.external.matchExtra }}{{ end }} && PathPrefix(`/api`)
+      kind: Rule
+      {{- if .Values.ingress.external.middleware.name }}
+      middlewares:
+        - name: {{ .Values.ingress.external.middleware.name }}
+          namespace: {{ .Values.ingress.external.middleware.namespace }}
+      {{- end }}
+      services:
+        - name: {{ .Values.service.name }}
+          port: {{ .Values.service.apiPort }}
+          serversTransport: {{ .Values.ingress.serversTransport.name }}
+    - match: Host(`{{ .Values.ingress.external.host }}`){{ if .Values.ingress.external.matchExtra }} {{ .Values.ingress.external.matchExtra }}{{ end }}
+      kind: Rule
+      {{- if .Values.ingress.external.middleware.name }}
+      middlewares:
+        - name: {{ .Values.ingress.external.middleware.name }}
+          namespace: {{ .Values.ingress.external.middleware.namespace }}
+      {{- end }}
+      services:
+        - name: {{ .Values.service.name }}
+          port: {{ .Values.service.webUIPort }}
+          serversTransport: {{ .Values.ingress.serversTransport.name }}
+  tls:
+    secretName: {{ .Values.ingress.tlsSecret }}
+{{- end }}
+{{- if .Values.ingress.internal.enabled }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ .Values.ingress.internal.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "tdarr.labels" . | nindent 4 }}
+spec:
+  entryPoints:
+    - {{ .Values.ingress.entryPoint }}
+  routes:
+    - match: Host(`{{ .Values.ingress.internal.host }}`) && PathPrefix(`/api`)
+      kind: Rule
+      services:
+        - name: {{ .Values.service.name }}
+          port: {{ .Values.service.apiPort }}
+          serversTransport: {{ .Values.ingress.serversTransport.name }}
+    - match: Host(`{{ .Values.ingress.internal.host }}`)
+      kind: Rule
+      services:
+        - name: {{ .Values.service.name }}
+          port: {{ .Values.service.webUIPort }}
+          serversTransport: {{ .Values.ingress.serversTransport.name }}
+  tls:
+    secretName: {{ .Values.ingress.tlsSecret }}
+{{- end }}
+{{- end }}

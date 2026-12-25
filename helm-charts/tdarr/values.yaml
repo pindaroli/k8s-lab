@@ -1,0 +1,96 @@
+nameOverride: ""
+fullnameOverride: "tdarr-server"
+
+image:
+  repository: ghcr.io/haveagitgat/tdarr
+  tag: ""
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+revisionHistoryLimit: 3
+
+strategy:
+  type: Recreate
+
+initWaitForInternet:
+  enabled: false
+  image: busybox:1.36
+  targetUrl: https://github.com
+
+env:
+  TZ: "Europe/Rome"
+  PUID: "1000"
+  PGID: "1000"
+  serverIP: "0.0.0.0"
+  serverPort: "8266"
+  SERVER_PORT: "8266"
+  webUIPort: "8265"
+  WEB_UI_PORT: "8265"
+  internalNode: "false"
+  inContainer: "true"
+  auth: "false"
+  enableDockerAutoUpdater: "false"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+storage:
+  pvName: pv-tdarr-config
+  pvcName: tdarr-config
+  storageClassName: nfs-csi
+  size: 1Gi
+  reclaimPolicy: Retain
+  keepResourcePolicy: true
+  nfsServer: ""
+  configShare: "/mnt/stripe/k8s-arr/tdarr-config"
+  mediaShare: "/mnt/oliraid/arrdata/media"
+  cacheShare: "/mnt/stripe/k8s-arr/tdarr-cache"
+
+service:
+  name: tdarr-service
+  type: LoadBalancer
+  externalTrafficPolicy: Cluster
+  loadBalancerIP: ""
+  metallbPool: ""
+  apiPort: 8266
+  webUIPort: 8265
+
+probes:
+  liveness:
+    initialDelaySeconds: 30
+    periodSeconds: 30
+    timeoutSeconds: 5
+    failureThreshold: 3
+  readiness:
+    path: /api/v2/status
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 6
+
+ingress:
+  enabled: true
+  entryPoint: websecure
+  tlsSecret: pindaroli-wildcard-tls
+  serversTransport:
+    name: tdarr-transport
+    dialTimeout: 30s
+    responseHeaderTimeout: 0s
+    idleConnTimeout: 0s
+  external:
+    enabled: true
+    name: tdarr-ui-external
+    host: tdarr.example.com
+    matchExtra: "&& (HeaderRegexp(`CF-Ray`, `.*`) || ClientIP(`10.0.0.0/8`) || ClientIP(`192.168.0.0/16`))"
+    middleware:
+      name: oauth2-auth
+      namespace: traefik
+  internal:
+    enabled: true
+    name: tdarr-ui-internal
+    host: tdarr-internal.example.com

@@ -82,7 +82,7 @@
         icon: tdarr.png
         widget:
           type: tdarr
-          url: http://tdarr-server.tdarr.svc.cluster.local:8266
+          url: http://tdarr-service.tdarr.svc.cluster.local:8266
 
 - "Infrastructure":
     - Truenas:

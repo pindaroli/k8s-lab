@@ -1,4 +1,5 @@
 {
+  "nodePort": "8267",
   "nodeName": "MacStudio-Node",
   "serverURL": "http://tdarr-api.pindaroli.org:8266",
   "serverIP": "tdarr-api.pindaroli.org",
@@ -17,7 +18,7 @@
     }
   ],
   "nodeType": "mapped",
-  "unmappedNodeCache": "/Users/olindo/prj/lab/k8s-lab/tdarr/unmappedNodeCache",
+  "unmappedNodeCache": "/tmp/tdarr-cache/unmapped",
   "logLevel": "INFO",
   "priority": -1,
   "cronPluginUpdate": "",
@@ -25,6 +26,5 @@
   "maxLogSizeMB": 10,
   "pollInterval": 2000,
   "startPaused": false,
-  "nodeIP": "10.10.20.100",
-  "nodePort": "8267"
+  "nodeIP": "10.10.20.100"
 }

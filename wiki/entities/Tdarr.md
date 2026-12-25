@@ -1,6 +1,6 @@
 ---
 title: "Tdarr (Distributed Transcoding)"
-last_updated: "2026-05-23"
+last_updated: "2026-12-25"
 confidence: "High"
 tags:
   - "#app"
@@ -8,6 +8,7 @@ tags:
   - "#transcoding"
 provenance:
   - "tdarr/configs/Tdarr_Node_Config.json"
+  - "scripts/tdarr/tdarr_watcher.py"
 ---
 
 # Tdarr (Distributed Media Processing)
@@ -16,68 +17,58 @@ Tdarr è il sistema di transcodifica distribuito utilizzato per convertire la li
 
 ## 1. Architettura
 Il sistema è diviso in due componenti principali:
-1.  **Tdarr Server & Internal Node**: Gira come container nel [[Talos_Cluster]] (Namespace `arr`). Gestisce il database e la dashboard.
-2.  **External Node (Mac Studio)**: Un nodo esterno ad alte prestazioni (`10.10.20.100`) che utilizza la potenza della GPU/VideoToolbox del Mac Studio M2 Ultra.
+1.  **Tdarr Server (`3.14.00`, motore Rust)**: Gira nel [[Talos_Cluster]] nel namespace **`tdarr`**, gestito via release **Helm** (`helm-charts/tdarr/` `0.1.0`, override `tdarr/tdarr-values.yaml`, `appVersion: "3.14.00"`). Gestisce database SQLite (clean slate v3), API (`:8266`) e WebUI (`:8265`, `auth: "false"` dietro OAuth2 esterno).
+2.  **External Node (Mac Studio)**: Un nodo esterno ad alte prestazioni (`10.10.20.100`, `MacStudio-Node` `3.14.00`) che utilizza la potenza della GPU/VideoToolbox del Mac Studio M2 Ultra.
+
+### Risorse Kubernetes (Helm release `tdarr`, namespace `tdarr`)
+- **Chart**: `helm-charts/tdarr/` (`Chart.yaml` SemVer `0.1.0`, `appVersion: "3.14.00"`).
+- **Override**: `tdarr/tdarr-values.yaml` (nessun manifest loose YAML; `PV/pv-tdarr-config` e `PVC/tdarr-config` protetti da `helm.sh/resource-policy: keep`).
+- **Service**: `tdarr-service` LoadBalancer su `10.10.20.61` (pool MetalLB `tdarr-api-pool`, reference `metallb/tdarr-api-pool.yaml`), porte `8266` (API) e `8265` (WebUI).
+- **IngressRoute Traefik**: `tdarr-ui-external` (`tdarr.pindaroli.org`, protetto da `traefik/oauth2-auth` e regola `CF-Ray || RFC1918`) e `tdarr-ui-internal` (`tdarr-internal.pindaroli.org`); entrambi instradano `PathPrefix(/api)` → `:8266` e `/` → `:8265` usando `ServersTransport/tdarr-transport` (`dialTimeout: 30s`, `responseHeaderTimeout: 0s`, `idleConnTimeout: 0s` per Socket.IO/WebSocket).
+- **Storage NFS (TrueNAS `10.10.50.50`)**: config `/mnt/stripe/k8s-arr/tdarr-config` (`subPath: configs` su `/app/configs`, permessi `777` `olindo:k8s`), media `/mnt/oliraid/arrdata/media` (RO su `/media`), cache `/mnt/stripe/k8s-arr/tdarr-cache` (RW su `/temp`).
 
 ## 2. Configurazione Nodo Mac Studio
-- **Script di Avvio**: `tdarr/node/start_node.sh`.
-- **Lancio allo Startup**: Gestito tramite il launcher AppleScript nativo (`Avvia-Tdarr-Node.app`) posizionato sulla Scrivania per aggirare le restrizioni di sicurezza di Ghostty (Vedi dettagli completi in [[Ghostty_Workaround]]).
+- **Binari**: `~/Applications/tdarr-node/` (`Tdarr_Node`, `patch_axios_errors.js`).
+- **Configurazione (SSoT Git)**: symlink `~/Applications/configs` → `/Users/olindo/prj/lab/k8s-lab/tdarr/configs` (così `Tdarr_Node` risolve `../configs/Tdarr_Node_Config.json` restando tracciato in Git).
+- **Automazione (`LaunchAgent` mode-aware)**: `~/Library/LaunchAgents/org.pindaroli.tdarr-node.plist` (`RunAtLoad: true`, `StartInterval: 15`) esegue `/bin/bash -c '/usr/bin/python3 /Users/olindo/prj/lab/k8s-lab/scripts/tdarr/tdarr_watcher.py; exit $?'` nella sessione GUI utente (accesso a VideoToolbox/GPU Apple Silicon e mount utente). *Nota macOS 27.3*: il wrapper `/bin/bash` senza `exec` implicito + `/usr/bin/python3` evita il blocco *Local Network Privacy* (`Errno 65: No route to host`) che `launchd` applica a `/opt/homebrew/bin/python3` o Python invocato direttamente.
 - **Path Translators**: Mappa i percorsi interni del server (`/media`, `/temp`) con quelli locali del Mac (`/Volumes/arrdata/media`, `/tmp/tdarr-cache`).
-- **Automazione Mount**: Utilizza `sudoers` per montare le share NFS senza password (Vedi [[TrueNAS]]).
+- **Automazione Mount**: Utilizza `sudo -n` con `/bin/mkdir` e `/sbin/mount` consentiti in `sudoers` (`NOPASSWD: /sbin/mount, /sbin/umount, /bin/mkdir`) per montare `10.10.20.50:/mnt/oliraid/arrdata/media` su `/Volumes/arrdata/media` (Vedi [[TrueNAS]]).
 
-## 3. Modello di Esecuzione in Background (Nohup & Tail)
-Per consentire l'avvio automatico all'accesso GUI ma evitare che la chiusura manuale del terminale interrompa il nodo (causando crash da `SIGHUP` o `SIGPIPE`), lo script `start_node.sh` adotta una strategia robusta di distacco del processo:
+## 3. Logica del Watcher (`scripts/tdarr/tdarr_watcher.py`)
+1. **File-lock**: utilizza `fcntl.flock` su `~/.local/state/tdarr-node/watcher.lock` per evitare sovrapposizioni tra cicli da 15s.
+2. **Polling TCP**: verifica TrueNAS **`10.10.20.50:2049`** e Tdarr Server **`tdarr-api.pindaroli.org:8266`**.
+3. **Auto-start**: se `Tdarr_Node` è fermo, il flag `~/.local/state/tdarr-node/paused` non esiste ed entrambi gli endpoint rispondono:
+   - Verifica/esegue il mount NFS con `sudo -n`.
+   - Crea `/tmp/tdarr-cache` e ruota `~/Library/Logs/tdarr-node.log` a `.1` se supera 10 MB.
+   - Avvia `./Tdarr_Node` in nuova sessione (`start_new_session=True`) con `NODE_OPTIONS="--require /Users/olindo/Applications/tdarr-node/patch_axios_errors.js"` e `PATH` con `/opt/homebrew/bin`.
+   - Invia notifica **Telegram** (`🟢 Tdarr MacStudio-Node avviato`) tramite `scripts/infrastructure/utils.sh` (segreti SOPS).
+4. **Auto-stop con debounce**: se un endpoint TCP risulta offline per **2 fallimenti consecutivi (~30s)**, ferma `Tdarr_Node` con `SIGTERM` (fallback `SIGKILL` dopo 10s), lascia `/Volumes/arrdata/media` montato e notifica su Telegram.
+5. **Pausa manuale**: la presenza di `~/.local/state/tdarr-node/paused` ferma il nodo (se attivo) e sospende l'auto-start finché non viene riavviato manualmente.
+6. **Errori deduplicati**: gli errori vengono notificati su Telegram una sola volta finché cambia la chiave in `~/.local/state/tdarr-node/last_error`.
 
-1. **Verifica Rete & Mount Automontati (Sequenziale)**:
-   * **Verifica 1 (NFS/Rete Generale)**: Effettua un controllo preventivo di ping verso il server NFS (`10.10.20.50`) con un retry loop di sicurezza (fino a 60 secondi) per attendere la prontezza della rete o l'avvio del server storage.
-   * **Verifica 2 (Tdarr Server)**: Effettua una verifica TCP sulla porta `8266` di `tdarr-api.pindaroli.org` con attese sintetiche a riga singola (fino a 60 secondi). Questo impedisce l'avvio del binario Tdarr Node e i conseguenti cicli di crash con log Axios verbosi se il Tdarr Server è momentaneamente offline, mostrando una diagnostica dettagliata di rete solo in caso di aborto definitivo.
-   * **Mount NFS**: Successivamente, verifica ed esegue il mount della share NFS (`/Volumes/arrdata/media`) sfruttando i permessi `sudoers` passwordless dell'utente.
-2. **Esecuzione Detached (`nohup`)**:
-   Il binario viene lanciato in background separato dalla shell:
-   ```bash
-   nohup ./Tdarr_Node > /Users/olindo/Library/Logs/tdarr-node.log 2>&1 &
-   ```
-   Questo reindirizzamento previene il crash del processo per `SIGPIPE` quando il terminale di avvio viene chiuso.
-3. **Live Stream dei Log (`tail -f`)**:
-   Subito dopo il lancio, lo script esegue:
-   ```bash
-   tail -f /Users/olindo/Library/Logs/tdarr-node.log
-   ```
-   Questo mostra i log in tempo reale all'apertura del terminale. Quando l'utente chiude la finestra, `tail` viene arrestato, ma il processo `Tdarr_Node` continua a funzionare perfettamente in background.
+## 4. Script Operativi (`./go` — `scripts/tdarr/`)
+- `tdarr_worker_start.sh` — Rimuove il flag `paused`, avvia il worker e riabilita l'auto-start.
+- `tdarr_worker_stop.sh` — Crea il flag `paused` e ferma il worker sospendendo l'auto-start.
+- `tdarr_worker_status.sh` — Mostra stato worker (PID/RAM/CPU), `paused`, `LaunchAgent`, raggiungibilità endpoint, mount NFS e ultimi log.
+- `tdarr_worker_logs.sh` — Segue in tempo reale `~/Library/Logs/tdarr-node.log` e `~/Library/Logs/tdarr-watcher.log`.
+- `tdarr_worker_upgrade.sh` — Allinea `Tdarr_Node` sul Mac Studio alla versione del server K8s (idempotente via `~/.local/state/tdarr-node/installed_version`, verifica HTTP 200 dello zip, preserva `patch_axios_errors.js`, backup e rollback automatico).
 
-## 4. Storage e Cache
-- **Libreria**: `/Volumes/arrdata/media` (NFS su TrueNAS).
+## 5. Storage e Cache
+- **Libreria**: `/Volumes/arrdata/media` (NFS `10.10.20.50:/mnt/oliraid/arrdata/media` su TrueNAS).
 - **Cache (Local SSD macOS)**: `/tmp/tdarr-cache`. Sfrutta l'SSD NVMe ad alte prestazioni del Mac Studio per transcodificare a banda ultra-larga. Viene ripulita automaticamente da macOS ad ogni riavvio del sistema.
 
-## 5. Logica di Transcodifica (Flows)
+## 6. Logica di Transcodifica (Flows)
 - Si utilizzano i **Tdarr Flows** invece dei plugin classici per una gestione più granulare.
 - Workflow: `Check Health` -> `Backup` -> `HEVC Transcode` -> `Verify` -> `Replace`.
 
-## 6. Gestione e Monitoraggio (Cheatsheet)
-### Vedere i log in tempo reale
-Per ispezionare l'output di transcodifica:
-```bash
-tail -f ~/Library/Logs/tdarr-node.log
-```
-
-### Controllare se il processo è attivo
-```bash
-ps aux | grep Tdarr_Node
-```
-
-### Arrestare il nodo manualmente
-```bash
-killall Tdarr_Node
-```
-
 ## 7. Ottimizzazione Log (Axios Error Patch)
-Per evitare che gli errori di connessione Axios (ad esempio se il server Tdarr è momentaneamente irraggiungibile all'avvio) generino dump JSON chilometrici ("teatrali") che intasano inutilmente i log, viene applicata una patch dinamica a runtime:
+Per evitare che gli errori di connessione Axios generino dump JSON chilometrici che intasano i log all'avvio, viene applicata una patch dinamica a runtime:
 
-- **File Patch**: `tdarr/node/patch_axios_errors.js`.
-- **Iniezione**: Caricata tramite la variabile `NODE_OPTIONS="--require ..."` all'interno di `start_node.sh`.
-- **Comportamento (Soluzione 2)**: Durante i primi **120 secondi** (fase critica di avvio), intercetta `AxiosError` per renderne non enumerabili le proprietà pesanti (`config`, `request`, `response`) e compattarne drasticamente il metodo `.toJSON()`. Trascorsi 2 minuti, la patch si disattiva automaticamente ripristinando il comportamento diagnostico di default.
+- **File Patch**: `~/Applications/tdarr-node/patch_axios_errors.js`.
+- **Iniezione**: Caricata tramite `NODE_OPTIONS="--require /Users/olindo/Applications/tdarr-node/patch_axios_errors.js"` dal watcher.
+- **Comportamento**: Durante i primi **120 secondi**, intercetta `AxiosError` per renderne non enumerabili le proprietà pesanti (`config`, `request`, `response`) e compattarne `.toJSON()`. Trascorsi 2 minuti, ripristina il comportamento di default.
 
 ## Relazioni
 - Dashboard accessibile via: [[Traefik]] (`tdarr-internal.pindaroli.org`).
-- Dipende da: [[TrueNAS]] per i file sorgente.
+- Dipende da: [[TrueNAS]] (`10.10.20.50:2049`) per i file sorgente.
 - Comunica con: API Server su `tdarr-api.pindaroli.org` (Porta 8266).

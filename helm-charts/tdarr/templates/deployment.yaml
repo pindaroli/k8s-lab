@@ -1,0 +1,93 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tdarr.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "tdarr.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  strategy:
+    type: {{ .Values.strategy.type }}
+  selector:
+    matchLabels:
+      app: {{ include "tdarr.fullname" . }}
+  template:
+    metadata:
+      labels:
+        {{- include "tdarr.labels" . | nindent 8 }}
+    spec:
+      {{- if .Values.initWaitForInternet.enabled }}
+      initContainers:
+        - name: wait-for-internet
+          image: {{ .Values.initWaitForInternet.image }}
+          command:
+            - sh
+            - -c
+            - |
+              echo "Checking connectivity to {{ .Values.initWaitForInternet.targetUrl }}..."
+              until wget --quiet --spider {{ .Values.initWaitForInternet.targetUrl }}; do
+                echo "Target unreachable. Retrying in 5 seconds..."
+                sleep 5
+              done
+              echo "Connectivity verified."
+      {{- end }}
+      containers:
+        - name: {{ include "tdarr.fullname" . }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - containerPort: {{ .Values.service.apiPort }}
+              name: api
+            - containerPort: {{ .Values.service.webUIPort }}
+              name: webui
+          env:
+            {{- range $key := keys .Values.env | sortAlpha }}
+            - name: {{ $key }}
+              value: {{ index $.Values.env $key | quote }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: server-config
+              mountPath: /app/server
+            - name: server-config
+              mountPath: /app/configs
+              subPath: configs
+            - name: logs
+              mountPath: /app/logs
+            - name: media
+              mountPath: /media
+              readOnly: true
+            - name: cache
+              mountPath: /temp
+          livenessProbe:
+            tcpSocket:
+              port: api
+            initialDelaySeconds: {{ .Values.probes.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readiness.path }}
+              port: api
+            initialDelaySeconds: {{ .Values.probes.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+      volumes:
+        - name: server-config
+          persistentVolumeClaim:
+            claimName: {{ .Values.storage.pvcName }}
+        - name: logs
+          emptyDir: {}
+        - name: media
+          nfs:
+            server: {{ required "storage.nfsServer is required" .Values.storage.nfsServer | quote }}
+            path: {{ .Values.storage.mediaShare | quote }}
+        - name: cache
+          nfs:
+            server: {{ required "storage.nfsServer is required" .Values.storage.nfsServer | quote }}
+            path: {{ .Values.storage.cacheShare | quote }}
