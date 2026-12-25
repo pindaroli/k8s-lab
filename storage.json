@@ -116,9 +116,9 @@
       "hermes_agent": {
         "path": "/mnt/stripe/hermesAgent/HermesMain",
         "dataset": "stripe/hermesAgent",
-        "description": "Dataset ZFS NVMe dedicato stripe/hermesAgent (recordsize=16K, compression=lz4, atime=off) per Hermes Agent (SQLite journal_mode=DELETE, config.yaml, sessioni e stato)",
-        "protocol": "hostpath/docker",
-        "notes": "Montato in /opt/data nel container hermes-main (uid:gid 1000:1000 olindo:k8s) e sincronizzato via rsync 1:1 con /Users/olindo/hermesAgent/HermesMain su Mac Studio in lab_mode_off. Snapshot Task #7 (orario, 1WEEK, recursive=true) e replica automatica su oliraid/backup-stripe/hermesAgent (Replication Task #3)."
+        "description": "Dataset ZFS NVMe dedicato stripe/hermesAgent (recordsize=16K, compression=lz4, atime=off) come replica oraria PULL dei dati Hermes Agent da VM 101 mcp-host (/opt/hermes/HermesMain)",
+        "protocol": "rsync-ssh-pull",
+        "notes": "I dati primari live risiedono H24 su VM 101 mcp-host (/opt/hermes/HermesMain, spool orario locale /opt/hermes-backup/hourly via hermes-backup.timer). TrueNAS tira orariamente /opt/hermes-backup/staging/ via Rsync Task #1 (PULL, minuto :15, SSH credential #8), mantenendo attivi Snapshot Task #7 (orario, 1WEEK, recursive=true) e Replication Task #3 su oliraid/backup-stripe/hermesAgent. Failover OrbStack dismesso il 2026-12-25."
       },
       "bitmagnet_postgres": {
         "path": "/mnt/stripe/bitmagnet-postgres",

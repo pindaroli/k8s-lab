@@ -104,14 +104,6 @@ http:
             sans:
               - "*.pindaroli.org"
 
-    hermes-https:
-      rule: "Host(`hermes.pindaroli.org`) || Host(`hermes-internal.pindaroli.org`)"
-      entryPoints:
-        - websecure
-      service: hermes-svc
-      tls:
-        certResolver: cloudflare
-
     dozzle-https:
       rule: "Host(`dozzle.pindaroli.org`)"
       entryPoints:
@@ -134,11 +126,6 @@ http:
         serversTransport: insecure-transport
         servers:
           - url: "http://10.10.20.50:3000"
-
-    hermes-svc:
-      loadBalancer:
-        servers:
-          - url: "http://10.10.20.50:9119"
 
     dozzle-svc:
       loadBalancer:

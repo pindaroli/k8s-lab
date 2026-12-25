@@ -614,7 +614,7 @@ def write_report(path: str, payload: dict[str, Any]) -> None:
         <article class="card"><h3>task_sum</h3><p>Somma dei tempi di lavoro. Con <code>DOC_BULK_SIZE=4</code> il wall del batch è circa task_sum / 4, non la somma seriale.</p></article>
         <article class="card"><h3><span class="swatch s-wall"></span>wall p50 / p95</h3><p>Quanto il job è rimasto aperto. Su OPNsense wall ≫ task perché 421 file aspettano in coda. Non è costo DeepDoc.</p></article>
         <article class="card"><h3>OCR / layout / tabelle</h3><p>Fasi DeepDoc sui PDF. Assenti sui markdown (trattino). In <code>k8s-lab</code> le tabelle dominano.</p></article>
-        <article class="card"><h3>embedding / indexing</h3><p>Embedding = bge-m3 (sidecar CPU <code>bge-m3-embed</code>). Indexing = scrittura su Infinity. Sui markdown l’indexing è il pezzo più lento.</p></article>
+        <article class="card"><h3>embedding / indexing</h3><p>Embedding = bge-m3 (<code>bge-m3</code> llama.cpp Metal su Mac Studio). Indexing = scrittura su Infinity. Sui markdown l’indexing è il pezzo più lento.</p></article>
       </div>
     </section>
 

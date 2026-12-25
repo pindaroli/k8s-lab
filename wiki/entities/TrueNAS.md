@@ -1,6 +1,6 @@
 ---
 title: "TrueNAS (Storage & Management)"
-last_updated: "2026-12-23"
+last_updated: "2026-12-25"
 confidence: "High"
 tags:
   - "#storage"
@@ -37,7 +37,7 @@ TrueNAS è il fornitore centrale di storage per l'intera infrastruttura Lab.
 - **stripe**: Pool ad alte prestazioni (NVMe) utilizzato per cache, database, stack Docker e storage temporaneo (razionalizzato il `2026-12-22` — vedi [[stripe-zfs-dataset-rationalization]]):
   - `stripe/k8s-arr` (`/mnt/stripe/k8s-arr`, `recordsize=128K`): PVC K8s stack Arr; Snapshot Task `#3` orario (`1WEEK`) + replica `oliraid/backup-stripe` (Task `#3`; duplicato `#1` rimosso).
   - `stripe/qb_temp` (`/mnt/stripe/qb_temp`, `recordsize=16K`, `compression=lz4`, `atime=off`): area scratch download qBittorrent; nessuno snapshot, nessuna replica.
-  - `stripe/hermesAgent` (`/mnt/stripe/hermesAgent`, `recordsize=16K`, `compression=lz4`, `atime=off`): dati attivi [[Hermes_Agent]] (`HermesMain` + `common`); Snapshot Task `#7` orario ricorsivo (`1WEEK`) + replica `oliraid/backup-stripe/hermesAgent` (Task `#3`).
+  - `stripe/hermesAgent` (`/mnt/stripe/hermesAgent`, `recordsize=16K`, `compression=lz4`, `atime=off`): replica oraria PULL dei dati [[Hermes_Agent]] da `VM 101 mcp-host` (`/opt/hermes-backup/staging/`) tramite Rsync Task `#1` (minuto `:15`, SSH credential `#8`); Snapshot Task `#7` orario ricorsivo (`1WEEK`) + replica `oliraid/backup-stripe/hermesAgent` (Task `#3`).
   - `stripe/bitmagnet-postgres` (`/mnt/stripe/bitmagnet-postgres`, `recordsize=16K`, `compression=lz4`, `atime=off`, `logbias=throughput`): PostgreSQL di Bitmagnet isolato da `truenas-docker`; Snapshot Task `#8` giornaliero (`03:00`, `1WEEK`, fuori da Task `#5` orario).
   - `stripe/truenas-docker` (`/mnt/stripe/truenas-docker`, `recordsize=128K`, `compression=lz4`, `atime=off`): config stack Docker (~`70 MB` dati live) con 4 child dataset (`homepage`, `jellyfin`, `prowlarr`, `qbittorrent`); Snapshot Task `#5` orario ricorsivo (`1WEEK`) + replica Task `#3`.
   - `stripe/s3` (`/mnt/stripe/s3`, `compression=zstd`): Object Storage S3 nativo `s3d` (`postgres-wal`, `ragflow-docs`, `velero`); Snapshot Task `#6` orario (`1WEEK`) + replica Task `#3`.
@@ -48,7 +48,7 @@ TrueNAS è il fornitore centrale di storage per l'intera infrastruttura Lab.
 - **SMB**: Utilizzato per l'accesso amministrativo da Windows/macOS.
 - **S3 Object Storage Nativo (TrueNAS 27)**: Servizio integrato `s3d` su OpenZFS (dual listener **`10.10.20.50:3900`** + **`10.10.50.50:3900`**, HTTP, `region=""` wildcard), `managed_root_dataset: stripe/s3` (`compression=zstd`, `dnodesize=auto`), con snapshot ricorsivo orario (Task `#6`, `1 WEEK`) e replica automatica su `oliraid/backup-stripe` (Replication Task `#3`). Buckets: `postgres-wal`, `velero`, `ragflow-docs` (ex container Docker Garage dismesso). Endpoint CNPG, Velero BSL e RAGFlow `minio` puntano a `http://10.10.50.50:3900` (`vmbr50` MTU 9000).
 - **Monitoraggio Dischi (Scrutiny)**: Container `scrutiny` `v0.11.0-omnibus` in `docker-compose.yaml` (dataset `/mnt/stripe/truenas-docker/scrutiny`), porte 31054 (WebUI/API) e 31055 (InfluxDB `v2.8.0`). Monitora tutti i dischi SATA e NVMe.
-- **Docker Compose Stack (`/mnt/stripe/truenas-docker`)**: Stack Docker permanente unificato per tutti i container host (Media/Failover, Hermes/Bifrost, Dozzle, Scrutiny, Homepage). Tutte le app del catalogo nativo TrueNAS (`ix-apps`) sono state completamente migrate e decommissionate.
+- **Docker Compose Stack (`/mnt/stripe/truenas-docker`)**: Stack Docker permanente unificato per i container host TrueNAS (Media/Failover, Dozzle, Scrutiny, Homepage). Tutte le app del catalogo nativo TrueNAS (`ix-apps`) sono state migrate e decommissionate; `hermes-main` e `bifrost` girano H24 su `VM 101 mcp-host`.
 - **NUT Server (UPS)**: Servizio UPS attivo in modalità Master (`10.10.20.50:3493`) per telemetria e broadcast di shutdown coordinato verso i nodi Proxmox. Monitoraggio sessioni TCP client con `HOSTSYNC 120` e soglia di sicurezza software al 40% di carica residua.
 
 ## 4. Integrazione Kubernetes

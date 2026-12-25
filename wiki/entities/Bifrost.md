@@ -21,7 +21,7 @@ provenance:
 
 # Bifrost (Go AI & MCP Gateway H24)
 
-**Bifrost** (`maximhq/bifrost:v2.9.2`, tag pinnato il `2026-12-22`) è il gateway di inferenza, router LLM e **MCP Gateway mode-aware** centralizzato del lab. Scritto in Go con database SQLite embedded (`/app/data/config.db`, zero Postgres), gira **H24** su **`pve-fw` → `VM 101 mcp-host` (`10.10.20.10:4000`)** insieme al sidecar CPU `bge-m3-embed` (`llama.cpp:server@sha256:717b514a...`, `cpus: "2.0"`), servendo sia `FULL`/`ECO` (TrueNAS Hermes) che `OFF` (OrbStack Hermes).
+**Bifrost** (`maximhq/bifrost:v2.9.2`, tag pinnato il `2026-12-22`) è il gateway di inferenza, router LLM e **MCP Gateway mode-aware** centralizzato del lab. Scritto in Go con database SQLite embedded (`/app/data/config.db`, zero Postgres), gira **H24** su **`pve-fw` → `VM 101 mcp-host` (`10.10.20.10:4000`, `mem_limit: 1024m`, `tcp_syn_retries=2`)**, servendo Hermes Agent (anch'esso H24 su `VM 101`) e RAGFlow (chat `big-chat`). *(Dal `2026-12-25` il sidecar CPU `bge-m3-embed` è stato rimosso: gli embedding `bge-m3` girano su Mac Studio Metal `llama.cpp` `:8081` usati direttamente da RAGFlow.)*
 
 ---
 
@@ -45,13 +45,11 @@ provenance:
 
 | Provider | Base URL (senza `/v1`) | Modello | Timeout / Retry | Ruolo |
 | :--- | :--- | :--- | :--- | :--- |
-| `mac-strata` | `http://olindo-macstudio.pindaroli.org:8080` | `qwen4-35b-a3b-ud-q4_k_xl` (rollback: `qwen3.8-flash-next-q2_0`) | `300s` (stream idle `180s`), `max_retries: 0` | Primario (Order 1) |
+| `mac-strata` | `http://olindo-macstudio.pindaroli.org:8080` | `qwen4-35b-a3b-ud-q4_k_xl` (rollback: `qwen3.8-flash-next-q2_0`) | `300s` (stream idle `180s`, `keep_alive_timeout_in_seconds: 5`), `max_retries: 0` | Primario (Order 1) |
 | `deepseek` | Provider nativo DeepSeek (`api.deepseek.com`) | `deepseek-flash` (`DeepSeek-V4.1-Flash-1214`, whitelist solo flash) | `120s`, `max_retries: 1` | Fallback H24 & alias diretto |
-| `bge-m3` | `http://bge-m3-embed:8080` | `bge-m3` | `60s`, `max_retries: 0` | Embedding CPU sidecar (`cpus: "2.0"`) |
 
 Regole di routing CEL (`governance.routing_rules`):
-- `route-chat-models` (priorità 1): `big-chat`, `chat`, `big-alt`, `vision`, `vision-light` → `mac-strata/qwen4-35b-a3b-ud-q4_k_xl`, con fallback automatico `["deepseek/deepseek-flash"]` (failover verificato in `0.676s` a Strata fermo / TCP `RST`).
-- `route-embed` (priorità 2): `embed` → `bge-m3/bge-m3`.
+- `route-chat-models` (priorità 1): `big-chat`, `chat`, `big-alt`, `vision`, `vision-light` → `mac-strata/qwen4-35b-a3b-ud-q4_k_xl`, con fallback automatico `["deepseek/deepseek-flash"]` (failover verificato in `0.676s` su TCP `RST` e `~7.9s` su drop SYN con `tcp_syn_retries=2`).
 - `route-deepseek-flash` (priorità 3): `deepseek-flash` → `deepseek/deepseek-flash`.
 
 ---

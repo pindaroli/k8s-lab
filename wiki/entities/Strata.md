@@ -2,7 +2,7 @@
 title: "Strata LLM Fleet"
 type: entity
 status: active
-date: "2026-12-19"
+date: "2026-12-25"
 tags:
   - "#llm"
   - "#strata"
@@ -35,4 +35,4 @@ provenance:
 
 ## 2. Sicurezza & Orchestrazione
 - **Autenticazione**: `STRATA_API_KEY` cifrata in `secrets-sops/strata-secrets.enc.yaml` e proiettata nel plist `launchd` (Mac Studio).
-- **Embeddings**: gestiti dal sidecar CPU `bge-m3-embed` (`llama.cpp:server` con `bge-m3-Q8_0.gguf`, `--pooling cls`, 1024 dimensioni) accanto a Bifrost in `docker/truenas` e `docker/orbstack`.
+- **Embeddings (`bge-m3` Metal, dal `2026-12-25`)**: `llama.cpp` installato e pinnato via Homebrew, eseguito come LaunchAgent `~/Library/LaunchAgents/org.pindaroli.bge-m3-embed.plist` su `0.0.0.0:8081` con `~/Strata-data/models/bge-m3-Q8_0.gguf` (`--embedding --pooling cls -c 8192 -b 8192 -ub 8192 --parallel 1 -ngl 99`, Flash Attention attiva). Unico consumatore diretto: RAGFlow (`http://olindo-macstudio.pindaroli.org:8081/v1`). Mac Studio impostato con `pmset sleep 0` (display sleep invariato a 5 min).

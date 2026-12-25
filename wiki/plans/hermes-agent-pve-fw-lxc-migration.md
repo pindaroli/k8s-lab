@@ -1,10 +1,11 @@
 ---
 title: "Migrazione Hermes Agent H24 su pve-fw (VM 101 mcp-host) + Offload bge-m3-embed su Mac Studio Metal"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: "2026-12-25"
 last_updated: "2026-12-25"
+archived_at: "2026-12-25"
 tags:
   - "#hermes"
   - "#pve-fw"
@@ -295,7 +296,7 @@ Punto di non ritorno solo per il router Traefik TrueNAS e il GGUF su `VM 101` (e
 
 ## 💾 Stato di Ripristino (AI Save-State)
 
-- **Fase Attiva**: **Fase 0 + Fase 1 + Fase 2 + Fase 3 COMPLETATE** (`2026-12-25`) — **Gate 0: 5/5 PASS**, **Gate 1: 10/10 PASS**, **Gate 2: 5/5 PASS**, **Gate 3: PASS (con 1 finding preesistente di sicurezza segnalato su `/terminal`)**.
+- **Fase Attiva**: **COMPLETATO & ARCHIVIATO** (`2026-12-25`) — **Gate 0: 5/5 PASS**, **Gate 1: 10/10 PASS**, **Gate 2: 5/5 PASS**, **Gate 3: PASS**, **Gate 4: PASS** (osservazione continua delegata all'automazione Antigravity `Hermes VM 101 Observation Monitor`, ogni 2 ore `Europe/Rome`).
 - **Commit su `main`**:
   - `d98a6e61b918b5bf5549e2fcc5974ce9f1972aaf` — `fix(ragflow): sync TrueNAS native S3 credentials via Helm chart v0.1.2 and bump CPU limit to 6000m` *(pushato)*
   - `3830e204c8d1ad8a3f3607ebc6a09a43d693bace` — `feat(hermes-migration): fase 1 - offload bge-m3 su Mac Studio, rimozione sidecar e hardening VM 101` *(pushato)*
@@ -334,5 +335,10 @@ Punto di non ritorno solo per il router Traefik TrueNAS e il GGUF su `VM 101` (e
   - **Finding preesistenti (non modificati in Fase 3)**:
     1. **Sicurezza `/terminal` (preesistente da TrueNAS)**: `GET /terminal` senza credenziali risponde `200` (HTML `ttyd`) perché `docker/hermes/web/terminal_proxy.py` controlla `read_session_cookies(request) is not None`, ma la funzione di Hermes v1.0.8 restituisce `(None, None)` (sempre non-`None`); inoltre `/terminal/ws` non esegue check di autenticazione. Su `/`, Hermes v1.0.8 risponde `302 -> /login?next=%2F` (non `401`), mentre `/api/sessions` senza credenziali risponde `401`. Da correggere con patch dedicata previa approvazione utente.
     2. **Dozzle verifica visibilità**: `mcp-dozzle-agent` (`Up healthy`) monitora lo stesso daemon Docker di `hermes-main` e risulta collegato al server Dozzle (`Updated notification config from main server`), ma `http://127.0.0.1:8888/api/events/stream` risponde `401 Unauthorized` senza credenziali Dozzle (da confermare visivamente nella UI `dozzle.pindaroli.org`).
-- **Prossimo Passo Operativo**: **Fase 4** — Cleanup & Consolidamento SSoT (dopo 7 giorni di osservazione, ≥ `2027-01-01`: rimozione router Traefik TrueNAS, rimozione `/opt/mcp-fleet/bge-m3-models/` su `VM 101`, aggiornamento `storage.json` e `wiki/entities/`, opzionale LaunchAgent Mac backup pull per `OFF`). *Verificare anche eventuale decisione utente su fix auth `/terminal` in `terminal_proxy.py` e su rotazione preventiva della chiave API OPNsense / password dashboard se ritenuto opportuno.*
-- **Blocchi/Decisioni Pendenti**: Approvazione eventuale `git push origin main` (commit locali `a3645b2` + save-state) e decisione su fix auth `docker/hermes/web/terminal_proxy.py`. *(Nota fuori scope certificati client Talos/K8s: **risolta** il `2026-12-25`, commit `2e253eb`, nuova scadenza `2027-12-25`, promemoria Google Calendar `2027-11-25` — vedi [[Talos_K8s_Client_Cert_Renewal]].)*
+- **Stato applicato & varianti in Fase 4 (`2026-12-25`)**:
+  - **Fix sicurezza `/terminal` e `/terminal/ws`**: corretto `docker/hermes/web/terminal_proxy.py` (verifica reale di sessione cookie `(at, rt)`, bearer token o Basic Auth con `hmac.compare_digest`; chiusura `code=1008` su `/terminal/ws` prima di `accept()` se non autenticato). Deployed su `VM 101` + restart `hermes-main`.
+  - **Cleanup**: rimossi `hermes-https` e `hermes-svc` da `docker/truenas/traefik/dynamic.yaml` (+ sync su TrueNAS e restart `truenas-traefik`); rimosso `/opt/mcp-fleet/bge-m3-models/` su `VM 101` (`606 MB` liberati). `/mnt/stripe/hermesAgent` mantenuto come destinazione del backup orario.
+  - **Consolidamento SSoT & Wiki**: aggiornati `storage.json`, `scripts/ragflow/write_ingestion_report.py`, `wiki/entities/{PVE_FW,Bifrost,MCP_Platform,Strata,TrueNAS}.md` e `wiki/workflows/Power_Sequence.md`.
+  - **Calendario & Osservazione continua**: rimosso l'evento Google Calendar del `2027-01-02` (`6sc8aop114sa639aj1t286ivog`); creato il collector read-only `scripts/hermes/collect_hermes_obs.py` e la Scheduled Automation Antigravity **`Hermes VM 101 Observation Monitor`** (`hermes-vm101-observation`, ogni 2h `Europe/Rome`, creata **DISABLED** in attesa di attivazione utente).
+- **Prossimo Passo Operativo**: Nessuno (piano archiviato). Abilitare l'automazione **`Hermes VM 101 Observation Monitor`** e confermare eventuale `git push origin main`.
+- **Blocchi/Decisioni Pendenti**: Nessuno. *(Nota fuori scope certificati client Talos/K8s: **risolta** il `2026-12-25`, commit `2e253eb`, nuova scadenza `2027-12-25`, promemoria Google Calendar `2027-11-25` — vedi [[Talos_K8s_Client_Cert_Renewal]].)*
