@@ -295,12 +295,15 @@ Punto di non ritorno solo per il router Traefik TrueNAS e il GGUF su `VM 101` (e
 
 ## 💾 Stato di Ripristino (AI Save-State)
 
-- **Fase Attiva**: **Fase 0 + Fase 1 COMPLETATE** (`2026-12-25`) — **Gate 0: 5/5 PASS**, **Gate 1: 10/10 PASS**.
-- **Commit su `main` (pushati)**:
-  - `d98a6e61b918b5bf5549e2fcc5974ce9f1972aaf` — `fix(ragflow): sync TrueNAS native S3 credentials via Helm chart v0.1.2 and bump CPU limit to 6000m`
-  - `3830e204c8d1ad8a3f3607ebc6a09a43d693bace` — `feat(hermes-migration): fase 1 - offload bge-m3 su Mac Studio, rimozione sidecar e hardening VM 101`
-  - `b31ee46` — `docs(hermes-migration): fase 1 - persist AI save-state after Gate 0 and Gate 1 PASS`
-  - `2e253eb` — `chore(certs): renew Talos os:admin and K8s admin client certs to 2027-12-25`
+- **Fase Attiva**: **Fase 0 + Fase 1 + Fase 2 COMPLETATE** (`2026-12-25`) — **Gate 0: 5/5 PASS**, **Gate 1: 10/10 PASS**, **Gate 2: 5/5 PASS**.
+- **Commit su `main` (non ancora pushati dopo Fase 1)**:
+  - `d98a6e61b918b5bf5549e2fcc5974ce9f1972aaf` — `fix(ragflow): sync TrueNAS native S3 credentials via Helm chart v0.1.2 and bump CPU limit to 6000m` *(pushato)*
+  - `3830e204c8d1ad8a3f3607ebc6a09a43d693bace` — `feat(hermes-migration): fase 1 - offload bge-m3 su Mac Studio, rimozione sidecar e hardening VM 101` *(pushato)*
+  - `b31ee46` — `docs(hermes-migration): fase 1 - persist AI save-state after Gate 0 and Gate 1 PASS` *(pushato)*
+  - `2e253eb` — `chore(certs): renew Talos os:admin and K8s admin client certs to 2027-12-25` *(pushato)*
+  - `85265f1` — `feat(hermes-migration): fase 2 - preparazione stack Hermes su VM 101, Traefik e backup` *(locale)*
+- **Branch `hermes-cutover` (preparato, NON deployato / NON pushato)**:
+  - `7e027ed` — `feat(hermes-migration): fase 3 - cutover atomico e disaccoppiamento failover Hermes` (13 file: rimozione `profiles` su `docker/mcp/docker-compose.yaml`, rimozione Hermes da `docker/truenas/docker-compose.yaml`, `docker/orbstack/docker-compose.yaml`, `orbstack_failover.yml`, `switch_failover_dns.py`; aggiornamento `rete.json`, `lab_mode_{off,eco,full,status}.sh` e `homepage/lab_mode_{full,eco,off}/services.yaml`; zero match `hermes` nei 4 file di failover/TrueNAS; validati `validate_network.py`, `build_wiki_context.py`, `ansible-playbook --syntax-check`, `bash -n`, `py_compile`).
 - **Safety Net Fase 0**:
   - Proxmox `vzdump 101` su `pbs`: `vm/101/2026-12-25T14:22:32Z` (`INFO: Finished Backup of VM 101 (00:00:02)`).
   - Snapshot ZFS TrueNAS: `stripe/hermesAgent@pre-migration-2026-12-25` (`433M`).
@@ -312,5 +315,11 @@ Punto di non ritorno solo per il router Traefik TrueNAS e il GGUF su `VM 101` (e
   - **Hardening `VM 101` & `pve-fw`**: `bge-m3-embed` rimosso; `bifrost` `mem_limit: 1024m`; swapfile `2 GiB` + `/etc/fstab` + `vm.swappiness=10` (`Mem: 2.5Gi available`); `pve-fw` `cpuunits` `4096` (`VM 100`) / `500` (`VM 101`) / `200` (`CT 102`), nessun drop-in in `/etc/systemd/system.control/`.
   - **Nota operativa SSH `pve-fw`**: usare `root@192.168.100.2` (da `ansible/inventory.ini`), non `pve3`/`10.10.10.31` (host key obsoleta in `~/.ssh/known_hosts:60`).
   - **Nota eventi runtime**: un riavvio di TrueNAS alle ~18:18 durante il re-parse è stato assorbito automaticamente senza errori da CNPG (`ContinuousArchiving: True`), RAGFlow (`0` restart) e Redis NFSv4.1.
-- **Prossimo Passo Operativo**: **Fase 2** — Preparazione Stack Hermes su `VM 101` (senza avvio, `profiles: ["hermes-cutover"]`).
+- **Stato applicato & varianti approvate in Fase 2**:
+  - **Struttura `/opt/hermes` e `/opt/hermes-backup` (`olindo:olindo`, `VM 101`)**: create `/opt/hermes/{HermesMain,common/prj,bin,s6,web}` e `/opt/hermes-backup/{staging,hourly}`; copiati `s6/*`, `web/{terminal_proxy.py,terminal-inject.js}` e i binari x86_64 `ttyd`, `kubectl`, `talosctl` da TrueNAS con verifica SHA-256 identica (`ttyd`: `8a217c96...`, `kubectl`: `399e9d19...`, `talosctl`: `a06ebd06...`).
+  - **Segreti**: rimossa `LITELLM_API_KEY` da `secrets-sops/hermes-secrets.enc.yaml` (`sops unset`); proiettato `/opt/hermes/.env` (`600 olindo:olindo`) con le 4 chiavi `HERMES_DASHBOARD_BASIC_AUTH_USERNAME`, `HERMES_DASHBOARD_BASIC_AUTH_PASSWORD`, `HERMES_DASHBOARD_BASIC_AUTH_SECRET`, `HERMES_DASHBOARD_PASSWORD` (verificato match booleano con TrueNAS).
+  - **Compose & Traefik (`VM 101`)**: rete `hermes-net` (bridge, solo `hermes-agent`), servizio `hermes-agent` con `profiles: ["hermes-cutover"]`, `env_file: /opt/hermes/.env`, zero `${…}`; router `hermes-https` → `http://10.10.20.10:9119` (`flushInterval: "-1ms"`); `scripts/mcp/deploy_mcp_host.sh` + `docker restart mcp-traefik` eseguiti (`hermes-main` assente, `mcp-traefik`/`bifrost`/`homelab-executor` healthy, certificato ACME già presente per `hermes.pindaroli.org` e `hermes-internal.pindaroli.org`, zero errori).
+  - **Backup (versionato, NON abilitato)**: `scripts/hermes/hermes-backup.sh` (copiato in `/opt/hermes/bin/`), `scripts/hermes/systemd/hermes-backup.{service,timer}` installati in `/etc/systemd/system/` con `systemctl daemon-reload` previa conferma esplicita (`systemd-analyze verify` exit `0`; timer `disabled`/`inactive`).
+  - **Passo opzionale 5 (`DOCKER-USER`)**: **saltato** su decisione utente (`hermes-net` standard, nessuna regola `DOCKER-USER`).
+- **Prossimo Passo Operativo**: **Fase 3** — Cutover atomico, migrazione dati TrueNAS → `VM 101`, merge e deploy del branch `hermes-cutover` (`7e027ed`), DNS mirato OPNsense, abilitazione `hermes-backup.timer` e Rsync Task PULL TrueNAS, rollout Homepage. *(Richiede modalità `FULL` o `ECO` — mai `OFF`; chiedere conferma esplicita prima di `docker rm` su TrueNAS e modifiche DNS OPNsense.)*
 - **Blocchi/Decisioni Pendenti**: Nessuno. *(Nota fuori scope certificati client Talos/K8s: **risolta** il `2026-12-25`, commit `2e253eb`, nuova scadenza `2027-12-25`, promemoria Google Calendar `2027-11-25` — vedi [[Talos_K8s_Client_Cert_Renewal]].)*
