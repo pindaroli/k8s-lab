@@ -390,7 +390,6 @@ services:
     environment:
       - RAGFLOW_BASE_URL=https://ragflow-internal.pindaroli.org
       - RAGFLOW_API_KEY=${RAGFLOW_API_KEY}
-      - RAGFLOW_DEFAULT_RERANK=rerank-multilingual-v3.0
       - RAGFLOW_SSL_VERIFY=false
     networks:
       - mcp-network
@@ -570,47 +569,7 @@ services:
       start_period: 5s
 
   # ============================================================================
-  # 16. BGE-M3 EMBEDDINGS SIDECAR — CPU Sidecar interno per Bifrost
-  # ============================================================================
-  bge-m3-embed:
-    image: ghcr.io/ggml-org/llama.cpp:server@sha256:717b514ae769fce39288dcc6eec8f19314d19e8339020881beae7fce03e6928e
-    container_name: bge-m3-embed
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    cpus: "2.0"
-    mem_limit: 1200m
-    volumes:
-      - /opt/mcp-fleet/bge-m3-models:/models:ro
-    command:
-      - "--model"
-      - "/models/bge-m3-Q8_0.gguf"
-      - "--alias"
-      - "bge-m3"
-      - "--embedding"
-      - "--pooling"
-      - "cls"
-      - "--host"
-      - "0.0.0.0"
-      - "--port"
-      - "8080"
-      - "-c"
-      - "8192"
-      - "-b"
-      - "8192"
-      - "-ub"
-      - "8192"
-    networks:
-      - mcp-network
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
-
-  # ============================================================================
-  # 17. BIFROST AI & MCP GATEWAY — H24 su mcp-host (LLM + Embed + MCP Mode-Aware)
+  # 17. BIFROST AI & MCP GATEWAY — H24 su mcp-host (LLM + MCP Mode-Aware)
   # ============================================================================
   bifrost:
     image: maximhq/bifrost:v2.9.2
@@ -621,7 +580,9 @@ services:
     ports:
       - "4000:4000"
     env_file: .env
-    mem_limit: 512m
+    mem_limit: 1024m
+    sysctls:
+      - net.ipv4.tcp_syn_retries=2
     environment:
       APP_PORT: "4000"
       APP_HOST: "0.0.0.0"
@@ -635,9 +596,6 @@ services:
       - /opt/mcp-fleet/bifrost:/app/data
     tmpfs:
       - /app/logs:size=64m,mode=1777
-    depends_on:
-      bge-m3-embed:
-        condition: service_healthy
     networks:
       - mcp-network
     healthcheck:

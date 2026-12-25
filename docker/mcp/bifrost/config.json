@@ -30,6 +30,7 @@
         "base_url": "http://olindo-macstudio.pindaroli.org:8080",
         "default_request_timeout_in_seconds": 300,
         "stream_idle_timeout_in_seconds": 180,
+        "keep_alive_timeout_in_seconds": 5,
         "max_retries": 0,
         "allow_private_network": true
       },
@@ -40,29 +41,6 @@
           "models": [
             "qwen4-35b-a3b-ud-q4_k_xl",
             "qwen3.8-flash-next-q2_0"
-          ],
-          "weight": 1.0,
-          "enabled": true
-        }
-      ]
-    },
-    "bge-m3": {
-      "custom_provider_config": {
-        "base_provider_type": "openai",
-        "is_key_less": true
-      },
-      "network_config": {
-        "base_url": "http://bge-m3-embed:8080",
-        "default_request_timeout_in_seconds": 60,
-        "max_retries": 0,
-        "allow_private_network": true
-      },
-      "keys": [
-        {
-          "name": "bge-m3-key",
-          "value": "sk-no-key-required",
-          "models": [
-            "bge-m3"
           ],
           "weight": 1.0,
           "enabled": true
@@ -111,22 +89,6 @@
         ],
         "fallbacks": [
           "deepseek/deepseek-flash"
-        ]
-      },
-      {
-        "id": "route-embed",
-        "name": "route-embed",
-        "description": "Route embed to local bge-m3 llama-server sidecar",
-        "enabled": true,
-        "scope": "global",
-        "priority": 2,
-        "cel_expression": "model == \"embed\"",
-        "targets": [
-          {
-            "provider": "bge-m3",
-            "model": "bge-m3",
-            "weight": 1.0
-          }
         ]
       },
       {
