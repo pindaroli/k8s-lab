@@ -1,0 +1,11 @@
+[Unit]
+Description=Consistent hourly backup of Hermes Agent data on mcp-host
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=olindo
+Group=olindo
+ExecStart=/opt/hermes/bin/hermes-backup.sh
+Nice=10
+IOSchedulingClass=idle

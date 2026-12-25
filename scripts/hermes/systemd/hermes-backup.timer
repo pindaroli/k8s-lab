@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Hermes Agent consistent backup every hour
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=60
+Unit=hermes-backup.service
+
+[Install]
+WantedBy=timers.target

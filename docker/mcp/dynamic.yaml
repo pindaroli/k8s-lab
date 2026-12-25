@@ -28,6 +28,14 @@ http:
       tls:
         certResolver: cloudflare
 
+    hermes-https:
+      rule: "Host(`hermes.pindaroli.org`) || Host(`hermes-internal.pindaroli.org`)"
+      entryPoints:
+        - websecure
+      service: hermes-svc
+      tls:
+        certResolver: cloudflare
+
     mcp-antigravity:
       rule: "PathPrefix(`/mcp`)"
       entryPoints:
@@ -65,3 +73,10 @@ http:
       loadBalancer:
         servers:
           - url: "http://bifrost:4000"
+
+    hermes-svc:
+      loadBalancer:
+        responseForwarding:
+          flushInterval: "-1ms"
+        servers:
+          - url: "http://10.10.20.10:9119"
