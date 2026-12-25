@@ -2,10 +2,13 @@
 """Collector diagnostico read-only per osservazione post-migrazione Hermes Agent su VM 101."""
 from __future__ import annotations
 
+import argparse
 import json
 import socket
 import subprocess
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,6 +16,9 @@ from zoneinfo import ZoneInfo
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 HISTORY_FILE = ROOT_DIR / "scratch" / "hermes-vm101-obs-history.jsonl"
+STATE_FILE = ROOT_DIR / "scratch" / "hermes-vm101-obs-state.json"
+TG_SECRET_PATH = ROOT_DIR / "secrets-sops" / "alertmanager-telegram.enc.yaml"
+ALERT_COOLDOWN_SEC = 21600  # 6h repeat while the same anomalies persist
 
 VM101_HOST = "olindo@10.10.20.10"
 PVE_FW_HOST = "root@192.168.100.2"
@@ -257,7 +263,119 @@ PY
     return data
 
 
+def load_telegram_config() -> tuple[str, str]:
+    proc = subprocess.run(
+        ["sops", "-d", "--output-type", "json", str(TG_SECRET_PATH)],
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=True,
+    )
+    cfg = json.loads(proc.stdout)["stringData"]
+    return cfg["token"].strip(), str(cfg["chat_id"]).strip()
+
+
+def send_telegram(text: str) -> None:
+    token, chat_id = load_telegram_config()
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    payload = urllib.parse.urlencode(
+        {"chat_id": chat_id, "text": text, "disable_web_page_preview": "true"}
+    ).encode("utf-8")
+    req = urllib.request.Request(url, data=payload, method="POST")
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        if resp.status != 200:
+            raise RuntimeError(f"Telegram HTTP {resp.status}")
+
+
+def load_state() -> dict:
+    if not STATE_FILE.exists():
+        return {"active_anomalies": [], "last_alert_epoch": 0}
+    try:
+        return json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        return {"active_anomalies": [], "last_alert_epoch": 0}
+
+
+def save_state(state: dict) -> None:
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def format_metrics_summary(record: dict) -> str:
+    vm = record.get("vm101", {})
+    mem = vm.get("memory", {})
+    st = vm.get("stats", {})
+    pve = record.get("pve_fw", {})
+    tn = record.get("truenas", {})
+    tn_label = (
+        f"Rsync#1={(tn.get('rsync_last_job') or {}).get('state')}"
+        if tn.get("status") == "online"
+        else str(tn.get("status"))
+    )
+    return (
+        f"VM101: MemAvail={mem.get('available_mb')} MiB, Swap={mem.get('swap_used_mb')} MiB, "
+        f"OOM={vm.get('oom_count')}, hermes={st.get('hermes-main', {}).get('mem', '?')}, "
+        f"bifrost={st.get('bifrost', {}).get('mem', '?')}\n"
+        f"pve-fw: MemAvail={pve.get('memory', {}).get('available_mb')} MiB, load={pve.get('loadavg', '?')}\n"
+        f"TrueNAS: {tn_label} | bge-m3: ok={record.get('mac_bge_m3', {}).get('ok')}"
+    )
+
+
+def handle_telegram_notifications(record: dict) -> dict:
+    notif: dict = {"telegram": "none"}
+    state = load_state()
+    prev_anomalies = sorted(state.get("active_anomalies") or [])
+    curr_anomalies = sorted(record.get("anomalies") or [])
+    last_epoch = int(state.get("last_alert_epoch") or 0)
+    now_epoch = int(time.time())
+
+    if curr_anomalies:
+        should_send = (curr_anomalies != prev_anomalies) or ((now_epoch - last_epoch) >= ALERT_COOLDOWN_SEC)
+        if should_send:
+            bullets = "\n".join(f"- {a}" for a in curr_anomalies)
+            msg = (
+                f"🚨 [Hermes VM 101] Anomalie rilevate ({record['ts_rome']})\n"
+                f"{bullets}\n\n{format_metrics_summary(record)}"
+            )
+            try:
+                send_telegram(msg)
+                notif["telegram"] = "alert_sent"
+                state["last_alert_epoch"] = now_epoch
+            except Exception as exc:
+                notif["telegram"] = "alert_failed"
+                notif["telegram_error"] = str(exc)
+        else:
+            notif["telegram"] = "suppressed_cooldown"
+        state["active_anomalies"] = curr_anomalies
+    elif prev_anomalies:
+        msg = (
+            f"✅ [Hermes VM 101] Recovery — tutto rientrato ({record['ts_rome']})\n\n"
+            f"{format_metrics_summary(record)}"
+        )
+        try:
+            send_telegram(msg)
+            notif["telegram"] = "recovery_sent"
+        except Exception as exc:
+            notif["telegram"] = "recovery_failed"
+            notif["telegram_error"] = str(exc)
+        state["active_anomalies"] = []
+        state["last_alert_epoch"] = 0
+
+    state["last_run_rome"] = record["ts_rome"]
+    save_state(state)
+    return notif
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Read-only observation collector for Hermes Agent on VM 101")
+    parser.add_argument("--test-telegram", action="store_true", help="Send a test Telegram alert and exit")
+    args = parser.parse_args()
+
+    if args.test_telegram:
+        send_telegram("ℹ️ [Hermes VM 101] Test notifica Telegram da collect_hermes_obs.py")
+        print(json.dumps({"telegram_test": "sent"}))
+        return 0
+
     anomalies: list[str] = []
     now_rome = datetime.now(ZoneInfo("Europe/Rome")).isoformat(timespec="seconds")
     now_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -283,6 +401,7 @@ def main() -> int:
         "hermes_api": hermes_api,
         "anomalies": anomalies,
     }
+    record["notifications"] = handle_telegram_notifications(record)
 
     HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
     with HISTORY_FILE.open("a", encoding="utf-8") as fh:
