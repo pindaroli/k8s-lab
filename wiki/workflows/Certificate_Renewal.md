@@ -1,6 +1,6 @@
 ---
 title: "Workflow: TLS Certificate Management"
-last_updated: "2026-05-03"
+last_updated: "2026-12-25"
 confidence: "High"
 tags:
   - "#security"
@@ -28,6 +28,9 @@ Cert-manager controlla la scadenza ogni ora. Se mancano meno di 30 giorni, avvia
 Perché funzioni, cert-manager deve poter creare record TXT temporanei su Cloudflare.
 - **Problema Storico**: In passato, la risoluzione DNS locale interferiva con la verifica della challenge.
 - **Soluzione**: Con il nuovo setup DNS (Vedi [[OPNsense]]), il cluster risolve correttamente i record esterni durante la fase di validazione.
+
+## 4. Certificati Client mTLS (Talos & Kubernetes)
+Per il rinnovo annuale dei certificati client amministrativi di Talos (`os:admin`) e Kubernetes (`CN=admin, O=system:masters`) su Mac Studio, VM 101 (`mcp-host`), TrueNAS e `secrets-sops/`, seguire il workflow dedicato: **[[Talos_K8s_Client_Cert_Renewal]]**.
 
 ## Relazioni
 - Gestito da: [[Talos_Cluster]] (cert-manager addon/helm).

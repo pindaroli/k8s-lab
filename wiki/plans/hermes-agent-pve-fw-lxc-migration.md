@@ -283,7 +283,7 @@ Punto di non ritorno solo per il router Traefik TrueNAS e il GGUF su `VM 101` (e
 - **Accettato (D2)**: Hermes mantiene identità admin K8s (`system:masters`) e Talos (`os:admin`); l'LLM esegue comandi con backend `local` dentro il container.
 - **Accettato**: in `OFF` prolungato l'RPO verso guasto NVMe cresce fino al successivo pull (TrueNAS o Mac).
 - **Accettato (D1)**: re-indicizzazione completa dei dataset RAGFlow (tempo dominato dal parsing DeepDoc su K8s); durante il re-index l'embedding Metal condivide la GPU con Strata (chat leggermente più lenta). Eseguire di giorno: con Mac spento i job di ingestione falliscono e vanno rilanciati.
-- ⚠️ **Fuori scope ma URGENTE**: tutti i certificati client Talos/Kubernetes (`talos-config/talosconfig`, `~/.kube/config`, `/opt/mcp-fleet/{talos/talosconfig,kubernetes/kubeconfig}`, `/mnt/stripe/truenas-docker/hermes/{talosconfig,kubeconfig}`) **scadono il `2027-01-02` (16:39 / 16:50 UTC)**. Rinnovo da eseguire in modalità `FULL` prima della scadenza (vedi [[Certificate_Renewal]]), indipendentemente da questo piano.
+- ✅ **Fuori scope — RISOLTO (`2026-12-25`)**: tutti i certificati client Talos/Kubernetes (`talos-config/talosconfig`, `~/.kube/config`, `/opt/mcp-fleet/{talos/talosconfig,kubernetes/kubeconfig}`, `/mnt/stripe/truenas-docker/hermes/{talosconfig,kubeconfig}` e copie SOPS) sono stati rinnovati (`8760h`, `namespace: default` uniforme) con nuova scadenza **`2027-12-25` (`Dec 25 19:42:30 2027 GMT`)**. Procedura documentata in [[Talos_K8s_Client_Cert_Renewal]].
 - ⚠️ **Fuori scope**: `opnsense_sync_dns.yml` con `PRUNE_ORPHANS=true` cancellerebbe `home-internal` e `jellyfin-internal` (assenti da `rete.json`).
 
 ## Relazioni
@@ -311,4 +311,4 @@ Punto di non ritorno solo per il router Traefik TrueNAS e il GGUF su `VM 101` (e
   - **Nota operativa SSH `pve-fw`**: usare `root@192.168.100.2` (da `ansible/inventory.ini`), non `pve3`/`10.10.10.31` (host key obsoleta in `~/.ssh/known_hosts:60`).
   - **Nota eventi runtime**: un riavvio di TrueNAS alle ~18:18 durante il re-parse è stato assorbito automaticamente senza errori da CNPG (`ContinuousArchiving: True`), RAGFlow (`0` restart) e Redis NFSv4.1.
 - **Prossimo Passo Operativo**: **Fase 2** — Preparazione Stack Hermes su `VM 101` (senza avvio, `profiles: ["hermes-cutover"]`).
-- **Blocchi/Decisioni Pendenti**: Nessuno. *(Promemoria fuori scope urgente: rinnovo certificati client Talos/K8s in scadenza `2027-01-02`.)*
+- **Blocchi/Decisioni Pendenti**: Nessuno. *(Nota fuori scope certificati client Talos/K8s: **risolta** il `2026-12-25`, nuova scadenza `2027-12-25` — vedi [[Talos_K8s_Client_Cert_Renewal]].)*
