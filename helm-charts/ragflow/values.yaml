@@ -1,0 +1,205 @@
+---
+elasticsearch:
+  deployment:
+    resources:
+      requests:
+        cpu: '4'
+        memory: 16Gi
+    strategy:
+  enabled: false
+  image:
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+    repository: elasticsearch
+    tag: 8.11.3
+  initContainers:
+    alpine:
+      pullPolicy: IfNotPresent
+      repository: alpine
+      tag: latest
+    busybox:
+      pullPolicy: IfNotPresent
+      repository: busybox
+      tag: latest
+  service:
+    type: ClusterIP
+  storage:
+    capacity: 20Gi
+    className:
+env:
+  API_PROXY_SCHEME: python
+  DB_TYPE: postgres
+  DOC_BULK_SIZE: 4
+  DOC_ENGINE: infinity
+  ELASTIC_PASSWORD: ''
+  EMBEDDING_BATCH_SIZE: 16
+  MINIO_PASSWORD: ''
+  MINIO_ROOT_USER: rag_flow
+  MYSQL_DBNAME: rag_flow
+  MYSQL_HOST: postgres-main-rw.cnpg-system.svc.cluster.local
+  MYSQL_PASSWORD: ''
+  OPENSEARCH_PASSWORD: ''
+  POSTGRES_DBNAME: rag_flow
+  POSTGRES_HOST: postgres-main-rw.cnpg-system.svc.cluster.local
+  POSTGRES_PASSWORD: ''
+  POSTGRES_PORT: '5432'
+  POSTGRES_USER: ragflow
+  REDIS_PASSWORD: ''
+  STACK_VERSION: 8.11.3
+  TZ: Europe/Rome
+global:
+  imagePullSecrets: []
+  repo: ''
+infinity:
+  deployment:
+    resources:
+      limits:
+        cpu: 2000m
+        memory: 4Gi
+      requests:
+        cpu: 1000m
+        memory: 2Gi
+    strategy:
+  image:
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+    repository: infiniflow/infinity
+    tag: v0.7.3-x64-v3
+  service:
+    type: ClusterIP
+  storage:
+    capacity: 20Gi
+    className: local-postgres
+ingress:
+  annotations: {}
+  className: ''
+  enabled: false
+  hosts:
+  - host: chart-example.local
+    paths:
+    - path: "/"
+      pathType: ImplementationSpecific
+  tls: []
+minio:
+  deployment:
+    resources:
+    strategy:
+  enabled: false
+  image:
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+    repository: pgsty/silo
+    tag: RELEASE.2026-08-06T00-00-00Z
+  service:
+    type: ClusterIP
+  storage:
+    capacity: 5Gi
+    className:
+mysql:
+  deployment:
+    resources:
+    strategy:
+  enabled: false
+  image:
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+    repository: mysql
+    tag: 8.0.40
+  service:
+    type: ClusterIP
+  storage:
+    capacity: 5Gi
+    className:
+opensearch:
+  deployment:
+    resources:
+      requests:
+        cpu: '4'
+        memory: 16Gi
+    strategy:
+  enabled: false
+  image:
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+    repository: opensearchproject/opensearch
+    tag: 2.19.1
+  initContainers:
+    alpine:
+      pullPolicy: IfNotPresent
+      repository: alpine
+      tag: latest
+    busybox:
+      pullPolicy: IfNotPresent
+      repository: busybox
+      tag: latest
+  service:
+    type: ClusterIP
+  storage:
+    capacity: 20Gi
+    className:
+ragflow:
+  admin:
+    enabled: true
+    port: 9381
+    serviceType: ClusterIP
+  api:
+    service:
+      enabled: true
+      type: ClusterIP
+  deployment:
+    resources:
+      limits:
+        cpu: 3000m
+        memory: 6Gi
+      requests:
+        cpu: 1500m
+        memory: 3Gi
+    strategy:
+  image:
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+    repository: infiniflow/ragflow
+    tag: v0.27.1
+  llm_factories:
+  service:
+    type: ClusterIP
+  service_conf:
+    postgres:
+      host: postgres-main-rw.cnpg-system.svc.cluster.local
+      max_connections: 100
+      name: rag_flow
+      password: ''
+      port: 5432
+      stale_timeout: 30
+      user: ragflow
+    s3:
+      access_key: ''
+      addressing_style: path
+      bucket: ragflow-docs
+      endpoint_url: http://10.10.10.50:3900
+      region: garage
+      secret_key: ''
+      signature_version: v4
+redis:
+  deployment:
+    resources:
+      limits:
+        cpu: 500m
+        memory: 1Gi
+      requests:
+        cpu: 200m
+        memory: 512Mi
+    strategy:
+  enabled: true
+  image:
+    pullPolicy: IfNotPresent
+    pullSecrets: []
+    repository: valkey/valkey
+    tag: 8
+  persistence:
+    enabled: true
+  service:
+    type: ClusterIP
+  storage:
+    capacity: 5Gi
+    className: local-postgres
