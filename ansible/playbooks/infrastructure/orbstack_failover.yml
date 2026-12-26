@@ -134,10 +134,37 @@
             done
           changed_when: true
 
+        - name: Preparazione config.json Docker isolato senza keychain macOS
+          ansible.builtin.file:
+            path: "{{ failover_runtime_dir }}/.docker"
+            state: directory
+            mode: "0700"
+
+        - name: Scrittura config.json Docker isolato per pull anonimi su OrbStack
+          ansible.builtin.copy:
+            dest: "{{ failover_runtime_dir }}/.docker/config.json"
+            mode: "0600"
+            content: |
+              {
+                "auths": {},
+                "credsStore": "",
+                "credHelpers": {
+                  "ghcr.io": "",
+                  "docker.io": "",
+                  "registry-1.docker.io": ""
+                },
+                "cliPluginsExtraDirs": [
+                  "{{ ansible_env.HOME | default('/Users/olindo') }}/.docker/cli-plugins"
+                ]
+              }
+
         - name: Avvio stack Docker Compose di Failover (OrbStack)
           ansible.builtin.command: >
             docker compose --env-file "{{ failover_runtime_dir }}/.env"
             -f "{{ failover_runtime_dir }}/docker-compose.yaml" up -d --remove-orphans
+          environment:
+            DOCKER_CONFIG: "{{ failover_runtime_dir }}/.docker"
+            DOCKER_HOST: "unix://{{ ansible_env.HOME | default('/Users/olindo') }}/.orbstack/run/docker.sock"
           changed_when: true
 
         - name: Gate di verifica prontezza HTTP e TCP su OrbStack (:8180, :8888, :3000)
