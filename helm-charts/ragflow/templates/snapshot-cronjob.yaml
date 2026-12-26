@@ -23,6 +23,8 @@ spec:
             app.kubernetes.io/component: snapshot-exporter
         spec:
           restartPolicy: Never
+          securityContext:
+            fsGroup: 1000
           containers:
             - name: exporter
               image: "{{ .Values.snapshotExporter.image.repository }}:{{ .Values.snapshotExporter.image.tag }}"
