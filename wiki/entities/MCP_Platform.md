@@ -113,7 +113,7 @@ I dataset rispettano lo schema NFS standard del lab: `chmod 777`, ownership `oli
 
 ## 4. Catalogo Server MCP Attivi H24 su `mcp-host` (`10.10.20.10`)
 
-Lo stack Docker Compose in `/opt/mcp-fleet/` (VM `101` su `pve-fw`) ospita i 14 server MCP della flotta GEMINI + `homelab-executor` + `bifrost` + `hermes-main` (`:9119`, rete isolata `hermes-net`), tutti protetti dal gateway **Traefik v3.8.3** su porta host unica **`8100`** (`http://mcp.pindaroli.org:8100/<prefix>/...`) con sidecar **Docker Socket Proxy L7** (`tecnativa/docker-socket-proxy:v0.5.0`, con `healthcheck` e `condition: service_healthy`) e `mcp-dozzle-agent:v11.6.5`, unificati sullo standard **Streamable HTTP RFC 2025**:
+Lo stack Docker Compose in `/opt/mcp-fleet/` (VM `101` su `pve-fw`) ospita i 14 server MCP della flotta GEMINI + `homelab-executor` + `bifrost` + `hermes-main` (`:9119`, rete isolata `hermes-net`, **Gateway Webapp nativa** `webapp.enabled: true`, `dashboard.trusted_proxies: ["172.20.0.1", "172.20.0.0/16"]`, Host Terminal nativo `/api/host-terminal` come UID `1000` con `kubeconfig`/`talosconfig` montati in `/opt/data/.{kube,talos}/config:ro`; stack custom `ttyd` dismesso il `2026-12-26`), tutti protetti dal gateway **Traefik v3.8.3** su porta host unica **`8100`** (`http://mcp.pindaroli.org:8100/<prefix>/...`) con sidecar **Docker Socket Proxy L7** (`tecnativa/docker-socket-proxy:v0.5.0`, con `healthcheck` e `condition: service_healthy`) e `mcp-dozzle-agent:v11.6.5`, unificati sullo standard **Streamable HTTP RFC 2025**:
 
 | Server MCP | Immagine Container (GHCR Immutabile) | Transport MCP Container | Porta Host Traefik | Endpoint Client Antigravity (`serverUrl`) | Protocollo e Target Backend |
 | :--- | :--- | :--- | :--- | :--- | :--- |

@@ -116,6 +116,14 @@ L'analisi integrale dei log archiviati (`kern.log.3.gz`, `kern.log.2.gz`, `kern.
 - **Ripristino kernel defaults (`2026-12-25 09:25 CET`):** rimosso `amd_pstate=disable pcie_aspm=off` (`kernel_extra_options=''`) e riavviato TrueNAS via `system.reboot` (job `185`). *Nota:* anche durante questo shutdown (`09:26:05` → boot `09:27:29`) si è verificato un `0x08000800` sync flood. Verificato post-boot: `cmdline` pulito, `scaling_driver=amd-pstate-epp` (`powersave`, EPP `balance_performance`), `zfs_arc_max=25769803776`, `all pools are healthy`, `middlewared`/`nfs-server`/`docker` `active`.
 - **Nota collaterale (alert email ripetuti):** ogni reboot ri-notificava `ReplicationFailed` su Task `#2` (`zroot - oliraid/opnsense-disk-backup`, privo di snapshot `auto-*` su OPNsense VM `100` già backuppata su PBS alle `03:00`). Task `#2` disabilitato (`enabled=False`) il `2026-12-25 09:07`; l'alert è riapparso al boot successivo perché `state.state` resta `ERROR` finché il task non viene eliminato o rieseguito.
 
+### Tuning BIOS IMC / Data Fabric (`2026-12-26 10:29 CET`)
+Applicati ulteriori parametri nel BIOS `3645` (`ASUS TUF GAMING B550M-PLUS`, tab **Ai Tweaker**) per stabilizzare il memory controller (IMC) e il Data Fabric con configurazione 4 DIMM ECC miste (`2x16 GB Micron` + `2x8 GB SK Hynix`):
+- **`Power Down Enable`**: `[Auto]` → **`[Disabled]`**
+- **`VDDCR SOC Voltage`**: `[Auto]` → **`[Manual]`**
+- **`VDDCR SOC Voltage Override`**: `[Auto]` → **`[1.02500]`** (`1.025 V`)
+
+In osservazione tramite `/mnt/oliraid/bin/check-sync-flood.py` (`POSTINIT` `id=5`) per verificare la riduzione/azzeramento dei reset `0x08000800`.
+
 ---
 
 ## Ipotesi di Root Cause (da isolare)
@@ -139,7 +147,8 @@ Su piattaforma AMD Zen 3 (`F19h_M50h`) un *data fabric sync flood* indica un err
 - [x] **Step 2 (BIOS — stabilità idle AMD Zen 3):** applicato il `2026-12-22 21:42 CET` dopo aver riscontrato che la configurazione precedente puntava al risparmio energetico estremo (causando 4 reset rapidi `21:17`–`21:23 CET`):
   - **`DF Cstates`** = **`Disabled`** (`Advanced → AMD CBS → DF Common Options`)
   - **`Global C-state Control`** = **`Disabled`** (`Advanced → AMD CBS`, confermato lato Linux: nessuno stato `cpuidle` esposto)
-  - **`Power Down Enable`** = **`Disabled`/`Auto`** (`DRAM Power Options`)
+  - **`Power Down Enable`** = **`Disabled`** (`Ai Tweaker` / `DRAM Power Options`, forzato da `Auto` a `Disabled` il `2026-12-26 10:29 CET`)
+  - **`VDDCR SOC Voltage`** = **`Manual`** con **`VDDCR SOC Voltage Override`** = **`1.02500 V`** (`Ai Tweaker`, applicato il `2026-12-26 10:29 CET` per stabilità IMC/Data Fabric su 4 DIMM ECC miste)
   - **`PSPP Policy`** / **`CPU PCIE ASPM Mode Control`** = **`Auto`**
   - *Nota:* `Power Supply Idle Control` non è esposto in questo BIOS/AGESA su `TUF GAMING B550M-PLUS`.
 - [ ] **Step 3 (Rollback OS / RAM):** se i reset persistono anche dopo BIOS/C-states:

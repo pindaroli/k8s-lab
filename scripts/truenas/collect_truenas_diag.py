@@ -36,7 +36,7 @@ UNREACHABLE_COOLDOWN_SEC = 7200  # 2h repeat while still down
 DIGEST_HOUR = 8
 SYNC_FLOOD_CODE = "0x08000800"
 DEFAULT_RECIPIENT = "o.pindaro@gmail.com"
-BASELINE_NOTE = "2026-12-25 09:27 CET (default kernel cmdline, amd-pstate-epp, BIOS 3645, 4/4 RAM 48GB ECC)"
+BASELINE_NOTE = "2026-12-26 18:40 CET (2x16GB Micron A2/B2, VSOC 1.025V, Power Down Disabled, cpufreq.default_governor=performance, nvme_core.default_ps_max_latency_us=0, BIOS 3645)"
 
 REMOTE_SCRIPT = r"""
 import json, os, re, subprocess
@@ -68,10 +68,14 @@ data["bios_version"] = read_first("/sys/class/dmi/id/bios_version")
 data["bios_date"] = read_first("/sys/class/dmi/id/bios_date")
 data["board_name"] = read_first("/sys/class/dmi/id/board_name")
 
-# CPU freq & idle
+# CPU freq & idle + NVMe APST
 data["scaling_driver"] = read_first("/sys/devices/system/cpu/cpu0/cpufreq/scaling_driver")
 data["scaling_governor"] = read_first("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor")
 data["epp"] = read_first("/sys/devices/system/cpu/cpu0/cpufreq/energy_performance_preference")
+cur_freq_raw = read_first("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq")
+data["cpu_freq_mhz"] = round(int(cur_freq_raw) / 1000) if (cur_freq_raw and cur_freq_raw.isdigit()) else None
+nvme_apst_raw = read_first("/sys/module/nvme_core/parameters/default_ps_max_latency_us")
+data["nvme_apst_latency_us"] = int(nvme_apst_raw) if (nvme_apst_raw and nvme_apst_raw.lstrip("-").isdigit()) else nvme_apst_raw
 data["cpuidle_driver"] = read_first("/sys/devices/system/cpu/cpuidle/current_driver")
 cpuidle_states = sorted(
     d for d in (os.listdir("/sys/devices/system/cpu/cpu0/cpuidle")
@@ -557,7 +561,8 @@ def build_daily_digest(history: list[dict], now: dt.datetime) -> tuple[str, str]
         "Ultimo stato noto:",
         f"- ZFS: {latest.get('zpool_status_x', 'n/d')}",
         f"- Servizi: {latest.get('services', 'n/d')}",
-        f"- Driver CPU / Gov / EPP: {latest.get('scaling_driver')} / {latest.get('scaling_governor')} / {latest.get('epp')}",
+        f"- Driver CPU / Gov / EPP: {latest.get('scaling_driver')} / {latest.get('scaling_governor')} / {latest.get('epp')} ({latest.get('cpu_freq_mhz')} MHz)",
+        f"- NVMe APST max latency: {latest.get('nvme_apst_latency_us')} us",
         f"- ARC / max: {latest.get('zfs_arc_size_gib')} / {latest.get('zfs_arc_max_gib')} GiB",
         f"- EDAC CE/UE: {latest.get('edac_ce')}/{latest.get('edac_ue')}",
         f"- UPS: {latest.get('ups')}",
@@ -708,7 +713,10 @@ def main() -> int:
         "uptime_sec": rec.get("uptime_sec"),
         "reset_reason_0": (rec.get("reset_reasons") or {}).get("0"),
         "scaling_driver": rec.get("scaling_driver"),
+        "scaling_governor": rec.get("scaling_governor"),
         "epp": rec.get("epp"),
+        "cpu_freq_mhz": rec.get("cpu_freq_mhz"),
+        "nvme_apst_latency_us": rec.get("nvme_apst_latency_us"),
         "loadavg": rec.get("loadavg"),
         "cpu_idle_pct": rec.get("cpu_idle_pct"),
         "sensors": rec.get("sensors"),

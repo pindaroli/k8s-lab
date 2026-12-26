@@ -61,7 +61,7 @@
         host: "{{ truenas_ip }}"
         port: "{{ item.port }}"
         state: started
-        timeout: 60
+        timeout: 180
       loop:
         - { name: "Homepage Standalone", port: 3000 }
         - { name: "qBittorrent", port: 8080 }

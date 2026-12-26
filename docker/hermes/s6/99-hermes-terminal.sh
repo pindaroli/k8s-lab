@@ -6,12 +6,11 @@
 #   2. Symlink /hermesAgent/common -> /opt/data/common e profilo bash contestuale
 #   3. Auto-clean socket UNIX (.sock) e gateway-locks orfani al boot
 #   4. Chown rapido su /opt/data con esclusione (-prune) di /opt/data/common
-#   5. Git safe.directory universale, cache-busting ?v=2.2 in web_dist/index.html
-#   6. Installazione hook FastAPI terminal_proxy.py e avvio servizio s6 ttyd
+#   5. Git safe.directory universale e profilo bash dinamico (root/hermes)
 # ==============================================================================
 set -euo pipefail
 
-echo "[cont-init:99-hermes-terminal] Avvio convergenza UID 1000, bonifica IPC e setup Web Terminal..."
+echo "[cont-init:99-hermes-terminal] Avvio convergenza UID 1000, bonifica IPC e profilo ambiente..."
 
 # 1. Creazione idempotente symlink /hermesAgent/common -> /opt/data/common
 mkdir -p /hermesAgent /opt/data/common/prj
@@ -123,35 +122,20 @@ fi
 cat << 'EOF' > /etc/profile.d/hermes_env.sh
 umask 0002
 export HERMES_NODE="${HERMES_HOST_NODE:-hermes}"
-export PS1="\[\033[1;31m\][root@${HERMES_NODE}]\[\033[0m\]:\[\033[1;34m\]\w\[\033[0m\]# "
+if [ "$(id -u)" -eq 0 ]; then
+    export PS1="\[\033[1;31m\][root@${HERMES_NODE}]\[\033[0m\]:\[\033[1;34m\]\w\[\033[0m\]# "
+else
+    export PS1="\[\033[1;32m\][hermes@${HERMES_NODE}]\[\033[0m\]:\[\033[1;34m\]\w\[\033[0m\]\$ "
+fi
 git config --global --add safe.directory '*' 2>/dev/null || true
 EOF
 grep -q "hermes_env.sh" /root/.bashrc 2>/dev/null || echo "source /etc/profile.d/hermes_env.sh" >> /root/.bashrc
+touch /opt/data/.bashrc
+grep -q "hermes_env.sh" /opt/data/.bashrc 2>/dev/null || echo "source /etc/profile.d/hermes_env.sh" >> /opt/data/.bashrc
+chown 1000:1000 /opt/data/.bashrc
 if command -v git >/dev/null 2>&1; then
     git config --system --add safe.directory '*' 2>/dev/null || true
     git config --global --add safe.directory '*' 2>/dev/null || true
-fi
-
-# 6. Aggancio idempotente con cache-buster (?v=2.3) di terminal-inject.js in web_dist/index.html
-INDEX_HTML="/opt/hermes/hermes_cli/web_dist/index.html"
-if [ -f "${INDEX_HTML}" ]; then
-    sed -i '/terminal-inject\.js/d' "${INDEX_HTML}"
-    sed -i 's|</body>|  <script src="/terminal-inject.js?v=2.3" defer></script>\n</body>|' "${INDEX_HTML}"
-fi
-
-# 7. Aggancio idempotente del modulo terminal_proxy.py nell'app FastAPI di Hermes
-if [ -f /opt/hermes/hermes_cli/terminal_proxy.py ]; then
-    python3 /opt/hermes/hermes_cli/terminal_proxy.py --install-hook
-fi
-
-# 8. Supervisione automatica ttyd sotto s6-overlay v3 (/run/service/ttyd)
-if [ -f /etc/services.d/ttyd/run ]; then
-    mkdir -p /run/service/ttyd
-    cp /etc/services.d/ttyd/run /run/service/ttyd/run
-    chmod 0755 /run/service/ttyd/run
-    if [ -x /command/s6-svscanctl ]; then
-        /command/s6-svscanctl -a /run/service 2>/dev/null || true
-    fi
 fi
 
 echo "[cont-init:99-hermes-terminal] Completato. Identità attiva: $(id hermes 2>/dev/null || echo 'N/A')"

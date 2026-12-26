@@ -629,29 +629,21 @@ services:
       - /opt/hermes/.env
     environment:
       HERMES_HOME: "/opt/data"
-      HERMES_DASHBOARD: "1"
-      HERMES_DASHBOARD_HOST: "0.0.0.0"
-      HERMES_DASHBOARD_PORT: "9119"
-      HERMES_AUTH_PROVIDER: "password"
       HERMES_HOST_NODE: "mcp-host"
       OPENAI_API_BASE: "http://10.10.20.10:4000/v1"
       OPENAI_API_KEY: "sk-no-key-required"
       BIFROST_API_KEY: "sk-no-key-required"
-      KUBECONFIG: "/root/.kube/config"
-      TALOSCONFIG: "/root/.talos/config"
+      KUBECONFIG: "/opt/data/.kube/config"
+      TALOSCONFIG: "/opt/data/.talos/config"
     command: ["hermes", "gateway", "run"]
     volumes:
       - /opt/hermes/HermesMain:/opt/data
       - /opt/hermes/common:/opt/data/common
-      - /opt/hermes/bin/ttyd:/usr/local/bin/ttyd:ro
       - /opt/hermes/bin/kubectl:/usr/local/bin/kubectl:ro
       - /opt/hermes/bin/talosctl:/usr/local/bin/talosctl:ro
-      - /opt/mcp-fleet/kubernetes/kubeconfig:/root/.kube/config:ro
-      - /opt/mcp-fleet/talos/talosconfig:/root/.talos/config:ro
+      - /opt/mcp-fleet/kubernetes/kubeconfig:/opt/data/.kube/config:ro
+      - /opt/mcp-fleet/talos/talosconfig:/opt/data/.talos/config:ro
       - /opt/hermes/s6/99-hermes-terminal.sh:/etc/cont-init.d/99-hermes-terminal.sh:ro
-      - /opt/hermes/s6/ttyd-run.sh:/etc/services.d/ttyd/run:ro
-      - /opt/hermes/web/terminal_proxy.py:/opt/hermes/hermes_cli/terminal_proxy.py:ro
-      - /opt/hermes/web/terminal-inject.js:/opt/hermes/hermes_cli/web_dist/terminal-inject.js:ro
     networks:
       - hermes-net
     mem_limit: 2048m
@@ -665,4 +657,4 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 30s
+      start_period: 45s

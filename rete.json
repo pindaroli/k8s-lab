@@ -65,6 +65,8 @@
         "s3",
         "dozzle"
       ],
+      "hardware": "AMD Ryzen 5 PRO 5650G, ASUS TUF GAMING B550M-PLUS (BIOS 3645), Intel X710-DA2 Dual 10G",
+      "os": "TrueNAS SCALE 27.0.1",
       "memory": "48GB ECC (2x16GB Micron + 2x8GB SK Hynix DDR4 @ 2400 MT/s)",
       "management_ip": "10.10.20.50",
       "default_gateway": "10.10.20.1",
@@ -116,6 +118,89 @@
           "vlan": "99",
           "connected_to": "switch-25g-server Port 5",
           "note": "Porta OOB di servizio (VLAN 99, WoL)"
+        }
+      ],
+      "disks": [
+        {
+          "name": "nvme0n1",
+          "size": "238.5G",
+          "model": "SK hynix BC711 HFM256GD3JX013N",
+          "serial": "FYB7N030915407M0Q",
+          "type": "disk",
+          "bus": "nvme",
+          "role": "boot-pool"
+        },
+        {
+          "name": "nvme1n1",
+          "size": "3.6T",
+          "model": "Samsung SSD 990 PRO with Heatsink 4TB",
+          "serial": "S7DSNJ0WB08566T",
+          "type": "disk",
+          "bus": "nvme",
+          "role": "stripe"
+        },
+        {
+          "name": "sda",
+          "size": "894.3G",
+          "model": "SSDSC2KB960G7R",
+          "serial": "BTYS8484048G960CGN",
+          "type": "disk",
+          "bus": "sas",
+          "role": "oliraid special mirror-2 (Intel D3-S4510 960GB)"
+        },
+        {
+          "name": "sdb",
+          "size": "894.3G",
+          "model": "MK000960GWUGH",
+          "serial": "193223622E05",
+          "type": "disk",
+          "bus": "sas",
+          "role": "oliraid special mirror-2 (HPE 960GB Enterprise SSD)"
+        },
+        {
+          "name": "sdc",
+          "size": "14.6T",
+          "model": "ST16000NM001G-2KK103",
+          "serial": "ZL2Q0SH5",
+          "type": "disk",
+          "bus": "sas",
+          "role": "oliraid raidz2-0"
+        },
+        {
+          "name": "sdd",
+          "size": "12.7T",
+          "model": "ST14000NM001G-2KJ103",
+          "serial": "ZL2KQDRS",
+          "type": "disk",
+          "bus": "sas",
+          "role": "oliraid raidz2-0"
+        },
+        {
+          "name": "sde",
+          "size": "12.7T",
+          "model": "ST14000NM001G-2KJ103",
+          "serial": "ZLW1TYVA",
+          "type": "disk",
+          "bus": "sas",
+          "role": "oliraid raidz2-0"
+        },
+        {
+          "name": "sdf",
+          "size": "12.7T",
+          "model": "WDC WUH721414ALE6L1",
+          "serial": "9JGHJ5LT",
+          "type": "disk",
+          "bus": "sas",
+          "role": "oliraid raidz2-0"
+        },
+        {
+          "name": "sdg",
+          "size": "12.7T",
+          "model": "WDC WUH721414ALE6L1",
+          "serial": "9JGJMA6T",
+          "type": "disk",
+          "bus": "sas",
+          "role": "oliraid raidz2-0"
         }
       ]
     },
@@ -852,7 +937,19 @@
           "size": "476.9G",
           "model": "SSDPEMKF512G8 NVMe INTEL 512GB",
           "serial": "BTHP9525074Q512C",
-          "type": "disk"
+          "type": "disk",
+          "bus": "nvme",
+          "note": "Intel NVMe 512GB dedicato al pool ZFS zfs-nvme (local-zfs-nvme) per VM 100, VM 101 e CT 102 (migrato il 2026-12-26)"
+        },
+        {
+          "name": "sda",
+          "size": "1.8T",
+          "model": "CT2000MX500SSD1",
+          "serial": "2308E6B092EE",
+          "firmware": "M3CR045",
+          "type": "disk",
+          "bus": "sata",
+          "note": "Crucial MX500 2TB SATA: boot Proxmox VE (EFI 1G + VG pve 127G root/swap via pvmove) + pool ZFS zfs-sata (local-zfs-sata, ~1.73 TiB libero); migrato il 2026-12-26"
         }
       ],
       "cluster": "HomeLab",

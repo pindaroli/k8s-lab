@@ -62,7 +62,7 @@ Per evitare che il nuovo sistema rilevi i pool come "attivi su un altro sistema"
 ## 🖥️ Fase 2: Configurazione Hardware UEFI Bare Metal
 
 Prima di avviare il sistema operativo sul nuovo server fisico:
-1. Accedi alla schermata di configurazione **BIOS/UEFI** della nuova scheda madre (ASRock X570M Pro4).
+1. Accedi alla schermata di configurazione **BIOS/UEFI** della nuova scheda madre (ASUS TUF GAMING B550M-PLUS).
 2. Naviga nella configurazione dei controller di archiviazione (SATA/Storage Configuration).
 3. Assicurati che la modalità SATA sia impostata su **AHCI**.
    * > [!CAUTION]

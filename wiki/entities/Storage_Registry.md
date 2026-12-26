@@ -1,6 +1,6 @@
 ---
 title: "Storage Registry (storage.json)"
-last_updated: "2026-06-07"
+last_updated: "2026-12-26"
 confidence: "High"
 tags:
   - "#storage"
@@ -36,6 +36,10 @@ I nodi Proxmox mantengono dischi dedicati locali per il boot dell'hypervisor e i
 - **PVE1**:
   - **Boot OS**: NVMe 512GB (`nvme0n1`) formattato in `ext4`/LVM (`pve-root` + `local-lvm`).
   - **VM Storage**: Crucial P3 Plus 1TB NVMe (`nvme1n1`) interamente dedicato al pool ZFS **`local-zfs-1tb`** (`ashift=12`, `compression=on`, `xattr=sa`, dataset `local-zfs-1tb/data` per le VM e nodi Talos).
+- **PVE-FW** (migrato il `2026-12-26`, vedi [[pve-fw-sata-nvme-zfs-migration]]):
+  - **Boot OS & Pool SATA**: Crucial MX500 2TB (`sda`, `CT2000MX500SSD1`, serial `2308E6B092EE`) con `pve-efi` (`1G` FAT32), `VG pve` (`127G`: `root` 96G + `swap` 8G via `pvmove`) e pool ZFS **`zfs-sata`** (`local-zfs-sata`, `1.64 TiB` liberi).
+  - **VM/CT Storage (NVMe)**: Intel NVMe 512GB (`nvme0n1`, `SSDPEMKF512G8`, serial `BTHP9525074Q512C`) interamente dedicato al pool ZFS **`zfs-nvme`** (`local-zfs-nvme`, VM `100`, VM `101` + cloudinit, CT `102`).
+  - **Tuning**: `zfs_arc_max=1073741824` (1.0 GiB), `ashift=12`, `autotrim=on`, `compression=lz4`, `atime=off`, `xattr=sa`, `dnodesize=auto`, protezione AHCI `00:17.0` in `/usr/local/sbin/pve-idle-power.sh`. Legacy `local-lvm` rimosso.
 
 ## Relazioni
 - Governa: `storage.json`
