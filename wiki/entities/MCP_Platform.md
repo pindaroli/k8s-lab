@@ -1,6 +1,6 @@
 ---
 title: "MCP Platform (Model Context Protocol Hub & Inspector)"
-last_updated: "2026-12-25"
+last_updated: "2026-12-26"
 confidence: "High"
 tags:
   - "#mcp"
@@ -125,7 +125,7 @@ Lo stack Docker Compose in `/opt/mcp-fleet/` (VM `101` su `pve-fw`) ospita i 14 
 | **`kef`** | `ghcr.io/pindaroli/kef-mcp:1.0.0` | Nativo FastMCP Streamable HTTP `/mcp` | **`8100`** | `http://10.10.20.50:8100/kef/mcp` | Casse KEF LSX II LT (`10.10.20.210`) |
 | **`github-mcp-server`** | `ghcr.io/pindaroli/github-mcp-server:0.7.0-r1` | Streamable HTTP `/mcp` (Supergateway) | **`8100`** | `http://10.10.20.50:8100/github/mcp` | GitHub Cloud REST/GraphQL API (`api.github.com`) |
 | **`arrstack-mcp`** | `ghcr.io/pindaroli/arrstack-mcp:1.3.0` | Nativo FastMCP Streamable HTTP `/mcp` | **`8100`** | `http://10.10.20.50:8100/arrstack/mcp` | Radarr, Lidarr, Prowlarr, qBittorrent, Bitmagnet (61 tool: indexers, apps, categories, trackers, tags, interactive releases, GraphQL DHT search) |
-| **`ragflow-local`** | `ghcr.io/pindaroli/ragflow-mcp:1.0.0` | Streamable HTTP `/mcp` (Supergateway) | **`8100`** | `http://10.10.20.50:8100/ragflow/mcp` | RAGFlow Server (`https://ragflow-internal.pindaroli.org`) |
+| **`ragflow-local`** | `ghcr.io/pindaroli/ragflow-mcp:1.1.0` | Streamable HTTP `/mcp` (Supergateway) | **`8100`** | `http://10.10.20.10:8100/ragflow/mcp` | **Standalone H24 SQLite read-only** (`/opt/mcp-fleet/ragflow-ro/ragflow.db`, `sqlite-vec` + `FTS5`, `mem_limit: 256m`, ~71 MiB RAM). Ricerca `hybrid` con `bge-m3` su Mac `:8081` (`2.5s` timeout) + fallback automatico notturno `bm25_fallback`. Sync manuale in `FULL` via `scripts/ragflow/ragflow-sync.sh` (`CronJob/ragflow-snapshot-exporter` + SSH `ForceCommand`). Switch rollback `RAGFLOW_BACKEND_MODE=live`. |
 | **`meross`** | `ghcr.io/pindaroli/meross-mcp:0.1.2` | Dual Gateway (FastAPI REST + FastMCP) | **`8100`** | `http://10.10.20.50:8100/meross/mcp` | Meross Cloud IoT API + REST Homepage Widget (`/meross/api/v1/...`) |
 
 

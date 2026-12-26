@@ -7,6 +7,7 @@
 # 🗺️ Piani Aperti
 <!-- Sezione gestita automaticamente da scripts/wiki/sync_todo.py (SSoT: wiki/plans/) -->
 <!-- BEGIN:AUTO-PLANS -->
+- 📝 **[DRAFT]** Piano II: Gestione On-Demand User-Friendly dello Stack RAGFlow su K8s (FULL) [[ragflow-k8s-ondemand-ingestion]] *(2026-12-26)*
 - 📝 **[DRAFT]** Refactoring Alerting Telegram su Supergruppo con Topic Dedicati [[telegram-topic-supergroup-alerting-refactoring]] *(2026-10-26)* — `[0/5]`
 <!-- END:AUTO-PLANS -->
 
