@@ -371,10 +371,11 @@ services:
   # ============================================================================
   ragflow-mcp:
     container_name: mcp-ragflow
-    image: ghcr.io/pindaroli/ragflow-mcp:1.0.0
+    image: ghcr.io/pindaroli/ragflow-mcp:1.1.0
     restart: unless-stopped
     init: true
     pids_limit: 256
+    mem_limit: 256m
     entrypoint:
       - supergateway
       - --port
@@ -391,9 +392,16 @@ services:
       - /app/.venv/bin/ragflow-claude-mcp
     env_file: .env
     environment:
+      - RAGFLOW_BACKEND_MODE=local
+      - RAGFLOW_SQLITE_PATH=/data/ragflow.db
+      - RAGFLOW_EMBED_URL=http://olindo-macstudio.pindaroli.org:8081/v1
+      - RAGFLOW_EMBED_MODEL=bge-m3
+      - RAGFLOW_EMBED_TIMEOUT=2.5
       - RAGFLOW_BASE_URL=https://ragflow-internal.pindaroli.org
       - RAGFLOW_API_KEY=${RAGFLOW_API_KEY}
       - RAGFLOW_SSL_VERIFY=false
+    volumes:
+      - /opt/mcp-fleet/ragflow-ro:/data:ro
     networks:
       - mcp-network
     labels:

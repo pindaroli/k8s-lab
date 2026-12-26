@@ -128,13 +128,14 @@ CREATE INDEX idx_datasets_name_lower ON datasets(lower(name));
 	if err != nil {
 		return nil, fmt.Errorf("prepare dataset insert: %w", err)
 	}
-	defer dsStmt.Close()
 
 	for _, ds := range pg.Datasets {
 		if _, err := dsStmt.ExecContext(ctx, ds.ID, ds.Name, ds.Description, ds.EmbdID, ds.ChunkNum, ds.DocNum, ds.CreateTime, ds.UpdateTime); err != nil {
+			dsStmt.Close()
 			return nil, fmt.Errorf("insert dataset %s: %w", ds.Name, err)
 		}
 	}
+	dsStmt.Close()
 
 	docStmt, err := tx.PrepareContext(ctx, `
 		INSERT INTO documents (id, dataset_id, name, size, chunk_num, run, create_time, update_time)
@@ -143,13 +144,14 @@ CREATE INDEX idx_datasets_name_lower ON datasets(lower(name));
 	if err != nil {
 		return nil, fmt.Errorf("prepare document insert: %w", err)
 	}
-	defer docStmt.Close()
 
 	for _, doc := range pg.Documents {
 		if _, err := docStmt.ExecContext(ctx, doc.ID, doc.DatasetID, doc.Name, doc.Size, doc.ChunkNum, doc.Run, doc.CreateTime, doc.UpdateTime); err != nil {
+			docStmt.Close()
 			return nil, fmt.Errorf("insert document %s: %w", doc.ID, err)
 		}
 	}
+	docStmt.Close()
 
 	chunkStmt, err := tx.PrepareContext(ctx, `
 		INSERT INTO chunks (id, dataset_id, document_id, document_name, content, important_keywords, page_num, positions, available)
@@ -158,16 +160,15 @@ CREATE INDEX idx_datasets_name_lower ON datasets(lower(name));
 	if err != nil {
 		return nil, fmt.Errorf("prepare chunk insert: %w", err)
 	}
-	defer chunkStmt.Close()
 
 	vecStmt, err := tx.PrepareContext(ctx, `
 		INSERT INTO chunks_vec (chunk_rowid, embedding)
 		VALUES (?, ?)
 	`)
 	if err != nil {
+		chunkStmt.Close()
 		return nil, fmt.Errorf("prepare vec insert: %w", err)
 	}
-	defer vecStmt.Close()
 
 	for _, ch := range chunks {
 		res, err := chunkStmt.ExecContext(
@@ -183,16 +184,24 @@ CREATE INDEX idx_datasets_name_lower ON datasets(lower(name));
 			ch.Available,
 		)
 		if err != nil {
+			chunkStmt.Close()
+			vecStmt.Close()
 			return nil, fmt.Errorf("insert chunk %s: %w", ch.ID, err)
 		}
 		rowid, err := res.LastInsertId()
 		if err != nil {
+			chunkStmt.Close()
+			vecStmt.Close()
 			return nil, fmt.Errorf("last insert id for chunk %s: %w", ch.ID, err)
 		}
 		if _, err := vecStmt.ExecContext(ctx, rowid, encodeFloat32LE(ch.Embedding)); err != nil {
+			chunkStmt.Close()
+			vecStmt.Close()
 			return nil, fmt.Errorf("insert vec for chunk %s: %w", ch.ID, err)
 		}
 	}
+	chunkStmt.Close()
+	vecStmt.Close()
 
 	if _, err := tx.ExecContext(ctx, `INSERT INTO chunks_fts(chunks_fts) VALUES('rebuild')`); err != nil {
 		return nil, fmt.Errorf("rebuild fts5: %w", err)
@@ -215,13 +224,14 @@ CREATE INDEX idx_datasets_name_lower ON datasets(lower(name));
 	if err != nil {
 		return nil, fmt.Errorf("prepare meta insert: %w", err)
 	}
-	defer metaStmt.Close()
 
 	for _, kv := range metaEntries {
 		if _, err := metaStmt.ExecContext(ctx, kv[0], kv[1]); err != nil {
+			metaStmt.Close()
 			return nil, fmt.Errorf("insert meta %s: %w", kv[0], err)
 		}
 	}
+	metaStmt.Close()
 
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit sqlite tx: %w", err)
