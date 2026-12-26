@@ -1,0 +1,59 @@
+{{- if and .Values.snapshotExporter .Values.snapshotExporter.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "ragflow.fullname" . }}-snapshot-exporter
+  labels:
+    {{- include "ragflow.labels" . | nindent 4 }}
+    app.kubernetes.io/component: snapshot-exporter
+spec:
+  schedule: {{ .Values.snapshotExporter.schedule | quote }}
+  suspend: {{ .Values.snapshotExporter.suspend }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: {{ .Values.snapshotExporter.ttlSecondsAfterFinished | default 86400 }}
+      template:
+        metadata:
+          labels:
+            {{- include "ragflow.labels" . | nindent 12 }}
+            app.kubernetes.io/component: snapshot-exporter
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: exporter
+              image: "{{ .Values.snapshotExporter.image.repository }}:{{ .Values.snapshotExporter.image.tag }}"
+              imagePullPolicy: {{ .Values.snapshotExporter.image.pullPolicy | default "IfNotPresent" }}
+              envFrom:
+                - secretRef:
+                    name: {{ include "ragflow.fullname" . }}-env-config
+              env:
+                - name: INFINITY_URL
+                  value: {{ .Values.snapshotExporter.infinityUrl | quote }}
+                - name: TARGET_SSH_HOST
+                  value: {{ .Values.snapshotExporter.targetSshHost | quote }}
+                - name: SSH_KEY_PATH
+                  value: /etc/ssh-key/id_ed25519
+                - name: SOURCE_RAGFLOW_VERSION
+                  value: {{ .Values.snapshotExporter.sourceRagflowVersion | quote }}
+                - name: SOURCE_INFINITY_VERSION
+                  value: {{ .Values.snapshotExporter.sourceInfinityVersion | quote }}
+                - name: EMBED_MODEL
+                  value: {{ .Values.snapshotExporter.embedModel | quote }}
+                - name: OUTPUT_PATH
+                  value: /tmp/ragflow.db
+              volumeMounts:
+                - name: ssh-key
+                  mountPath: /etc/ssh-key
+                  readOnly: true
+              resources:
+                {{- toYaml .Values.snapshotExporter.resources | nindent 16 }}
+          volumes:
+            - name: ssh-key
+              secret:
+                secretName: {{ .Values.snapshotExporter.sshSecretName | default "ragflow-snapshot-ssh" }}
+                defaultMode: 0400
+{{- end }}

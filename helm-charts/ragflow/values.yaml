@@ -203,3 +203,26 @@ redis:
   storage:
     capacity: 5Gi
     className: local-postgres
+
+snapshotExporter:
+  enabled: true
+  schedule: "0 0 31 2 *"
+  suspend: true
+  image:
+    repository: ghcr.io/pindaroli/ragflow-snapshot-exporter
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  infinityUrl: "http://ragflow-infinity.ragflow-system.svc.cluster.local:23820"
+  targetSshHost: "olindo@10.10.20.10"
+  sshSecretName: "ragflow-snapshot-ssh"
+  sourceRagflowVersion: "v0.27.1"
+  sourceInfinityVersion: "v0.7.3-x64-v3"
+  embedModel: "bge-m3"
+  ttlSecondsAfterFinished: 86400
+  resources:
+    requests:
+      cpu: "200m"
+      memory: "256Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"

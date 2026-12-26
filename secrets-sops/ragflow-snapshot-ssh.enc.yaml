@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: ragflow-snapshot-ssh
+    namespace: ragflow-system
+type: Opaque
+data:
+    id_ed25519: ENC[AES256_GCM,data:0EHTf3lOD4Z31L8u6kGoUX6oTUHizevSKH5VlAEKNpy9ZuqwvvaQvqGN5GReHx9ybNKA7rgFRW9/68U34QwATvCWqqMsLgy+6Ikj3yMqM1GdAeOyBHbYO6QWliXozJnii7NriVUJIbX3DpW1gH+hBVbMr7rsYvyvbHO6vej6yXfIZI8h84buVXqxZEdqoAwE0+zn4VtI+dJYJRQsFUDKC+AzflQIoyV8ERPv+aU8W0972dUiZLyo1HTE8pCGpzLCNyFAXOLql0M4N8YFn+RzIFEutoQCYcbJMv1K81+Vg7hnfg6vqCO2yWOf+GLuhVm8zF7YzGw4Ba7o4dHOpg91HybVtTwb64x7AIv1Fq9fh4icMyNxhCy5j6fWeuVje9BXRh6grncJkDx+hrRAfNQuDvUcbHKU+ukPWE9MhTcXJqxjMBSfkxGLGpRLxvw2LYp8o+uKIGBU4BQWEMb/vpEj6ff/8992VSFXSyPhq6Yw1uUxjy2SuiLabscAB224FyPq/b0yHy/S/Sh69AJYFgOHtqHybE3gsj2dcSINOSk7oZAmqXBbFeXDAbIiwRmxZbWeiDp1XRMSqBlyCgKNjxJ/quyiwohby4LAG8XkdE6cutIlD2R3+Ue0bkiVy6UfVLixfdTIJacnBsyh/zeXtkkweL3XIvzEsX1eeqSeDDcSlVRqJKXKXL/WnWSL/3OwZuNFbLhU2iJxFSuGCFhcIEqalAahQHvdizbxKD7TNnOw7sE=,iv:n6idrsLQgVMyZc2+35wGZUUxhSxCIcOXMqAvARTV4PI=,tag:ygOh5BUbEv3prsyDndo7UQ==,type:str]
+sops:
+    age:
+        - recipient: age1x5pmv4jqhp99mzt089nrm4wn8cd6y4vlt88n8mq0xe30wngasuaqxl4ytl
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSA5SGdOKzZYN1liRVAzYTF2
+            OW12S2JIVEtNYXRLN0NWdXdiMU5YYktvYkFjCmpTVGNEYldvT3pJK3E5U0ZYbHJ6
+            eGVrQzViMm92YzF2bDNWdnFrUXUySW8KLS0tIFh2NWJXUjhqNlFPUVBpVWQxcmlO
+            V3A2ek5malczYWl6ZFhUSU5GamVEU3cKtHn+C8q2t9wfYNyypldK6RMJZ3SUEdgI
+            DyTNNcHjHLFWwzY5DBpvubZfno+ZYotpf7/lNHEBNQsjHKubsbzGqQ==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-12-26T05:34:01Z"
+    mac: ENC[AES256_GCM,data:m28JJ6BNlIgptMKZzlVamyg2PQ/F0Ykm54xaTmo1097a7jZG9YMpK6DzhofKWOmqq4w7FMlwKq4Zj6/mVvNXKUdIjGIDnVYfZMWhKqVHMaT60qad9/CBaFN5YYNDDZvrVbFM7jJmEvZbKNKzjx3C7EVw80scTjdX5Z0QycM1oUQ=,iv:DK4Wian6g+VZUY1kOEZonPOxoVw0e9c8sYhBUY4LFXo=,tag:SU0WUrlZ0v5bNlKp4qHzxg==,type:str]
+    encrypted_regex: ^(data|stringData|password|secret|token|key|apiKey|client.*)$
+    version: 3.12.2

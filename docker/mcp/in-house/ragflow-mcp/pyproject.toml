@@ -12,6 +12,7 @@ dependencies = [
     "mcp>=1.28.1,<2",
     "dspy>=2.5.0",
     "litellm>=1.83.10",
+    "sqlite-vec>=0.1.6",
 ]
 
 [project.optional-dependencies]

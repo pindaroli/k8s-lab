@@ -14,6 +14,7 @@ import mcp.server.stdio
 import mcp.types as types
 
 from .client.ragflow import RAGFlowMCPServer
+from .client.local_sqlite import LocalSQLiteRAGFlowClient
 from .common.exceptions import (
     RAGFlowAPIError, RAGFlowConnectionError, ConfigurationError,
     ValidationError, DatasetNotFoundError,
@@ -58,12 +59,30 @@ def load_config() -> Dict[str, Any]:
         raise ConfigurationError(f"Failed to load configuration: {e}")
 
 
-def get_ragflow_client() -> RAGFlowMCPServer:
-    """Lazy singleton. Reads config from env first, falls back to config.json."""
+def get_ragflow_client():
+    """Lazy singleton. Supports RAGFLOW_BACKEND_MODE=local (SQLite) or live (HTTP)."""
     global _ragflow_client
     if _ragflow_client is None:
         try:
             config = load_config()
+            backend_mode = os.getenv(
+                "RAGFLOW_BACKEND_MODE",
+                config.get("RAGFLOW_BACKEND_MODE", "live"),
+            ).strip().lower()
+
+            if backend_mode == "local":
+                db_path = os.getenv("RAGFLOW_SQLITE_PATH", config.get("RAGFLOW_SQLITE_PATH", "/data/ragflow.db"))
+                embed_url = os.getenv("RAGFLOW_EMBED_URL", config.get("RAGFLOW_EMBED_URL", ""))
+                embed_model = os.getenv("RAGFLOW_EMBED_MODEL", config.get("RAGFLOW_EMBED_MODEL", "bge-m3"))
+                embed_timeout = float(os.getenv("RAGFLOW_EMBED_TIMEOUT", config.get("RAGFLOW_EMBED_TIMEOUT", "2.5")))
+                _ragflow_client = LocalSQLiteRAGFlowClient(
+                    db_path=db_path,
+                    embed_url=embed_url,
+                    embed_model=embed_model,
+                    embed_timeout=embed_timeout,
+                )
+                logger.info("RAGFlow local SQLite client initialized (db=%s)", db_path)
+                return _ragflow_client
 
             # Env overrides config file.
             RAGFLOW_BASE_URL = os.getenv("RAGFLOW_BASE_URL", config.get("RAGFLOW_BASE_URL"))
