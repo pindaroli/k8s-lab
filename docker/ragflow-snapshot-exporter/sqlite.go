@@ -236,19 +236,24 @@ CREATE INDEX idx_datasets_name_lower ON datasets(lower(name));
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit sqlite tx: %w", err)
 	}
+	if err := db.Close(); err != nil {
+		return nil, fmt.Errorf("close write db: %w", err)
+	}
 
-	if _, err := db.ExecContext(ctx, `PRAGMA journal_mode=DELETE`); err != nil {
-		return nil, fmt.Errorf("set journal_mode=DELETE: %w", err)
+	// Open a fresh connection for final optimization, integrity check, and parity counts.
+	checkDB, err := sql.Open("sqlite3", "file:"+outputPath+"?_pragma=journal_mode(DELETE)")
+	if err != nil {
+		return nil, fmt.Errorf("reopen sqlite for check: %w", err)
 	}
-	if _, err := db.ExecContext(ctx, `VACUUM`); err != nil {
-		return nil, fmt.Errorf("vacuum: %w", err)
-	}
-	if _, err := db.ExecContext(ctx, `PRAGMA optimize`); err != nil {
+	defer checkDB.Close()
+	checkDB.SetMaxOpenConns(1)
+
+	if _, err := checkDB.ExecContext(ctx, `PRAGMA optimize`); err != nil {
 		return nil, fmt.Errorf("optimize: %w", err)
 	}
 
 	var integrity string
-	if err := db.QueryRowContext(ctx, `PRAGMA integrity_check`).Scan(&integrity); err != nil {
+	if err := checkDB.QueryRowContext(ctx, `PRAGMA integrity_check`).Scan(&integrity); err != nil {
 		return nil, fmt.Errorf("integrity_check query: %w", err)
 	}
 	if integrity != "ok" {
@@ -256,16 +261,16 @@ CREATE INDEX idx_datasets_name_lower ON datasets(lower(name));
 	}
 
 	stats := &SnapshotStats{GeneratedAt: generatedAt}
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM datasets`).Scan(&stats.DatasetCount); err != nil {
+	if err := checkDB.QueryRowContext(ctx, `SELECT count(*) FROM datasets`).Scan(&stats.DatasetCount); err != nil {
 		return nil, fmt.Errorf("count datasets: %w", err)
 	}
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM documents`).Scan(&stats.DocumentCount); err != nil {
+	if err := checkDB.QueryRowContext(ctx, `SELECT count(*) FROM documents`).Scan(&stats.DocumentCount); err != nil {
 		return nil, fmt.Errorf("count documents: %w", err)
 	}
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM chunks`).Scan(&stats.ChunkCount); err != nil {
+	if err := checkDB.QueryRowContext(ctx, `SELECT count(*) FROM chunks`).Scan(&stats.ChunkCount); err != nil {
 		return nil, fmt.Errorf("count chunks: %w", err)
 	}
-	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM chunks_vec`).Scan(&stats.VecCount); err != nil {
+	if err := checkDB.QueryRowContext(ctx, `SELECT count(*) FROM chunks_vec`).Scan(&stats.VecCount); err != nil {
 		return nil, fmt.Errorf("count chunks_vec: %w", err)
 	}
 

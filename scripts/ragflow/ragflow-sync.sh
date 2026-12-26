@@ -39,10 +39,24 @@ echo ">>> Avvio Job K8s ${JOB_NAME} da CronJob/${CRONJOB_NAME}..."
 kubectl create job -n "${NAMESPACE}" --from="cronjob/${CRONJOB_NAME}" "${JOB_NAME}"
 
 echo ">>> Attesa completamento Job ${JOB_NAME} (timeout 300s)..."
-if kubectl wait -n "${NAMESPACE}" --for=condition=complete --timeout=300s "job/${JOB_NAME}"; then
-  echo ">>> Job ${JOB_NAME} completato con successo."
-else
-  echo ">>> ERRORE: Job ${JOB_NAME} non completato. Log:" >&2
+JOB_DONE=0
+for _ in $(seq 1 150); do
+  SUCCEEDED="$(kubectl get job -n "${NAMESPACE}" "${JOB_NAME}" -o jsonpath='{.status.succeeded}' 2>/dev/null || echo 0)"
+  FAILED="$(kubectl get job -n "${NAMESPACE}" "${JOB_NAME}" -o jsonpath='{.status.failed}' 2>/dev/null || echo 0)"
+  if [[ "${SUCCEEDED:-0}" -ge 1 ]]; then
+    JOB_DONE=1
+    echo ">>> Job ${JOB_NAME} completato con successo."
+    break
+  fi
+  if [[ "${FAILED:-0}" -ge 1 ]]; then
+    echo ">>> ERRORE: Job ${JOB_NAME} fallito. Log:" >&2
+    kubectl logs -n "${NAMESPACE}" "job/${JOB_NAME}" --all-containers=true >&2 || true
+    exit 1
+  fi
+  sleep 2
+done
+if [[ "${JOB_DONE}" -ne 1 ]]; then
+  echo ">>> ERRORE: Timeout attesa Job ${JOB_NAME}. Log:" >&2
   kubectl logs -n "${NAMESPACE}" "job/${JOB_NAME}" --all-containers=true >&2 || true
   exit 1
 fi
