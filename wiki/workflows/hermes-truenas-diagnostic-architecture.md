@@ -29,9 +29,9 @@ provenance:
 # Architettura: Raccolta Dati e Diagnosi Agentica TrueNAS su Hermes
 
 > [!NOTE]
-> **Stato (`2026-12-27`, rev. 2):** **Design Target post Red-Team**, istanza TrueNAS del pattern [[hermes-external-monitor-pattern]] (`draft`). Implementazione in due piani sequenziali: **Piano A** [[hermes-external-monitor-foundation]] (piattaforma, comportamento invariato) → **Piano B** [[hermes-truenas-agentic-diagnostics]] (rev. 3, funzionalità TrueNAS v2).
-> - **Già attivo:** Strato 1 deterministico (`homelab-executor` HTTP RO + Bearer, Bifrost `executor_ro`, profilo `telegram-ro` con i 2 cron `--no-agent`) su `mcp-host` (`10.10.20.10`), da [[hermes-truenas-sync-flood-monitor]].
-> - **Target rev. 2:** Hermes Profile Distribution da Git, identità `diag-ro`/`executor-ro`, sensore Schema v2 con redazione, backup indipendente da TrueNAS, Strato 2 agentico con note append-only.
+> **Stato (`2026-12-27`, rev. 2):** **Design Target post Red-Team**, istanza TrueNAS del pattern [[hermes-external-monitor-pattern]] (`draft`). Implementazione in due piani sequenziali: **Piano A** [[hermes-external-monitor-foundation]] (**completato e archiviato il `2026-12-27`**) → **Piano B** [[hermes-truenas-agentic-diagnostics]] (rev. 3, funzionalità TrueNAS v2).
+> - **Già attivo (post Piano A):** Strato 1 deterministico su `mcp-host` (`10.10.20.10`), `homelab-executor` 1.2 (`executor-ro`, `http_surface`, `tmpfs /home/executor-ro`), identità TrueNAS `diag-ro` senza password + wrapper root `/mnt/stripe/diag-bin/truenas-diag-root-probe`, `hermes-main` pinnato per `RepoDigest`, Profile Distribution GitOps `telegram-ro` (`deploy-telegram-ro.sh`, `diag/truenas/`, `diag/.diag.lock`, 16 `agent.disabled_toolsets`, `platform_toolsets.cron: []`), backup L1 su SATA `scsi1` + `vzdump` settimanale `local-sata-dump` senza `.env`.
+> - **Target residuo (Piano B):** sensore Schema v2 con redazione (estensione wrapper a Docker + journal 35m), nuove regole v2, WARN streak + `signature.txt`, MCP `history`/`notes`, Strato 2 agentico (`anomaly-analyst`, `daily-analyst`, skill `lab-topology`/`truenas-diag`).
 > Le sezioni marcate *(target)* descrivono lo stato a piano completato.
 
 ---

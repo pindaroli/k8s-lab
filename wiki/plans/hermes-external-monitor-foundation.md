@@ -1,9 +1,10 @@
 ---
 title: "Piano A: Fondazione Hermes External Monitor (Profile Distribution, motore generico, identità RO, backup indipendente)"
 type: plan
-status: active
+status: archived
 revision: 2
-certified_for_ai: true
+certified_for_ai: false
+completed_at: "2026-12-27"
 created_at: 2026-12-27
 last_updated: 2026-12-27
 tags:
@@ -258,8 +259,9 @@ tests/                   # fixture + test differenziali e di regressione (non di
 | Digest executor pre-A2 | `ghcr.io/pindaroli/homelab-executor@sha256:5fd7fae4c1324c046997ca0b83fb235541ddd4d5c111531511f8143a207e47bd` (verificato live `2026-12-27`) |
 | RepoDigest `hermes-main` | `nousresearch/hermes-agent@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0` (verificato live `2026-12-27`) |
 | Capability Hermes `v1.0.8` | Verificate su codice (`2026-12-27`): `script:` risolve sottocartelle ma con `sys.path[0]` locale (scelti wrapper piatti); `install`/`update` da `:ro` OK (richiede `-u hermes`); `_merge_dir` su `scripts/` non rimuove orfani (gestito in `deploy-telegram-ro.sh`); job noti preservati `scheduled`, nuovi `paused` |
-| Digest executor post-A2 | `ghcr.io/pindaroli/homelab-executor@sha256:916c58d274eed9c7859577c6d1bccc682317a1a8553553efb4483824aed33a6d` (`1.2`, commit `7f005a7`, verificato live `2026-12-27`) |
-| Esito test differenziale + G4-bis (GA3) | — |
+| Digest executor post-A2 | `ghcr.io/pindaroli/homelab-executor@sha256:916c58d274eed9c7859577c6d1bccc682317a1a8553553efb4483824aed33a6d` (`1.2.38`, commit `7f005a7`, verificato live `2026-12-27`) |
+| Esito test differenziale + G4-bis (GA3) | **13/13 PASS** (`2026-12-27`): tutti i 10 casi G4 byte-identici (`stdout` + `state.json`); caso **G4-bis** (`service:docker:inactive` → rientro → nuovo alert) emette 2 alert vs 1 legacy e rimuove `"service:docker:inactive"` da `diag/truenas/state.json` live al 1° tick sano preservando `reboot:*`/`sync_flood:*`; digest `stdout` + subject/body email byte-identici su snapshot A0; JSON Schema Draft 2020-12 validato su 100/100 record A0 reali (`0` errori); `deploy-telegram-ro.sh --check` = 0 drift, 0 orfani, 0 `uid != 1000` |
+| Deviazioni minori annotate | (1) `schemas/mcp-tools.schema.json`: aggiunta proprietà `http_surface` (necessaria per `additionalProperties: false`); (2) `ansible/inventory.ini`: aggiunto gruppo `[mcp_host]` (`10.10.20.10`); (3) `provision_diag_ro.py`: `user.create` con `home_create: true` passa la directory padre `/mnt/stripe/homes` come richiesto da TrueNAS 27; (4) `deploy-telegram-ro.sh --check`: confronto semantico YAML su `distribution.yaml` (poiché Hermes `write_manifest` aggiunge il timestamp runtime `installed_at`), mantenendo SHA-256 stretto su tutti gli altri file distribuiti; (5) Rsync Task `#1` su TrueNAS verificato tramite trigger manuale (`run_rsync_task` id `1` → `SUCCESS`, 0 `.env`) previa conferma utente |
 
 ---
 

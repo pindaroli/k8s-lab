@@ -30,7 +30,7 @@ provenance:
 >
 > **Allineamento:** riallineato al Piano A **rev. 2** (wrapper `truenas-diag-root-probe` in `/mnt/stripe/diag-bin/`, `diag-ro` senza password nel gruppo `truenas_readonly_administrators`, dati già in `diag/truenas/`, WARN streak/firma/raggruppamento rimandati a B2).
 >
-> **Prerequisito bloccante:** gate GA3 del Piano A in PASS. Il piano va **riletto e rifinito sul codice reale prodotto da A**, poi sottoposto a revisione red-team (skill `consulto-piano`) prima dell'esecuzione.
+> **Prerequisito bloccante:** gate GA3 del Piano A — **SUPERATO (`2026-12-27`, Piano A archiviato)**. Il piano va **riletto e rifinito sul codice reale prodotto da A**, poi sottoposto a revisione red-team (skill `consulto-piano`) prima dell'esecuzione.
 
 ---
 

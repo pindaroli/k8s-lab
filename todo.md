@@ -8,7 +8,6 @@
 <!-- Sezione gestita automaticamente da scripts/wiki/sync_todo.py (SSoT: wiki/plans/) -->
 <!-- BEGIN:AUTO-PLANS -->
 - 🟢 **[ACTIVE]** arrstack-mcp v0.3.0 — Filtri nativi e metadati qBittorrent [[arrstack-mcp-qbt-filter-enrichment]] *(2026-12-27)*
-- 🟢 **[ACTIVE]** Piano A: Fondazione Hermes External Monitor (Profile Distribution, motore generico, identità RO, backup indipendente) [[hermes-external-monitor-foundation]] *(2026-12-27)*
 - 📝 **[DRAFT]** Piano B: Modulo TrueNAS v2 su Hermes External Monitor (Schema v2, regole v2, MCP storico/note, analisi agentica trasversale) [[hermes-truenas-agentic-diagnostics]] *(2026-12-27)*
 - 📝 **[DRAFT]** Piano II: Gestione On-Demand User-Friendly dello Stack RAGFlow su K8s (FULL) [[ragflow-k8s-ondemand-ingestion]] *(2026-12-26)*
 - 📝 **[DRAFT]** Refactoring Alerting Telegram su Supergruppo con Topic Dedicati [[telegram-topic-supergroup-alerting-refactoring]] *(2026-10-26)* — `[0/5]`
