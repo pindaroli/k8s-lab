@@ -2,16 +2,15 @@
 """
 Homelab Executor Server
 Exposes homelab automation tools via:
-1. FastMCP (SSE transport for AI agent integration)
-2. FastAPI REST API (/api/run/{tool_name} and /health)
-3. OpenSSH Server (interactive CLI via go.py)
+1. FastMCP (Streamable HTTP transport at /mcp, stateless_http=True)
+2. FastAPI REST API (/api/tools, /api/run/{tool_name}, and unauthenticated /health)
+3. OpenSSH Server (interactive CLI via go.py, outside this HTTP server)
 """
 
 import asyncio
+import hmac
 import logging
 import os
-import re
-import signal
 import sys
 import time
 from contextlib import asynccontextmanager
@@ -22,6 +21,7 @@ import yaml
 from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from mcp.server.fastmcp import FastMCP
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 # Setup logging
 logging.basicConfig(
@@ -33,6 +33,8 @@ logger = logging.getLogger("homelab-executor")
 
 # Configuration & Paths
 APP_VERSION = os.getenv("APP_VERSION", "1.0.0")
+HTTP_SURFACE = os.getenv("EXECUTOR_HTTP_SURFACE", "readonly").strip().lower()
+SERIALIZED_TOOLS = {"truenas_sync_flood_diag"}
 
 # Determine base repository directory (/app in container, repo root for local dev)
 CONTAINER_APP_DIR = Path("/app")
@@ -47,57 +49,72 @@ MCP_TOOLS_FILE = BASE_DIR / "scripts" / "mcp_tools.yaml"
 # Global state
 active_jobs: int = 0
 active_jobs_lock = asyncio.Lock()
+tool_locks: Dict[str, asyncio.Lock] = {}
 is_draining: bool = False
 loaded_tools: Dict[str, Dict[str, Any]] = {}
 
-# FastMCP setup
-mcp = FastMCP("homelab-executor")
+
+def load_ro_token() -> str:
+    """Load the bearer token for HTTP surfaces (env takes precedence over staged file)."""
+    token = os.getenv("EXECUTOR_RO_TOKEN", "").strip()
+    if token:
+        return token
+    token_file = Path(os.getenv("EXECUTOR_RO_TOKEN_FILE", "/home/executor/.executor_ro_token"))
+    try:
+        if token_file.is_file():
+            return token_file.read_text(encoding="utf-8").strip()
+    except OSError as exc:
+        logger.error("Unable to read token file %s: %s", token_file, exc)
+    return ""
+
+
+def verify_bearer_token(provided: Optional[str]) -> bool:
+    """Constant-time bearer token check (fail-closed if no token is configured)."""
+    expected = load_ro_token()
+    if not expected or not provided:
+        return False
+    return hmac.compare_digest(provided, expected)
+
+
+class BearerAuthMiddleware:
+    """Single ASGI bearer-token gate for all HTTP routes (/api/* and /mcp) except /health."""
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope.get("type") == "http":
+            path = scope.get("path", "")
+            if path != "/health":
+                auth_header = ""
+                for key, value in scope.get("headers") or []:
+                    if key.lower() == b"authorization":
+                        auth_header = value.decode("latin-1").strip()
+                        break
+
+                scheme, _, token = auth_header.partition(" ")
+                if scheme.lower() != "bearer" or not verify_bearer_token(token.strip()):
+                    resp = JSONResponse(status_code=401, content={"detail": "Unauthorized"})
+                    await resp(scope, receive, send)
+                    return
+
+        await self.app(scope, receive, send)
+
+
+# FastMCP setup (stateless Streamable HTTP)
+mcp = FastMCP("homelab-executor", stateless_http=True)
 # Allow all hosts / disable DNS rebinding checks behind reverse proxy (Traefik)
 if hasattr(mcp.settings, "transport_security") and mcp.settings.transport_security:
     mcp.settings.transport_security.enable_dns_rebinding_protection = False
     mcp.settings.transport_security.allowed_hosts = ["*"]
 
 
-async def execute_tool(tool_name: str, params: Dict[str, Any]) -> Dict[str, Any]:
-    """Execute an automation tool asynchronously via subprocess."""
-    global active_jobs, is_draining
-
-    if is_draining:
-        return {
-            "tool": tool_name,
-            "status": "error",
-            "returncode": -1,
-            "stdout": "",
-            "stderr": "Server is in draining state for shutdown/maintenance. Requests rejected.",
-            "duration_seconds": 0.0,
-        }
-
-    if tool_name not in loaded_tools:
-        return {
-            "tool": tool_name,
-            "status": "error",
-            "returncode": -1,
-            "stdout": "",
-            "stderr": f"Tool '{tool_name}' is not recognized.",
-            "duration_seconds": 0.0,
-        }
-
-    tool_def = loaded_tools[tool_name]
+def build_tool_command(tool_def: Dict[str, Any], params: Dict[str, Any]) -> List[str]:
+    """Build subprocess argv list from a tool definition and input parameters."""
     tool_type = tool_def.get("type", "bash")
     rel_path = tool_def.get("path", "")
     script_path = BASE_DIR / rel_path
 
-    if not script_path.exists():
-        return {
-            "tool": tool_name,
-            "status": "error",
-            "returncode": -1,
-            "stdout": "",
-            "stderr": f"Script file not found: {script_path}",
-            "duration_seconds": 0.0,
-        }
-
-    # Build command
     if tool_type == "python":
         cmd = ["python3", str(script_path)]
     elif tool_type == "bash":
@@ -107,7 +124,6 @@ async def execute_tool(tool_name: str, params: Dict[str, Any]) -> Dict[str, Any]
     else:
         cmd = [str(script_path)]
 
-    # Process CLI mapping
     cli_mapping = tool_def.get("cli_mapping", {})
     ansible_mapping = tool_def.get("ansible_mapping", {})
 
@@ -118,7 +134,6 @@ async def execute_tool(tool_name: str, params: Dict[str, Any]) -> Dict[str, Any]
             bind = arg.get("bind")
 
             if arg_type == "positional":
-                # Check for template replacement {{ var }}
                 pos_val = flag
                 for k, v in params.items():
                     pos_val = pos_val.replace(f"{{{{ {k} }}}}", str(v)).replace(f"{{{{{k}}}}}", str(v))
@@ -132,7 +147,7 @@ async def execute_tool(tool_name: str, params: Dict[str, Any]) -> Dict[str, Any]
                 if val is not None and val != "":
                     cmd.extend([flag, str(val)])
 
-            elif arg_type == "flag":
+            elif arg_type in ("flag", "boolean_flag"):
                 val = params.get(bind) if bind else None
                 if bool(val) is True:
                     cmd.append(flag)
@@ -146,11 +161,30 @@ async def execute_tool(tool_name: str, params: Dict[str, Any]) -> Dict[str, Any]
                 cmd.extend(["-l", str(limit)])
 
     else:
-        # Default parameter behavior
         if params.get("dry_run") is True:
             cmd.append("--dry-run")
 
-    # Environment
+    return cmd
+
+
+async def _run_tool_subprocess(tool_name: str, tool_def: Dict[str, Any], params: Dict[str, Any]) -> Dict[str, Any]:
+    """Execute an automation tool subprocess with timeout and draining checks."""
+    global active_jobs
+
+    rel_path = tool_def.get("path", "")
+    script_path = BASE_DIR / rel_path
+    if not script_path.exists():
+        return {
+            "tool": tool_name,
+            "status": "error",
+            "returncode": -1,
+            "stdout": "",
+            "stderr": f"Script file not found: {script_path}",
+            "duration_seconds": 0.0,
+        }
+
+    cmd = build_tool_command(tool_def, params)
+
     env = os.environ.copy()
     env["PYTHONPATH"] = str(BASE_DIR)
     env["SOPS_AGE_KEY_FILE"] = os.getenv(
@@ -158,6 +192,8 @@ async def execute_tool(tool_name: str, params: Dict[str, Any]) -> Dict[str, Any]
     )
     env["ANSIBLE_CONFIG"] = str(BASE_DIR / "ansible" / "ansible.cfg")
     env["PYTHONUNBUFFERED"] = "1"
+    # Do not pass the HTTP bearer token into child scripts
+    env.pop("EXECUTOR_RO_TOKEN", None)
 
     timeout = tool_def.get("timeout_seconds", 60)
     start_time = time.time()
@@ -218,7 +254,40 @@ async def execute_tool(tool_name: str, params: Dict[str, Any]) -> Dict[str, Any]
             active_jobs -= 1
 
 
-def register_mcp_tool(tool_def: Dict[str, Any]):
+async def execute_tool(tool_name: str, params: Dict[str, Any]) -> Dict[str, Any]:
+    """Execute an automation tool asynchronously, serializing configured tools."""
+    if is_draining:
+        return {
+            "tool": tool_name,
+            "status": "error",
+            "returncode": -1,
+            "stdout": "",
+            "stderr": "Server is in draining state for shutdown/maintenance. Requests rejected.",
+            "duration_seconds": 0.0,
+        }
+
+    if tool_name not in loaded_tools:
+        return {
+            "tool": tool_name,
+            "status": "error",
+            "returncode": -1,
+            "stdout": "",
+            "stderr": f"Tool '{tool_name}' is not recognized.",
+            "duration_seconds": 0.0,
+        }
+
+    tool_def = loaded_tools[tool_name]
+    if tool_name in SERIALIZED_TOOLS:
+        lock = tool_locks.setdefault(tool_name, asyncio.Lock())
+        if lock.locked():
+            logger.info("Tool '%s' already running; serializing request", tool_name)
+        async with lock:
+            return await _run_tool_subprocess(tool_name, tool_def, params)
+
+    return await _run_tool_subprocess(tool_name, tool_def, params)
+
+
+def register_mcp_tool(tool_def: Dict[str, Any]) -> None:
     """Dynamically registers an MCP tool on FastMCP."""
     name = tool_def["name"]
     desc = tool_def.get("description", "")
@@ -269,8 +338,9 @@ def register_mcp_tool(tool_def: Dict[str, Any]):
     logger.debug("Registered MCP tool: %s", name)
 
 
-def load_tools_catalog():
-    """Loads and registers tools from scripts/mcp_tools.yaml."""
+def load_tools_catalog() -> None:
+    """Loads and registers tools from scripts/mcp_tools.yaml according to HTTP_SURFACE."""
+    loaded_tools.clear()
     if not MCP_TOOLS_FILE.exists():
         logger.error("mcp_tools.yaml not found at: %s", MCP_TOOLS_FILE)
         return
@@ -279,6 +349,7 @@ def load_tools_catalog():
         data = yaml.safe_load(f)
 
     tools = data.get("tools", [])
+    skipped_ro = 0
     for tool_def in tools:
         name = tool_def.get("name")
         if not name:
@@ -286,23 +357,42 @@ def load_tools_catalog():
         # Security Guardrail: Never expose update_homelab_executor via remote MCP or REST
         if name == "update_homelab_executor":
             continue
+        if HTTP_SURFACE == "readonly" and bool(tool_def.get("read_only", False)) is not True:
+            skipped_ro += 1
+            continue
 
         loaded_tools[name] = tool_def
         register_mcp_tool(tool_def)
 
-    logger.info("Loaded %d tools from %s", len(loaded_tools), MCP_TOOLS_FILE)
+    logger.info(
+        "Loaded %d tools from %s (surface=%s, skipped_non_ro=%d)",
+        len(loaded_tools),
+        MCP_TOOLS_FILE,
+        HTTP_SURFACE,
+        skipped_ro,
+    )
 
 
-# Lifespan management for graceful drain
+# Load catalog and build Streamable HTTP app BEFORE lifespan runs so mcp.session_manager exists
+load_tools_catalog()
+mcp_http_app = mcp.streamable_http_app()
+
+
+# Lifespan management for FastMCP session manager + graceful drain
 @asynccontextmanager
 async def app_lifespan(app: FastAPI):
     global is_draining
-    logger.info("Homelab Executor starting up (Version: %s)...", APP_VERSION)
-    load_tools_catalog()
-    yield
+    logger.info(
+        "Homelab Executor starting up (Version: %s, surface: %s, tools: %d, ro_token_configured: %s)...",
+        APP_VERSION,
+        HTTP_SURFACE,
+        len(loaded_tools),
+        bool(load_ro_token()),
+    )
+    async with mcp.session_manager.run():
+        yield
     logger.info("Initiating graceful shutdown drain. Active jobs: %d", active_jobs)
     is_draining = True
-    # Wait for active jobs to complete (up to 60s)
     drain_timeout = 60
     start = time.time()
     while active_jobs > 0 and (time.time() - start) < drain_timeout:
@@ -318,10 +408,13 @@ app = FastAPI(
     lifespan=app_lifespan,
 )
 
+# Single bearer-token middleware guarding /api/* and /mcp (exempting only /health)
+app.add_middleware(BearerAuthMiddleware)
+
 
 @app.get("/health")
 async def health():
-    """Health check endpoint for Docker and Traefik."""
+    """Health check endpoint for Docker and Traefik (unauthenticated)."""
     status = "draining" if is_draining else "healthy"
     status_code = 503 if is_draining else 200
     return JSONResponse(
@@ -329,6 +422,7 @@ async def health():
         content={
             "status": status,
             "version": APP_VERSION,
+            "surface": HTTP_SURFACE,
             "draining": is_draining,
             "active_jobs": active_jobs,
         },
@@ -337,7 +431,7 @@ async def health():
 
 @app.get("/api/tools")
 async def list_tools():
-    """List all available automation tools."""
+    """List all automation tools exposed on this HTTP surface."""
     return {
         "count": len(loaded_tools),
         "tools": [
@@ -345,6 +439,7 @@ async def list_tools():
                 "name": name,
                 "description": t.get("description", ""),
                 "type": t.get("type", ""),
+                "read_only": bool(t.get("read_only", False)),
                 "parameters": t.get("parameters", {}),
             }
             for name, t in loaded_tools.items()
@@ -367,8 +462,8 @@ async def run_tool_api(tool_name: str, payload: Dict[str, Any] = Body(default={}
     return result
 
 
-# Mount FastMCP SSE App at root
-app.mount("/", mcp.sse_app())
+# Mount FastMCP Streamable HTTP app at root (serves POST/GET/DELETE /mcp without redirect)
+app.mount("/", mcp_http_app)
 
 if __name__ == "__main__":
     import uvicorn

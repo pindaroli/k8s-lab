@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: homelab-executor-tokens
+    namespace: mcp-system
+type: Opaque
+stringData:
+    EXECUTOR_RO_TOKEN: ENC[AES256_GCM,data:u/vklOrRAJXbuRag+J7i+gDyHkM1L/dL7gVhnyBWPGKoDWqQKI9nbcxwkTZJDNUqkMTtzRaT1KsVPdk4BI19Lw==,iv:kVYamOaSxucnp5Jxk6kHJkN8W3O45/5dCwcZmN7Zz+A=,tag:c3H4/UaFtHhCCUKErXu6xQ==,type:str]
+sops:
+    age:
+        - recipient: age1x5pmv4jqhp99mzt089nrm4wn8cd6y4vlt88n8mq0xe30wngasuaqxl4ytl
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBQV0dXOFhjNUQ3RHBhRkho
+            SmpseC81R2VZblNKZ0t0YndzcW5LWmIyN1hFCjNiUmw2MmZiOHdzSStOWUlxZjJS
+            REVMOFBWdXNlaWtzbWo0L2E4WUNWaDQKLS0tIDJjc00wQUh6a1hDRWdhakY3QkVP
+            RjFGNGVTMGRHTDZpUUxJMnJiTkpaRmMKPczzicBf58gVXG3IYcpEj18x7/ficzqG
+            jHT/1/szV4oBj8FP54jr6bBAQSJvlFoh0uxqrKgaT0v2g9MQoXgqqQ==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-12-27T03:32:43Z"
+    mac: ENC[AES256_GCM,data:Xml1bC4FCy/aCjb1/1ar0UgxGacgMwJ9w0lHLws/+TX7nJ3GiKkT9XWly25GzPpGAY73a4Xj04KZb1mnnVmIedx1kNzNWLSwdtAAMZ04SeuNu4MK32NhczcpEb6RVDH8oQWURHOeE+88ENxV8tMTPntGo17q2CBnkRmhNsc1GgA=,iv:I7BuV+JIQ89tNcKtPdTA7Jq+JTfI9PQYh9rMUpU5m0U=,tag:Ik+cqEi/MHVPu8lHKOkZFQ==,type:str]
+    encrypted_regex: ^(data|stringData|password|secret|token|key|apiKey|client.*)$
+    version: 3.12.2

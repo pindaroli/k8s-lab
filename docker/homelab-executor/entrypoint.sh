@@ -62,6 +62,11 @@ if [ -d "$HOST_SECRETS_DIR" ]; then
         install -o executor -g executor -m 0600 "$HOST_SECRETS_DIR/keys.txt" /home/executor/.config/sops/age/keys.txt
         echo "  -> Installed age keys.txt"
     fi
+
+    if [ -f "$HOST_SECRETS_DIR/executor_ro_token" ]; then
+        install -o executor -g executor -m 0400 "$HOST_SECRETS_DIR/executor_ro_token" /home/executor/.executor_ro_token
+        echo "  -> Installed executor_ro_token (0400)"
+    fi
 else
     echo "[WARN] Host secrets directory $HOST_SECRETS_DIR does not exist. Running in unauthenticated mode."
 fi
