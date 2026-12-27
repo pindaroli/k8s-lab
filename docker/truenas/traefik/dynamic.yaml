@@ -104,6 +104,18 @@ http:
             sans:
               - "*.pindaroli.org"
 
+    jellyfin-internal-https:
+      rule: "Host(`jellyfin-internal.pindaroli.org`)"
+      entryPoints:
+        - websecure
+      service: jellyfin-svc
+      tls:
+        certResolver: cloudflare
+        domains:
+          - main: "pindaroli.org"
+            sans:
+              - "*.pindaroli.org"
+
     dozzle-https:
       rule: "Host(`dozzle.pindaroli.org`)"
       entryPoints:
