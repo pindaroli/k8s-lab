@@ -640,6 +640,7 @@ services:
     volumes:
       - /opt/hermes/HermesMain:/opt/data
       - /opt/hermes/common:/opt/data/common
+      - /opt/hermes/dist:/opt/dist:ro
       - /opt/hermes/bin/kubectl:/usr/local/bin/kubectl:ro
       - /opt/hermes/bin/talosctl:/usr/local/bin/talosctl:ro
       - /opt/mcp-fleet/kubernetes/kubeconfig:/opt/data/.kube/config:ro

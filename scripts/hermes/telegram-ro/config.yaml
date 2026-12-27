@@ -16,6 +16,24 @@ providers:
     models:
       - big-chat
       - deepseek-flash
+agent:
+  disabled_toolsets:
+    - terminal
+    - file
+    - code_execution
+    - browser
+    - delegation
+    - skills
+    - cronjob
+    - memory
+    - web
+    - connections
+    - computer_use
+    - kanban
+    - image_gen
+    - video_gen
+    - tts
+    - session_search
 mcp_servers:
   bifrost_ro:
     url: http://10.10.20.10:4000/mcp
@@ -25,6 +43,7 @@ mcp_servers:
 platform_toolsets:
   telegram:
     - bifrost_ro
+  cron: []
 plugins:
   enabled: []
   disabled:

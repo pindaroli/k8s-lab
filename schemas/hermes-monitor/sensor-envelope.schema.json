@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://k8s-lab.pindaroli.org/schemas/hermes-monitor/sensor-envelope.schema.json",
+  "title": "Hermes External System Monitor — Common Sensor Envelope",
+  "description": "Common sensor envelope for Hermes external monitored systems (TrueNAS, OPNsense, Proxmox, UPS).",
+  "type": "object",
+  "required": [
+    "system",
+    "schema_version",
+    "collected_at",
+    "reachable",
+    "declared_mode",
+    "epoch_id",
+    "sections",
+    "probe_hashes"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "system": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]*$",
+      "description": "Monitored system identifier (e.g. truenas, opnsense, pve-fw)."
+    },
+    "schema_version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Sensor payload schema version (1 for v1 adapter, >=2 for native envelope)."
+    },
+    "collected_at": {
+      "type": "string",
+      "minLength": 10,
+      "description": "ISO-8601 collection timestamp with timezone offset."
+    },
+    "reachable": {
+      "type": "boolean",
+      "description": "Whether the monitored system was reachable by the sensor."
+    },
+    "declared_mode": {
+      "type": "string",
+      "enum": ["FULL", "ECO", "OFF", "UNKNOWN"],
+      "description": "Declared lab operating mode read from OPNsense DNS."
+    },
+    "epoch_id": {
+      "type": ["string", "null"],
+      "description": "Generic boot/session/uptime epoch identifier (e.g. Linux boot_id, OPNsense boottime)."
+    },
+    "sections": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["ok", "ms", "error", "data"],
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "error": {
+            "type": ["string", "null"]
+          },
+          "data": {}
+        }
+      }
+    },
+    "probe_hashes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": ["string", "null"]
+      },
+      "description": "SHA-256 hashes of remote helper scripts/wrappers verified by the sensor."
+    }
+  }
+}

@@ -1,0 +1,42 @@
+name: telegram-ro
+version: "1.0.0"
+description: "Hermes External System Monitor — read-only Telegram profile (TrueNAS module v1)"
+hermes_requires: ">=1.0.8"
+env_requires:
+  - name: TELEGRAM_BOT_TOKEN
+    description: "Dedicated Telegram bot token for telegram-ro profile"
+    required: true
+  - name: TELEGRAM_ALLOWED_USERS
+    description: "Authorized Telegram numeric user IDs"
+    required: true
+  - name: TELEGRAM_HOME_CHANNEL
+    description: "Proactive alert delivery Telegram chat ID"
+    required: true
+  - name: EXECUTOR_RO_TOKEN
+    description: "Bearer token for homelab-executor read-only HTTP surface"
+    required: true
+  - name: BIFROST_API_KEY
+    description: "API key for Bifrost LLM gateway"
+    required: true
+  - name: SMTP_HOST
+    description: "SMTP server hostname for daily digest email"
+    required: true
+  - name: SMTP_PORT
+    description: "SMTP server port"
+    required: true
+  - name: SMTP_USER
+    description: "SMTP username"
+    required: true
+  - name: SMTP_PASS
+    description: "SMTP password"
+    required: true
+  - name: SMTP_FROM
+    description: "Sender email address for daily digest"
+    required: true
+distribution_owned:
+  - SOUL.md
+  - config.yaml
+  - cron
+  - scripts
+  - distribution.yaml
+source: /opt/dist/telegram-ro

@@ -1,22 +1,22 @@
-#!/usr/bin/env python3
-"""Daily 08:00 TrueNAS sync-flood digest (runs under Hermes cron --no-agent).
+"""Daily 08:00 TrueNAS sync-flood digest (1:1 port of legacy digest, with --now support).
 
-Prints a concise summary to stdout (for Telegram delivery) and sends the full
-digest via SMTP email using credentials from HERMES_HOME/.env.
+Reads monthly history transparently via `common.envelope.normalize_record`, acquires
+the shared profile lock `diag/.diag.lock`, prints Telegram summary to stdout, and
+sends the full SMTP digest email.
 """
 
 from __future__ import annotations
 
-import argparse
 import datetime as dt
 from email.message import EmailMessage
-import json
 import os
 from pathlib import Path
 import smtplib
+from typing import Any
 from zoneinfo import ZoneInfo
 
-HERMES_HOME = Path(os.environ.get("HERMES_HOME") or Path(__file__).resolve().parent.parent)
+from common import diag_io, envelope
+
 TZ = ZoneInfo("Europe/Rome")
 SYNC_FLOOD_CODE = "0x08000800"
 DEFAULT_RECIPIENT = "o.pindaro@gmail.com"
@@ -25,37 +25,6 @@ BASELINE_NOTE = (
     "2026-12-26 18:40 CET (2x16GB Micron A2/B2, VSOC 1.025V, Power Down Disabled, "
     "cpufreq.default_governor=performance, nvme_core.default_ps_max_latency_us=0, BIOS 3645)"
 )
-
-
-def load_dotenv(env_path: Path) -> None:
-    if not env_path.is_file():
-        return
-    for raw in env_path.read_text(encoding="utf-8", errors="replace").splitlines():
-        line = raw.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        k, v = line.split("=", 1)
-        k = k.strip()
-        if k and k not in os.environ:
-            os.environ[k] = v.strip()
-
-
-def load_all_history(state_dir: Path, fixture_history: str | None) -> list[dict]:
-    files = [Path(fixture_history)] if fixture_history else sorted(state_dir.glob("history-*.jsonl"))
-    out: list[dict] = []
-    for p in files:
-        if not p.is_file():
-            continue
-        for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                out.append(json.loads(line))
-            except Exception:
-                continue
-    out.sort(key=lambda r: r.get("timestamp", ""))
-    return out
 
 
 def send_email(subject: str, body: str, recipient: str = DEFAULT_RECIPIENT) -> None:
@@ -82,37 +51,16 @@ def send_email(subject: str, body: str, recipient: str = DEFAULT_RECIPIENT) -> N
             srv.send_message(msg)
 
 
-def fmt_range(vals: list, unit: str = "") -> str:
+def fmt_range(vals: list[Any], unit: str = "") -> str:
     return f"min {min(vals)}{unit} / max {max(vals)}{unit}" if vals else "n/d"
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--state-dir", default=str(HERMES_HOME / "diag"))
-    ap.add_argument("--fixture-history", default=None)
-    ap.add_argument("--force", action="store_true")
-    ap.add_argument("--no-email", action="store_true")
-    args = ap.parse_args()
-
-    load_dotenv(HERMES_HOME / ".env")
-    now = dt.datetime.now(TZ)
-    state_dir = Path(args.state_dir)
-    state_path = state_dir / "state.json"
-
-    state = {}
-    if state_path.is_file():
-        try:
-            state = json.loads(state_path.read_text(encoding="utf-8"))
-        except Exception:
-            state = {}
-
+def build_digest_parts(raw_history: list[dict[str, Any]], now: dt.datetime) -> tuple[str, str, list[str]]:
+    """Build `(email_subject, email_body, telegram_lines_without_email_status)`."""
+    history = [envelope.to_flat_v1(envelope.normalize_record(r, default_system="truenas")) for r in raw_history]
     today_str = now.strftime("%Y-%m-%d")
-    if not args.force and state.get("last_digest_date") == today_str:
-        return 0
-
-    history = load_all_history(state_dir, args.fixture_history)
     cutoff = now - dt.timedelta(hours=24)
-    recent: list[dict] = []
+    recent: list[dict[str, Any]] = []
     last_sf_ts: dt.datetime | None = None
 
     for r in history:
@@ -208,20 +156,6 @@ def main() -> int:
     ]
     full_body = "\n".join(full_lines)
 
-    email_status = "skipped"
-    if not args.no_email:
-        try:
-            send_email(subject, full_body)
-            email_status = "OK"
-        except Exception as exc:
-            email_status = f"ERRORE: {exc}"
-
-    state["last_digest_date"] = today_str
-    state_dir.mkdir(parents=True, exist_ok=True)
-    tmp_path = state_path.with_suffix(".json.tmp")
-    tmp_path.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp_path, state_path)
-
     tg_lines = [
         f"📊 [TrueNAS Digest 24h] {today_str} — Giorno {days_clean}/7 senza sync flood",
         f"Run: {total_runs} | Down: {down_runs} | Off atteso: {expected_off_runs} | Err sensore: {collector_err_runs}",
@@ -229,11 +163,50 @@ def main() -> int:
         f"Tctl: {fmt_range(tctls, '°C')} | NVMe: {fmt_range(nvmes, '°C')}",
         f"Vcore: {fmt_range(vcores, 'V')} | MemAvail: {fmt_range(mem_pcts, '%')}",
         f"ZFS: {latest.get('zpool_status_x', 'n/d')} | EDAC: {latest.get('edac_ce')}/{latest.get('edac_ue')} | Mode: {latest.get('declared_mode', 'n/d')}",
-        f"Email: {email_status}",
     ]
-    print("\n".join(tg_lines))
-    return 0 if email_status in ("OK", "skipped") else 1
+    return subject, full_body, tg_lines
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+def run_digest(
+    *,
+    state_dir: Path,
+    lock_path: Path,
+    env_path: Path | None = None,
+    fixture_history: str | None = None,
+    force: bool = False,
+    no_email: bool = False,
+    now_iso: str | None = None,
+) -> tuple[int, str, str, str]:
+    """Run daily digest. Returns `(exit_code, telegram_stdout, email_subject, email_body)`."""
+    if env_path is not None:
+        diag_io.load_dotenv(env_path)
+
+    now = dt.datetime.fromisoformat(now_iso).astimezone(TZ) if now_iso else dt.datetime.now(TZ)
+    state_path = state_dir / "state.json"
+    today_str = now.strftime("%Y-%m-%d")
+
+    with diag_io.diag_lock(lock_path, exclusive=False):
+        state = diag_io.load_state(state_path)
+        if not force and state.get("last_digest_date") == today_str:
+            return 0, "", "", ""
+        raw_history = diag_io.load_all_history(state_dir, fixture_history)
+
+    subject, full_body, tg_lines = build_digest_parts(raw_history, now)
+
+    email_status = "skipped"
+    if not no_email:
+        try:
+            send_email(subject, full_body)
+            email_status = "OK"
+        except Exception as exc:
+            email_status = f"ERRORE: {exc}"
+
+    with diag_io.diag_lock(lock_path, exclusive=True):
+        fresh_state = diag_io.load_state(state_path)
+        fresh_state["last_digest_date"] = today_str
+        diag_io.save_state_atomic(state_path, fresh_state)
+
+    tg_lines.append(f"Email: {email_status}")
+    tg_text = "\n".join(tg_lines)
+    rc = 0 if email_status in ("OK", "skipped") else 1
+    return rc, tg_text, subject, full_body
