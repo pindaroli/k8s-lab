@@ -1,0 +1,5 @@
+# OpenSSH Client Configuration for executor-ro (read-only HTTP sensor identity)
+Host 10.10.20.50
+    User diag-ro
+    IdentityFile ~/.ssh/id_ed25519
+    IdentitiesOnly yes

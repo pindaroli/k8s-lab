@@ -369,6 +369,7 @@ tools:
     type: "python"
     path: "scripts/truenas/collect_truenas_diag.py"
     read_only: true
+    http_surface: true
     async_capable: false
     executionType: "direct"
     taskOptions:

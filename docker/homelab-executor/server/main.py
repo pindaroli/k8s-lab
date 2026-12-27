@@ -59,7 +59,7 @@ def load_ro_token() -> str:
     token = os.getenv("EXECUTOR_RO_TOKEN", "").strip()
     if token:
         return token
-    token_file = Path(os.getenv("EXECUTOR_RO_TOKEN_FILE", "/home/executor/.executor_ro_token"))
+    token_file = Path(os.getenv("EXECUTOR_RO_TOKEN_FILE", "/home/executor-ro/.executor_ro_token"))
     try:
         if token_file.is_file():
             return token_file.read_text(encoding="utf-8").strip()
@@ -349,7 +349,7 @@ def load_tools_catalog() -> None:
         data = yaml.safe_load(f)
 
     tools = data.get("tools", [])
-    skipped_ro = 0
+    skipped_surface = 0
     for tool_def in tools:
         name = tool_def.get("name")
         if not name:
@@ -357,19 +357,22 @@ def load_tools_catalog() -> None:
         # Security Guardrail: Never expose update_homelab_executor via remote MCP or REST
         if name == "update_homelab_executor":
             continue
-        if HTTP_SURFACE == "readonly" and bool(tool_def.get("read_only", False)) is not True:
-            skipped_ro += 1
+        if HTTP_SURFACE == "readonly" and not (
+            bool(tool_def.get("read_only", False)) is True
+            and bool(tool_def.get("http_surface", False)) is True
+        ):
+            skipped_surface += 1
             continue
 
         loaded_tools[name] = tool_def
         register_mcp_tool(tool_def)
 
     logger.info(
-        "Loaded %d tools from %s (surface=%s, skipped_non_ro=%d)",
+        "Loaded %d tools from %s (surface=%s, skipped_non_http_ro=%d)",
         len(loaded_tools),
         MCP_TOOLS_FILE,
         HTTP_SURFACE,
-        skipped_ro,
+        skipped_surface,
     )
 
 

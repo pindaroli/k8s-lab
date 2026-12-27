@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: truenas-diag-ro
+    namespace: mcp-system
+type: Opaque
+stringData:
+    DIAG_RO_SSH_PRIVATE_KEY: ENC[AES256_GCM,data:nSwW6LKFRGGu88EjbVYmYpe6bgH5+jmNpbfoOCXzYYvGFMiVmv7HZdMBm41V9f1d+yj+4zN97TLy2KbYBCDiAm5gVShTMf/daQRg3h6qOmpDy0LqHxmF0BaEJq2vtOVp9kA14ELtWvYvqPsJAE/kOelttPH4AqbXqrNRicWf81SAEi2g/2VfVmxLedPAsqhZhMON4hgB6gvnaEp7pioGOeVWV1ZmSPu9wmI1hl6TGMAt0XW7vj3LI8ltXXM30tbVnl/CcK39f8Y4nf+xHBkswX8RuNfrzN3rDP9c24EcKrfDlB9UaicZHAsS0zCmP3ujM+lL08jSZqDr0EDW48Zfye8X6V7ISslfm4MBxOAQzx6//Hv2+oeT8978nPnQO1lBdBSa9IvhF92+yyPohl7I2+B9lTmGF2d+ljqn3fxH70jhhr7JDfqLw9ul9vu8SY4ZK6Xj1MnEq7R9I5F+0jDbVbXP3bdxAITBA4C7DZCGpiUDoSTwjhE30kaECM+g74V5ZYWvoFPcyBBUc1k7u+Z7yF9aIiBzeD38gg1k,iv:NhmmXxsyAn7UsN6TQCjR+gfJvH6kTkrbwp/0Kvh7Quw=,tag:fL0EVXE57u+7QONODVwKng==,type:str]
+    DIAG_RO_SSH_PUBLIC_KEY: ENC[AES256_GCM,data:TncaIBHXFZjD5VMdl3Fh8j2PZTNb7zfuQI9gBVbrJBy4nKEmMVEbxVcOrRfauvhijD124vmpWFrb1MLjYaBKGtMl3G+90bh3PB95itPdDGAuUUyuPorljxFnXf39k1zGhQ==,iv:jRpLcre02PDRP0TfC29ARuUxy5MIGLbbaH1S8uttXu4=,tag:2T7kE4z/1RfnxFHpC+vDlQ==,type:str]
+sops:
+    age:
+        - recipient: age1x5pmv4jqhp99mzt089nrm4wn8cd6y4vlt88n8mq0xe30wngasuaqxl4ytl
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBHaXdsbFM3U09pYmtZYklG
+            YmZxVTRQRWtDRkFmQ1NabnhzbVBMcElXQmpZCmpHKzY3aG5MeVc4NFp1K3A3cVlU
+            RE5SOEJ2bi9SVUlsK1VJMTBHV0dXRFUKLS0tIGx0WWNPOWhHYkpRYzBYZmV4S2Q3
+            blBVWnBCNm1FQTJPcllBTGZ4YzNXQnMKkYFDl1rlZyCxbUZbnpPvsYroTdPoOGD6
+            RC3AQcPyXsF4zJstFXtJPXeJOnGy9ydZx74HaxAE9t58DNEscjtjWg==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-12-27T19:31:54Z"
+    mac: ENC[AES256_GCM,data:33+b2+5aMEphDQTQj2iT8JAW88sNUDOcPpYIk82WJXTSKfUmIUkaqzEetDt50TIq/14LH1jtSeC7k5FzhlUm644BdJp10onepCFSVo9p/4NPYFm+6SQDI4TFUexbnbzJw+D0zh5crkVeNyN2wuKE5n0LZJql17Q18rUm1yiARsY=,iv:k/WOkeAWQzdc86x0900OYgdp1dlbk3sqYGbU+XCl5I0=,tag:aDg9lgcDkkXJ3f2wpWn3xw==,type:str]
+    encrypted_regex: ^(data|stringData|password|secret|token|key|apiKey|client.*)$
+    version: 3.12.2

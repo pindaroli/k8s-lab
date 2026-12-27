@@ -67,6 +67,10 @@
           "read_only": {
             "type": "boolean"
           },
+          "http_surface": {
+            "type": "boolean",
+            "description": "Espone il tool sulle superfici HTTP/MCP dell'executor (richiede read_only: true)"
+          },
           "async_capable": {
             "type": "boolean"
           },

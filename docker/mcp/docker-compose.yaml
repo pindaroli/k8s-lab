@@ -495,6 +495,7 @@ services:
       - /tmp
       - /run
       - /home/executor
+      - /home/executor-ro
     volumes:
       - /opt/mcp-fleet/secrets/host-secrets:/run/host-secrets:ro
       - /opt/mcp-fleet/secrets/host_keys:/etc/ssh/host_keys:ro

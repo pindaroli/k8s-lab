@@ -13,6 +13,10 @@ mkdir -p /home/executor/.ssh /home/executor/.config/sops/age /home/executor/.ans
 chown -R executor:executor /home/executor
 chmod 0700 /home/executor /home/executor/.ssh /home/executor/.config /home/executor/.config/sops /home/executor/.config/sops/age /home/executor/.ansible
 
+mkdir -p /home/executor-ro/.ssh
+chown -R executor-ro:executor-ro /home/executor-ro
+chmod 0700 /home/executor-ro /home/executor-ro/.ssh
+
 # 2. Secret staging from /run/host-secrets (tmpfs isolation)
 HOST_SECRETS_DIR="/run/host-secrets"
 if [ -d "$HOST_SECRETS_DIR" ]; then
@@ -64,17 +68,35 @@ if [ -d "$HOST_SECRETS_DIR" ]; then
     fi
 
     if [ -f "$HOST_SECRETS_DIR/executor_ro_token" ]; then
-        install -o executor -g executor -m 0400 "$HOST_SECRETS_DIR/executor_ro_token" /home/executor/.executor_ro_token
-        echo "  -> Installed executor_ro_token (0400)"
+        install -o executor-ro -g executor-ro -m 0400 "$HOST_SECRETS_DIR/executor_ro_token" /home/executor-ro/.executor_ro_token
+        echo "  -> Installed executor_ro_token into /home/executor-ro (0400)"
+    fi
+
+    if [ -f "$HOST_SECRETS_DIR/diag_ro_id_ed25519" ]; then
+        install -o executor-ro -g executor-ro -m 0600 "$HOST_SECRETS_DIR/diag_ro_id_ed25519" /home/executor-ro/.ssh/id_ed25519
+        echo "  -> Installed diag_ro_id_ed25519 into /home/executor-ro/.ssh/id_ed25519 (0600)"
+    fi
+
+    if [ -f "$HOST_SECRETS_DIR/known_hosts" ]; then
+        grep -E '(^|,)10\.10\.20\.50([ ,]|$)' "$HOST_SECRETS_DIR/known_hosts" > /home/executor-ro/.ssh/known_hosts || true
+        chown executor-ro:executor-ro /home/executor-ro/.ssh/known_hosts
+        chmod 0644 /home/executor-ro/.ssh/known_hosts
+        echo "  -> Installed filtered known_hosts (10.10.20.50 only) for executor-ro"
     fi
 else
     echo "[WARN] Host secrets directory $HOST_SECRETS_DIR does not exist. Running in unauthenticated mode."
 fi
 
-# Ensure user known_hosts exists
-touch /home/executor/.ssh/known_hosts
+if [ -f /etc/ssh/ssh_config_ro ]; then
+    install -o executor-ro -g executor-ro -m 0600 /etc/ssh/ssh_config_ro /home/executor-ro/.ssh/config
+    echo "  -> Installed /home/executor-ro/.ssh/config (0600)"
+fi
+
+# Ensure user known_hosts exists for both users
+touch /home/executor/.ssh/known_hosts /home/executor-ro/.ssh/known_hosts
 chown executor:executor /home/executor/.ssh/known_hosts
-chmod 0644 /home/executor/.ssh/known_hosts
+chown executor-ro:executor-ro /home/executor-ro/.ssh/known_hosts
+chmod 0644 /home/executor/.ssh/known_hosts /home/executor-ro/.ssh/known_hosts
 
 # 3. Host Key verification
 HOST_KEY_PATH="/etc/ssh/host_keys/ssh_host_ed25519_key"
@@ -114,10 +136,10 @@ echo "[INFO] Starting OpenSSH server..."
 SSHD_PID=$!
 echo "[INFO] OpenSSH server active (PID: $SSHD_PID)"
 
-# 6. Start Uvicorn as executor user in background
-echo "[INFO] Starting FastMCP + FastAPI Uvicorn server as user executor..."
+# 6. Start Uvicorn as dedicated read-only executor-ro user in background
+echo "[INFO] Starting FastMCP + FastAPI Uvicorn server as user executor-ro..."
 cd /app
-gosu executor uvicorn server.main:app --host 0.0.0.0 --port 8000 --timeout-graceful-shutdown 90 &
+gosu executor-ro uvicorn server.main:app --host 0.0.0.0 --port 8000 --timeout-graceful-shutdown 90 &
 UVICORN_PID=$!
 echo "[INFO] Uvicorn server active (PID: $UVICORN_PID)"
 

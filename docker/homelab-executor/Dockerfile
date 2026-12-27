@@ -10,6 +10,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONDONTWRITEBYTECODE=1 \
     APP_VERSION=${APP_VERSION} \
     SOPS_AGE_KEY_FILE=/home/executor/.config/sops/age/keys.txt \
+    EXECUTOR_RO_TOKEN_FILE=/home/executor-ro/.executor_ro_token \
     ANSIBLE_CONFIG=/app/ansible/ansible.cfg
 
 # 1. Install system utilities and dependencies
@@ -47,14 +48,17 @@ RUN ARCH="${TARGETARCH}"; \
     # verify installed binaries \
     sops --version && kubectl version --client && talosctl version --client
 
-# 3. Create executor user and group (UID 1000, GID 1000) with unlocked account for SSH pubkey
+# 3. Create executor (UID 1000, SSH CLI) and executor-ro (UID 1001, HTTP RO) users
 RUN groupadd -g 1000 executor && \
     useradd -u 1000 -g 1000 -m -s /bin/bash executor && \
-    usermod -p '*' executor
+    usermod -p '*' executor && \
+    groupadd -g 1001 executor-ro && \
+    useradd -u 1001 -g 1001 -m -s /usr/sbin/nologin executor-ro
 
 # 4. SSH daemon & client configuration
 COPY docker/homelab-executor/sshd_config /etc/ssh/sshd_config
 COPY docker/homelab-executor/ssh_config /etc/ssh/ssh_config
+COPY docker/homelab-executor/ssh_config_ro /etc/ssh/ssh_config_ro
 
 # 5. Install Python dependencies
 COPY docker/homelab-executor/requirements.txt /tmp/requirements.txt
