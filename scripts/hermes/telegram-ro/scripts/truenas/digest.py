@@ -1,4 +1,4 @@
-"""Daily 08:00 TrueNAS sync-flood digest (1:1 port of legacy digest, with --now support).
+"""Daily 08:00 TrueNAS sync-flood digest (v2: unclean_reboot + failed backups).
 
 Reads monthly history transparently via `common.envelope.normalize_record`, acquires
 the shared profile lock `diag/.diag.lock`, prints Telegram summary to stdout, and
@@ -19,11 +19,12 @@ from common import diag_io, envelope
 
 TZ = ZoneInfo("Europe/Rome")
 SYNC_FLOOD_CODE = "0x08000800"
+CLEAN_RESET_CODES = ("0x00080800", "0x00200800")
 DEFAULT_RECIPIENT = "o.pindaro@gmail.com"
-BASELINE_TS = dt.datetime.fromisoformat("2026-12-26T18:40:00+01:00")
+BASELINE_TS = dt.datetime.fromisoformat("2026-12-27T17:09:37+01:00")
 BASELINE_NOTE = (
-    "2026-12-26 18:40 CET (2x16GB Micron A2/B2, VSOC 1.025V, Power Down Disabled, "
-    "cpufreq.default_governor=performance, nvme_core.default_ps_max_latency_us=0, BIOS 3645)"
+    "2026-12-27 17:09 CET (riavvio post-blocco ~9m22s senza reset reason; "
+    "2x16GB Micron A2/B2, VSOC 1.025V, Power Down Disabled, BIOS 3645)"
 )
 
 
@@ -55,15 +56,45 @@ def fmt_range(vals: list[Any], unit: str = "") -> str:
     return f"min {min(vals)}{unit} / max {max(vals)}{unit}" if vals else "n/d"
 
 
+def _is_unclean_reboot_record(r: dict[str, Any]) -> bool:
+    for a in r.get("anomalies") or []:
+        if isinstance(a, dict) and str(a.get("key") or "").startswith("unclean_reboot:"):
+            return True
+    r0 = (r.get("reset_reasons") or {}).get("0") or ""
+    pbs = r.get("prev_boot_shutdown") if isinstance(r.get("prev_boot_shutdown"), dict) else {}
+    return (
+        bool(r.get("ssh_ok"))
+        and SYNC_FLOOD_CODE not in r0
+        and not any(c in r0 for c in CLEAN_RESET_CODES)
+        and pbs.get("prev_boot_clean_shutdown") is False
+    )
+
+
+def _extract_failed_backups(raw_env: dict[str, Any] | None) -> list[str]:
+    if not raw_env:
+        return []
+    bt = ((raw_env.get("sections") or {}).get("backup_tasks") or {}).get("data") or {}
+    failed: list[str] = []
+    for t in bt.get("tasks") or []:
+        if not isinstance(t, dict) or not t.get("enabled"):
+            continue
+        st = str(t.get("state") or "").upper()
+        if st in ("FAILED", "ERROR"):
+            failed.append(f"{t.get('kind')}#{t.get('id')} {t.get('name')} ({st})")
+    return failed
+
+
 def build_digest_parts(raw_history: list[dict[str, Any]], now: dt.datetime) -> tuple[str, str, list[str]]:
     """Build `(email_subject, email_body, telegram_lines_without_email_status)`."""
-    history = [envelope.to_flat_v1(envelope.normalize_record(r, default_system="truenas")) for r in raw_history]
+    envs = [envelope.normalize_record(r, default_system="truenas") for r in raw_history]
+    history = [envelope.to_flat_v1(e) for e in envs]
     today_str = now.strftime("%Y-%m-%d")
     cutoff = now - dt.timedelta(hours=24)
     recent: list[dict[str, Any]] = []
-    last_sf_ts: dt.datetime | None = None
+    recent_envs: list[dict[str, Any]] = []
+    last_crash_ts: dt.datetime | None = None
 
-    for r in history:
+    for env_item, r in zip(envs, history):
         ts_raw = r.get("timestamp")
         if not ts_raw:
             continue
@@ -72,13 +103,14 @@ def build_digest_parts(raw_history: list[dict[str, Any]], now: dt.datetime) -> t
         except Exception:
             continue
         r0 = (r.get("reset_reasons") or {}).get("0") or ""
-        if r.get("ssh_ok") and SYNC_FLOOD_CODE in r0:
-            if last_sf_ts is None or ts > last_sf_ts:
-                last_sf_ts = ts
+        if (r.get("ssh_ok") and SYNC_FLOOD_CODE in r0) or _is_unclean_reboot_record(r):
+            if last_crash_ts is None or ts > last_crash_ts:
+                last_crash_ts = ts
         if ts >= cutoff:
             recent.append(r)
+            recent_envs.append(env_item)
 
-    ref_ts = last_sf_ts if last_sf_ts is not None else BASELINE_TS
+    ref_ts = last_crash_ts if last_crash_ts is not None else BASELINE_TS
     if ref_ts < BASELINE_TS:
         ref_ts = BASELINE_TS
     days_clean = max(0, (now - ref_ts).days)
@@ -93,6 +125,7 @@ def build_digest_parts(raw_history: list[dict[str, Any]], now: dt.datetime) -> t
 
     boot_ids: list[str] = []
     sync_flood_boots: list[str] = []
+    unclean_boots: list[str] = []
     seen_boots: set[str] = set()
     tctls, nvmes, vcores, mem_pcts, uptimes = [], [], [], [], []
     for r in recent:
@@ -104,6 +137,8 @@ def build_digest_parts(raw_history: list[dict[str, Any]], now: dt.datetime) -> t
             boot_ids.append(bid)
             if SYNC_FLOOD_CODE in ((r.get("reset_reasons") or {}).get("0") or ""):
                 sync_flood_boots.append(r["timestamp"])
+            elif _is_unclean_reboot_record(r):
+                unclean_boots.append(r["timestamp"])
         s = r.get("sensors") or {}
         if s.get("cpu_tctl_c") is not None:
             tctls.append(s["cpu_tctl_c"])
@@ -117,23 +152,38 @@ def build_digest_parts(raw_history: list[dict[str, Any]], now: dt.datetime) -> t
             uptimes.append(r["uptime_sec"])
 
     latest = recent[-1] if recent else (history[-1] if history else {})
+    latest_env = recent_envs[-1] if recent_envs else (envs[-1] if envs else None)
+    failed_backups = _extract_failed_backups(latest_env)
+
     subject = (
         f"[TrueNAS Diag 24h] {today_str} — "
-        f"Giorno {days_clean}/7, {len(sync_flood_boots)} sync flood, {len(boot_ids)} boot, {down_runs} down"
+        f"Giorno {days_clean}/7, {len(sync_flood_boots)} sync flood, {len(unclean_boots)} unclean, "
+        f"{len(boot_ids)} boot, {down_runs} down"
     )
     full_lines = [
         f"Riepilogo diagnostico TrueNAS — ultime 24h ({now.strftime('%Y-%m-%d %H:%M %Z')})",
-        f"Giorno {days_clean} senza sync flood (obiettivo: 7 giorni consecutivi)",
+        f"Giorno {days_clean} senza crash / sync flood (obiettivo: 7 giorni consecutivi)",
         f"Baseline: {BASELINE_NOTE}",
         "",
         f"- Controlli eseguiti: {total_runs} (down: {down_runs}, expected_off: {expected_off_runs}, collector_error: {collector_err_runs})",
         f"- Boot distinti osservati: {len(boot_ids)}",
         f"- Sync flood ({SYNC_FLOOD_CODE}): {len(sync_flood_boots)}",
+        f"- Riavvii non puliti / blocchi: {len(unclean_boots)}",
     ]
     if sync_flood_boots:
         full_lines.append("  Orari rilevamento sync flood:")
         for t in sync_flood_boots:
             full_lines.append(f"  * {t}")
+    if unclean_boots:
+        full_lines.append("  Orari rilevamento unclean reboot:")
+        for t in unclean_boots:
+            full_lines.append(f"  * {t}")
+    if failed_backups:
+        full_lines.append(f"- Backup task abilitati in FAILED/ERROR ({len(failed_backups)}):")
+        for fb in failed_backups:
+            full_lines.append(f"  * {fb}")
+    else:
+        full_lines.append("- Backup task abilitati in FAILED/ERROR: 0")
     full_lines += [
         "",
         "Metriche ultime 24h:",
@@ -157,13 +207,15 @@ def build_digest_parts(raw_history: list[dict[str, Any]], now: dt.datetime) -> t
     full_body = "\n".join(full_lines)
 
     tg_lines = [
-        f"📊 [TrueNAS Digest 24h] {today_str} — Giorno {days_clean}/7 senza sync flood",
+        f"📊 [TrueNAS Digest 24h] {today_str} — Giorno {days_clean}/7 senza crash/sync flood",
         f"Run: {total_runs} | Down: {down_runs} | Off atteso: {expected_off_runs} | Err sensore: {collector_err_runs}",
-        f"Boot: {len(boot_ids)} | Sync flood: {len(sync_flood_boots)} | Uptime max: {round(max(uptimes)/3600, 1) if uptimes else 'n/d'}h",
+        f"Boot: {len(boot_ids)} | Sync flood: {len(sync_flood_boots)} | Unclean: {len(unclean_boots)} | Uptime max: {round(max(uptimes)/3600, 1) if uptimes else 'n/d'}h",
         f"Tctl: {fmt_range(tctls, '°C')} | NVMe: {fmt_range(nvmes, '°C')}",
         f"Vcore: {fmt_range(vcores, 'V')} | MemAvail: {fmt_range(mem_pcts, '%')}",
         f"ZFS: {latest.get('zpool_status_x', 'n/d')} | EDAC: {latest.get('edac_ce')}/{latest.get('edac_ue')} | Mode: {latest.get('declared_mode', 'n/d')}",
     ]
+    if failed_backups:
+        tg_lines.append(f"⚠️ Backup FAILED/ERROR: {', '.join(failed_backups[:4])}")
     return subject, full_body, tg_lines
 
 

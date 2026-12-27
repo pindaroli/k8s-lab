@@ -1,4 +1,4 @@
-"""TrueNAS v1 anomaly rules and Telegram alert formatting (1:1 port of legacy tick)."""
+"""TrueNAS v2 anomaly rules and Telegram alert formatting."""
 
 from __future__ import annotations
 
@@ -8,13 +8,63 @@ from typing import Any
 SYSTEM_NAME = "truenas"
 EXECUTOR_URL = "http://10.10.20.10:8100/executor/api/run/truenas_sync_flood_diag"
 SYNC_FLOOD_CODE = "0x08000800"
+CLEAN_RESET_CODES = ("0x00080800", "0x00200800")
+
+# Verified against scripts/truenas/diag-ro/truenas-diag-root-probe by unit test.
+EXPECTED_ROOT_PROBE_SHA256 = "1ea16ca184480153f60e60293a138153ee4a950a3326fad1723e7c67b5e73c23"
+
+# S5: baselines live here (never in Hermes config.yaml).
+SYSTEMD_FAILED_BASELINE: frozenset[str] = frozenset()
+# R5-3A: empty allowlist by default.
+DOCKER_IGNORED_CONTAINERS: frozenset[str] = frozenset()
+
+RESTART_LOOP_WINDOW_SEC = 3600
+RESTART_LOOP_MIN_DELTA = 3
+ROOT_FS_WARN_PCT = 85
 
 # Keys whose scope is "condition" (cleared from sent_anomaly_keys once healthy)
-CONDITION_KEY_PREFIXES = ("zpool:", "service:", "edac:", "ups:")
+CONDITION_KEY_PREFIXES = (
+    "zpool:",
+    "service:",
+    "edac:",
+    "ups:",
+    "backup:",
+    "container:",
+    "systemd_failed:",
+    "probe_hash:",
+)
 
 
 def is_condition_key(key: str) -> bool:
     return key.startswith(CONDITION_KEY_PREFIXES)
+
+
+def _format_downtime(sec: int | None) -> str:
+    if sec is None:
+        return "n/d"
+    mins, rem = divmod(max(0, int(sec)), 60)
+    hours, mins = divmod(mins, 60)
+    if hours:
+        return f"{hours}h{mins:02d}m{rem:02d}s ({sec}s)"
+    return f"{mins}m{rem:02d}s ({sec}s)"
+
+
+def _parse_ts_epoch(env: dict[str, Any], raw_rec: dict[str, Any]) -> float:
+    ts_raw = env.get("collected_at") or raw_rec.get("timestamp")
+    if isinstance(ts_raw, str) and ts_raw:
+        try:
+            return dt.datetime.fromisoformat(ts_raw).timestamp()
+        except Exception:
+            pass
+    return dt.datetime.now(dt.timezone.utc).timestamp()
+
+
+def _is_clean_oneshot(c: dict[str, Any]) -> bool:
+    return (
+        str(c.get("state") or "").lower() == "exited"
+        and int(c.get("exit_code") or 0) == 0
+        and str(c.get("restart_policy") or "no").lower() == "no"
+    )
 
 
 def evaluate_anomalies(env: dict[str, Any], raw_rec: dict[str, Any], state: dict[str, Any]) -> list[dict[str, Any]]:
@@ -22,7 +72,9 @@ def evaluate_anomalies(env: dict[str, Any], raw_rec: dict[str, Any], state: dict
     boot_id = env.get("epoch_id") or raw_rec.get("boot_id")
     last_boot_id = state.get("last_boot_id")
     r0 = (raw_rec.get("reset_reasons") or {}).get("0") or ""
+    pbs = raw_rec.get("prev_boot_shutdown") if isinstance(raw_rec.get("prev_boot_shutdown"), dict) else {}
 
+    # 1. Reboot / sync flood / unclean reboot (RT3)
     if last_boot_id and boot_id and boot_id != last_boot_id:
         if SYNC_FLOOD_CODE in r0:
             anomalies.append({
@@ -31,6 +83,23 @@ def evaluate_anomalies(env: dict[str, Any], raw_rec: dict[str, Any], state: dict
                 "scope": "epoch",
                 "notify_immediate": True,
                 "msg": f"Nuovo SYNC FLOOD ({SYNC_FLOOD_CODE})! Uptime={raw_rec.get('uptime_human')}. Reset reason: {r0}",
+            })
+        elif (
+            not any(code in r0 for code in CLEAN_RESET_CODES)
+            and pbs.get("prev_boot_clean_shutdown") is False
+        ):
+            dt_str = _format_downtime(pbs.get("estimated_downtime_sec"))
+            anomalies.append({
+                "key": f"unclean_reboot:{boot_id}",
+                "severity": "CRITICAL",
+                "scope": "epoch",
+                "notify_immediate": True,
+                "msg": (
+                    f"Riavvio NON pulito / blocco rilevato! Fermo stimato (journal): {dt_str} | "
+                    f"prev_last={pbs.get('prev_boot_last_ts') or 'n/d'} -> "
+                    f"curr_start={pbs.get('curr_boot_start_ts') or 'n/d'} | "
+                    f"r0={r0 or 'assente'} | uptime={raw_rec.get('uptime_sec')}s"
+                ),
             })
         else:
             anomalies.append({
@@ -41,6 +110,7 @@ def evaluate_anomalies(env: dict[str, Any], raw_rec: dict[str, Any], state: dict
                 "msg": f"Nuovo boot rilevato (non sync flood): {r0 or 'sconosciuto'} | uptime={raw_rec.get('uptime_sec')}s",
             })
 
+    # 2. Core v1 checks
     zps = (raw_rec.get("zpool_status_x") or "").strip()
     if zps and zps != "all pools are healthy":
         anomalies.append({
@@ -80,7 +150,132 @@ def evaluate_anomalies(env: dict[str, Any], raw_rec: dict[str, Any], state: dict
             "msg": f"UPS non in linea (OL): status={ups_status}, carica={(raw_rec.get('ups') or {}).get('battery.charge')}%",
         })
 
-    # WARN (digest-only, not alerted immediately on Telegram)
+    # 3. Backup tasks (R5-1A: enabled only, scope=condition)
+    sections = env.get("sections") or {}
+    bt_data = (sections.get("backup_tasks") or {}).get("data") or {}
+    for task in bt_data.get("tasks") or []:
+        if not isinstance(task, dict) or not task.get("enabled"):
+            continue
+        t_state = str(task.get("state") or "").upper()
+        if t_state in ("FAILED", "ERROR"):
+            kind = task.get("kind") or "task"
+            tid = task.get("id")
+            name = task.get("name") or f"{kind}-{tid}"
+            err = task.get("error") or ""
+            anomalies.append({
+                "key": f"backup:{kind}:{tid}",
+                "severity": "CRITICAL",
+                "scope": "condition",
+                "notify_immediate": True,
+                "msg": f"Backup task {kind} #{tid} (`{name}`) in stato {t_state}: {err[:140]}",
+            })
+
+    # 4. Docker containers (R5-3A + RT3 cumulative restart delta in 1h)
+    dc_data = (sections.get("docker_containers") or {}).get("data") or {}
+    if dc_data.get("docker_ok") is True:
+        now_ts = _parse_ts_epoch(env, raw_rec)
+        restart_hist = state.get("container_restart_history")
+        if not isinstance(restart_hist, dict) or (last_boot_id and boot_id and boot_id != last_boot_id):
+            restart_hist = {}
+        cutoff = now_ts - RESTART_LOOP_WINDOW_SEC
+
+        for c in dc_data.get("items") or []:
+            if not isinstance(c, dict):
+                continue
+            name = str(c.get("name") or "").strip()
+            if not name or name in DOCKER_IGNORED_CONTAINERS:
+                continue
+            cid = str(c.get("id") or "")[:12]
+            c_state = str(c.get("state") or "unknown").lower()
+            health = str(c.get("health") or "").lower()
+            oom = bool(c.get("oom_killed", False))
+            rcount = int(c.get("restart_count") or 0)
+
+            if oom:
+                anomalies.append({
+                    "key": f"container:{name}:oom_killed",
+                    "severity": "CRITICAL",
+                    "scope": "condition",
+                    "notify_immediate": True,
+                    "msg": f"Container `{name}` terminato per OOM (OOMKilled=true).",
+                })
+            if health == "unhealthy":
+                anomalies.append({
+                    "key": f"container:{name}:unhealthy",
+                    "severity": "CRITICAL",
+                    "scope": "condition",
+                    "notify_immediate": True,
+                    "msg": f"Container `{name}` in stato `unhealthy`.",
+                })
+            if c_state != "running" and not _is_clean_oneshot(c):
+                anomalies.append({
+                    "key": f"container:{name}:stopped",
+                    "severity": "CRITICAL",
+                    "scope": "condition",
+                    "notify_immediate": True,
+                    "msg": f"Container `{name}` fermo (state={c_state}, exit_code={c.get('exit_code')}, policy={c.get('restart_policy')}).",
+                })
+
+            # Cumulative restart-loop detection over 1h window for same container ID[:12]
+            samples = restart_hist.get(name) if isinstance(restart_hist.get(name), list) else []
+            kept = [
+                s for s in samples
+                if isinstance(s, list) and len(s) == 3 and s[1] == cid and float(s[0]) >= cutoff and int(s[2]) <= rcount
+            ]
+            if kept:
+                min_prev = min(int(s[2]) for s in kept)
+                if rcount - min_prev >= RESTART_LOOP_MIN_DELTA:
+                    anomalies.append({
+                        "key": f"container:{name}:restart_loop",
+                        "severity": "CRITICAL",
+                        "scope": "condition",
+                        "notify_immediate": True,
+                        "msg": f"Container `{name}` in restart-loop (+{rcount - min_prev} restart in 1h, totale={rcount}).",
+                    })
+            kept.append([now_ts, cid, rcount])
+            restart_hist[name] = kept[-12:]
+
+        state["container_restart_history"] = restart_hist
+
+    # 5. OS health (S5 baseline + root FS warning)
+    os_data = (sections.get("os_health") or {}).get("data") or {}
+    for unit in os_data.get("systemd_failed") or []:
+        if unit and unit not in SYSTEMD_FAILED_BASELINE:
+            anomalies.append({
+                "key": f"systemd_failed:{unit}",
+                "severity": "CRITICAL",
+                "scope": "condition",
+                "notify_immediate": True,
+                "msg": f"Unit systemd fallita fuori baseline: `{unit}`.",
+            })
+
+    root_pct = os_data.get("root_fs_used_pct")
+    if root_pct is not None and int(root_pct) >= ROOT_FS_WARN_PCT:
+        anomalies.append({
+            "key": f"fs_root:{boot_id}",
+            "severity": "WARN",
+            "scope": "epoch",
+            "notify_immediate": False,
+            "msg": f"Spazio filesystem `/` elevato: {root_pct}%.",
+        })
+
+    # 6. Probe hash integrity check (v2 envelopes carrying probe_hashes)
+    probe_hashes = env.get("probe_hashes") or {}
+    if "truenas_diag_root_probe" in probe_hashes:
+        actual_sha = probe_hashes.get("truenas_diag_root_probe")
+        if actual_sha != EXPECTED_ROOT_PROBE_SHA256:
+            anomalies.append({
+                "key": "probe_hash:truenas_diag_root_probe",
+                "severity": "CRITICAL",
+                "scope": "condition",
+                "notify_immediate": True,
+                "msg": (
+                    f"Hash wrapper truenas-diag-root-probe inatteso: "
+                    f"live={str(actual_sha)[:12]} expected={EXPECTED_ROOT_PROBE_SHA256[:12]}."
+                ),
+            })
+
+    # 7. WARN (digest-only, not alerted immediately on Telegram)
     hw_errs = raw_rec.get("kernel_hw_errors") or []
     if hw_errs:
         anomalies.append({

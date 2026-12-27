@@ -20,6 +20,50 @@ from common import diag_io, envelope
 TZ = ZoneInfo("Europe/Rome")
 UNREACHABLE_COOLDOWN_SEC = 7200
 MAX_SENT_ANOMALY_KEYS = 200
+WARN_STREAK_THRESHOLD = 3
+SIGNATURE_RATE_WINDOW_SEC = 21600  # 6h
+SIGNATURE_RATE_MAX_CHANGES = 4
+
+
+def _build_signature(
+    epoch_id: str | None,
+    critical_keys: list[str],
+    warn_streak_keys: list[str],
+    currently_down: bool,
+) -> str:
+    """Deterministic key-only signature (no timestamps or volatile numeric values)."""
+    parts = [
+        f"epoch={epoch_id or 'none'}",
+        f"down={1 if currently_down else 0}",
+        f"crit={','.join(sorted(set(critical_keys))) or 'none'}",
+        f"warn3={','.join(sorted(set(warn_streak_keys))) or 'none'}",
+    ]
+    return "|".join(parts)
+
+
+def _maybe_update_signature(
+    state_dir: Path,
+    state: dict[str, Any],
+    sig: str,
+    now_epoch: float,
+) -> None:
+    sig_path = state_dir / "signature.txt"
+    prev_sig = state.get("last_signature")
+    if prev_sig == sig and sig_path.is_file():
+        return
+    cutoff = now_epoch - SIGNATURE_RATE_WINDOW_SEC
+    recent = [float(t) for t in (state.get("signature_change_timestamps") or []) if float(t) >= cutoff]
+    if prev_sig != sig and len(recent) >= SIGNATURE_RATE_MAX_CHANGES:
+        # Rate-limited: keep old signature.txt & old last_signature
+        state["signature_change_timestamps"] = recent
+        return
+    tmp = sig_path.with_name(f".{sig_path.name}.tmp.{os.getpid()}")
+    tmp.write_text(sig + "\n", encoding="utf-8")
+    os.replace(tmp, sig_path)
+    if prev_sig != sig:
+        recent.append(now_epoch)
+    state["last_signature"] = sig
+    state["signature_change_timestamps"] = recent
 
 
 class SystemRulesModule(Protocol):
@@ -188,6 +232,35 @@ def run_tick(
             state["sent_anomaly_keys"] = sorted(sent_keys)[-MAX_SENT_ANOMALY_KEYS:]
             if env.get("epoch_id"):
                 state["last_boot_id"] = env["epoch_id"]
+
+            # B2: WARN streak tracking (frozen on unreachable / expected_off)
+            current_warn_keys = {
+                a["key"] for a in anomalies if a.get("severity") == "WARN"
+            }
+            prev_streaks = state.get("warn_streaks") if isinstance(state.get("warn_streaks"), dict) else {}
+            new_streaks = {
+                k: int(prev_streaks.get(k) or 0) + 1
+                for k in sorted(current_warn_keys)
+            }
+            state["warn_streaks"] = new_streaks
+            crit_keys = [a["key"] for a in anomalies if a.get("severity") == "CRITICAL"]
+            warn3_keys = [k for k, v in new_streaks.items() if v >= WARN_STREAK_THRESHOLD]
+            sig = _build_signature(
+                env.get("epoch_id") or state.get("last_boot_id"),
+                crit_keys,
+                warn3_keys,
+                currently_down=False,
+            )
+            _maybe_update_signature(state_dir, state, sig, now.timestamp())
+
+        if not reachable and declared_mode != "OFF" and bool(state.get("currently_down", False)):
+            sig = _build_signature(
+                state.get("last_boot_id"),
+                ["unreachable"],
+                [k for k, v in (state.get("warn_streaks") or {}).items() if int(v) >= WARN_STREAK_THRESHOLD],
+                currently_down=True,
+            )
+            _maybe_update_signature(state_dir, state, sig, now.timestamp())
 
         diag_io.append_history(state_dir, rec, now)
         diag_io.prune_old_history(state_dir, now)
