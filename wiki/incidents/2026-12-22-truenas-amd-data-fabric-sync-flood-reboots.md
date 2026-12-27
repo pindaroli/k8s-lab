@@ -124,6 +124,12 @@ Applicati ulteriori parametri nel BIOS `3645` (`ASUS TUF GAMING B550M-PLUS`, tab
 
 In osservazione tramite `/mnt/oliraid/bin/check-sync-flood.py` (`POSTINIT` `id=5`) per verificare la riduzione/azzeramento dei reset `0x08000800`.
 
+### Blocco Totale senza Reset Reason (`2026-12-27 16:39 CET`)
+- **Evento:** blocco totale (hard hang) di TrueNAS alle **`2026-12-27 16:39 CET`** (journal del `boot -1` `5f1cf9296b7a4702860f7d4e3b436a65` fermo sull'attività ordinaria alle `16:39:31 CET`, con soli eventi residui `sysstat-collect`/`middlewared` fino alle `17:00:14 CET` e **nessuna** sequenza di spegnimento regolare `systemd-shutdown` / `Journal stopped`).
+- **Ripristino:** riaccensione a freddo alle **`17:09 CET`** (`boot 0` `d6050501-9a52-40cd-a663-29d3a7c02dd3`, journal avviato alle `17:09:37 CET`, primo tick Hermes alle `17:11:09 CET` con `uptime_sec=129`).
+- **Segnalazione kernel & monitoraggio:** **nessun `0x08000800`** e **nessuna `Previous system reset reason`** nel log kernel (`reset_reasons["0"] = null`). Il monitor deterministico v1 su Hermes ha quindi emesso solo un `WARN` (`reboot:d6050501-9a52-40cd-a663-29d3a7c02dd3`), non un `CRITICAL` (gap operativo indirizzato dalla nuova regola CRITICAL `unclean_reboot` nel [[hermes-truenas-agentic-diagnostics|Piano B]], Fase B2).
+- **Valutazione tecnica & impatto sulla validazione BIOS:** possibile **manifestazione diversa dello stesso problema di stabilità SoC / IMC / Data Fabric** (blocco/freeze totale anziché reset immediato da sync flood). **Azzera il conteggio "giorni senza crash"** per la validazione della configurazione BIOS `3645` (conteggio ripartito da Giorno 0 dal `2026-12-27 17:09 CET`: l'obiettivo ≥ 7 giorni consecutivi richiede assenza sia di `0x08000800` sia di blocchi/riavvii non puliti).
+
 ---
 
 ## Ipotesi di Root Cause (da isolare)
@@ -154,9 +160,9 @@ Su piattaforma AMD Zen 3 (`F19h_M50h`) un *data fabric sync flood* indica un err
 - [ ] **Step 3 (Rollback OS / RAM):** se i reset persistono anche dopo BIOS/C-states:
   - valutare rollback al boot environment `boot-pool/ROOT/25.10.8` (ancora presente in **System → Boot**) per escludere definitivamente regressioni del kernel `6.18`;
   - isolare un solo kit RAM omogeneo alla volta (prima solo i `2x16 GB Micron` in `A2`/`B2`, poi eventuale test con `memtest86+` su USB).
-- [ ] **Step 4 (Monitoraggio):** monitorare la frequenza dei reset `0x08000800` su `journalctl --list-boots` dopo ogni variazione (obiettivo: **0 sync flood per ≥ 7 giorni consecutivi**).
+- [ ] **Step 4 (Monitoraggio):** monitorare la frequenza dei reset `0x08000800` e di eventuali blocchi/riavvii non puliti su `journalctl --list-boots` dopo ogni variazione (obiettivo: **0 sync flood e 0 blocchi/riavvii non puliti per ≥ 7 giorni consecutivi**; conteggio **azzerato al `2026-12-27 17:09 CET`** dopo il blocco totale delle `16:39`).
   - **Alert autonomo h24 attivo (`2026-12-22 21:48 CET`):** script `/mnt/oliraid/bin/check-sync-flood.py` registrato come hook nativo TrueNAS `POSTINIT` (`id=5`, `enabled=true`). Nessun segreto hardcoded (legge a runtime `alertservice` Telegram `id=3` via `midclt`), storico in `/mnt/oliraid/bin/sync-flood-check.log`, invia alert Telegram solo se rileva `0x08000800` (`--test` verificato con successo).
-  - **Monitoraggio H24 su Hermes Agent (`2026-12-27`):** migrato dal sidecar Antigravity (`truenas-sync-flood-monitor` su Mac, ogni 30 min) al profilo `telegram-ro` di `hermes-main` su `mcp-host` (`10.10.20.10`) tramite cron deterministici `--no-agent`: `truenas-sync-flood-tick` (`9,39 * * * *`, `Europe/Rome`, chiama `POST /executor/api/run/truenas_sync_flood_diag` con bearer token RO) e `truenas-sync-flood-digest` (`0 8 * * *`, sintesi Telegram + email SMTP). Storico in `diag/history-YYYY-MM.jsonl` (retention 12 mesi). Cutover anticipato in deroga a G5 il `2026-12-27` (da verificare il primo digest schedulato reale il `2026-12-28 08:00 CET`).
+  - **Monitoraggio H24 su Hermes Agent (`2026-12-27`):** migrato dal sidecar Antigravity (`truenas-sync-flood-monitor` su Mac, ogni 30 min) al profilo `telegram-ro` di `hermes-main` su `mcp-host` (`10.10.20.10`) tramite cron deterministici `--no-agent`: `truenas-sync-flood-tick` (`9,39 * * * *`, `Europe/Rome`, chiama `POST /executor/api/run/truenas_sync_flood_diag` con bearer token RO) e `truenas-sync-flood-digest` (`0 8 * * *`, sintesi Telegram + email SMTP). Storico in `diag/truenas/history-YYYY-MM.jsonl` (retention 12 mesi). Cutover anticipato in deroga a G5 il `2026-12-27` (da verificare il primo digest schedulato reale il `2026-12-28 08:00 CET`).
 - [x] **Step 5 (I/O & Termica):** verificati log SMART/HBA (`mpt2sas_cm0`), AER/MCE/EDAC e temperature CPU/VRM/RAM/dischi (2026-12-22 07:25 CET). Nessuna anomalia termica o HBA attiva correlata al sync flood; dettagli nella sezione seguente.
 
 ---
