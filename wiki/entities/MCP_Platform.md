@@ -1,6 +1,6 @@
 ---
 title: "MCP Platform (Model Context Protocol Hub & Inspector)"
-last_updated: "2026-12-26"
+last_updated: "2026-12-27"
 confidence: "High"
 tags:
   - "#mcp"
@@ -113,7 +113,7 @@ I dataset rispettano lo schema NFS standard del lab: `chmod 777`, ownership `oli
 
 ## 4. Catalogo Server MCP Attivi H24 su `mcp-host` (`10.10.20.10`)
 
-Lo stack Docker Compose in `/opt/mcp-fleet/` (VM `101` su `pve-fw`) ospita i 14 server MCP della flotta GEMINI + `homelab-executor` + `bifrost` + `hermes-main` (`:9119`, rete isolata `hermes-net`, **Gateway Webapp nativa** `webapp.enabled: true`, `dashboard.trusted_proxies: ["172.20.0.1", "172.20.0.0/16"]`, Host Terminal nativo `/api/host-terminal` come UID `1000` con `kubeconfig`/`talosconfig` montati in `/opt/data/.{kube,talos}/config:ro`; stack custom `ttyd` dismesso il `2026-12-26`), tutti protetti dal gateway **Traefik v3.8.3** su porta host unica **`8100`** (`http://mcp.pindaroli.org:8100/<prefix>/...`) con sidecar **Docker Socket Proxy L7** (`tecnativa/docker-socket-proxy:v0.5.0`, con `healthcheck` e `condition: service_healthy`) e `mcp-dozzle-agent:v11.6.5`, unificati sullo standard **Streamable HTTP RFC 2025**:
+Lo stack Docker Compose in `/opt/mcp-fleet/` (VM `101` su `pve-fw`) ospita i 14 server MCP della flotta GEMINI + `homelab-executor` (immagine pinnata per digest, **superficie HTTP read-only** con bearer token RO da `/run/host-secrets/executor_ro_token`, SSE rimosso → solo Streamable HTTP `/executor/mcp` + REST `/executor/api/run`; tool di scrittura confinati su SSH `:2222`/`go.py`) + `bifrost` (include client `executor_ro` in gruppo `h24`) + `hermes-main` (`:9119`, rete isolata `hermes-net`, **Gateway Webapp nativa** `webapp.enabled: true`, `dashboard.trusted_proxies: ["172.20.0.1", "172.20.0.0/16"]`, Host Terminal nativo `/api/host-terminal` come UID `1000` con `kubeconfig`/`talosconfig` montati in `/opt/data/.{kube,talos}/config:ro`; stack custom `ttyd` dismesso il `2026-12-26`; ospita anche il profilo ristretto **`telegram-ro`** senza terminale e con MCP limitato a `executor_ro` per bot Telegram e monitor cron `truenas-sync-flood-tick`/`-digest`), tutti protetti dal gateway **Traefik v3.8.3** su porta host unica **`8100`** (`http://mcp.pindaroli.org:8100/<prefix>/...`) con sidecar **Docker Socket Proxy L7** (`tecnativa/docker-socket-proxy:v0.5.0`, con `healthcheck` e `condition: service_healthy`) e `mcp-dozzle-agent:v11.6.5`, unificati sullo standard **Streamable HTTP RFC 2025**:
 
 | Server MCP | Immagine Container (GHCR Immutabile) | Transport MCP Container | Porta Host Traefik | Endpoint Client Antigravity (`serverUrl`) | Protocollo e Target Backend |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -124,7 +124,7 @@ Lo stack Docker Compose in `/opt/mcp-fleet/` (VM `101` su `pve-fw`) ospita i 14 
 | **`kubernetes`** | `ghcr.io/containers/kubernetes-mcp-server@sha256:2435...` (`v0.2.0`) | Nativo Go Streamable HTTP `/mcp` | **`8100`** | `http://10.10.20.10:8100/kubernetes/mcp` | Kubernetes API Server VIP (`10.10.20.55:6443`) |
 | **`kef`** | `ghcr.io/pindaroli/kef-mcp:1.0.0` | Nativo FastMCP Streamable HTTP `/mcp` | **`8100`** | `http://10.10.20.50:8100/kef/mcp` | Casse KEF LSX II LT (`10.10.20.210`) |
 | **`github-mcp-server`** | `ghcr.io/pindaroli/github-mcp-server:0.7.0-r1` | Streamable HTTP `/mcp` (Supergateway) | **`8100`** | `http://10.10.20.50:8100/github/mcp` | GitHub Cloud REST/GraphQL API (`api.github.com`) |
-| **`arrstack-mcp`** | `ghcr.io/pindaroli/arrstack-mcp:1.3.0` | Nativo FastMCP Streamable HTTP `/mcp` | **`8100`** | `http://10.10.20.50:8100/arrstack/mcp` | Radarr, Lidarr, Prowlarr, qBittorrent, Bitmagnet (61 tool: indexers, apps, categories, trackers, tags, interactive releases, GraphQL DHT search) |
+| **`arrstack-mcp`** | `ghcr.io/pindaroli/arrstack-mcp:0.3.0` | Nativo FastMCP Streamable HTTP `/mcp` | **`8100`** | `http://10.10.20.50:8100/arrstack/mcp` | Radarr, Lidarr, Prowlarr, qBittorrent, Bitmagnet (63 tool: indexers, apps, categories, trackers, tags, interactive releases, GraphQL DHT search) |
 | **`ragflow-local`** | `ghcr.io/pindaroli/ragflow-mcp:1.1.0` | Streamable HTTP `/mcp` (Supergateway) | **`8100`** | `http://10.10.20.10:8100/ragflow/mcp` | **Standalone H24 SQLite read-only** (`/opt/mcp-fleet/ragflow-ro/ragflow.db`, `sqlite-vec` + `FTS5`, `mem_limit: 256m`, ~71 MiB RAM). Ricerca `hybrid` con `bge-m3` su Mac `:8081` (`2.5s` timeout) + fallback automatico notturno `bm25_fallback`. Sync manuale in `FULL` via `scripts/ragflow/ragflow-sync.sh` (`CronJob/ragflow-snapshot-exporter` + SSH `ForceCommand`). Switch rollback `RAGFLOW_BACKEND_MODE=live`. |
 | **`meross`** | `ghcr.io/pindaroli/meross-mcp:0.1.2` | Dual Gateway (FastAPI REST + FastMCP) | **`8100`** | `http://10.10.20.50:8100/meross/mcp` | Meross Cloud IoT API + REST Homepage Widget (`/meross/api/v1/...`) |
 

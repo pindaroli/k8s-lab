@@ -5,12 +5,14 @@ type: pattern
 status: active
 certified_for_ai: true
 created_at: 2026-10-25
-last_updated: 2026-10-27
+last_updated: 2026-12-27
 in_use_by:
   - project: "k8s-lab"
     paths:
       - "scripts/mcp_tools.yaml"
       - "schemas/mcp-tools.schema.json"
+      - "scripts/truenas/collect_truenas_diag.py"
+      - "docker/homelab-executor/server/main.py"
 tags:
   - "#pattern"
   - "#mcp"

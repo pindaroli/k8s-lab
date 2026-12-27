@@ -2,7 +2,7 @@
 title: "Bifrost (AI Inference & MCP Gateway H24)"
 status: active
 certified_for_ai: true
-last_updated: "2026-12-25"
+last_updated: "2026-12-27"
 confidence: "High"
 tags:
   - "#bifrost"
@@ -30,7 +30,7 @@ provenance:
 - **Immagine**: `maximhq/bifrost:v2.9.2`.
 - **Configurazione SSoT**: `docker/mcp/bifrost/config.json` (sincronizzata in `/opt/mcp-fleet/bifrost/config.json`).
 - **Persistenza**: `config_store` SQLite embedded (`/app/data/config.db`); nessun container Postgres dedicato.
-- **Log & Metriche (zero-disk)**: `logs_store` SQLite su **`tmpfs` in RAM** (`/app/logs/logs.db`, `64m`) con `client.enable_logging: true`.
+- **Log & Metriche (zero-disk)**: `logs_store` SQLite su **`tmpfs` in RAM** (`/app/logs/logs.db`, `256m`) con `client.enable_logging: true`.
 - **Segreti SOPS**: `secrets-sops/bifrost-secrets.enc.yaml` (`BIFROST_UI_USERNAME`, `BIFROST_UI_PASSWORD`), `secrets-sops/strata-secrets.enc.yaml` (`STRATA_API_KEY`) e `secrets-sops/deepseek-apikey.enc.yaml` (`DEEPSEEK_API_KEY`), proiettati in `/opt/mcp-fleet/.env`.
 - **DNS Statico Permanente (OPNsense Unbound)**: `bifrost.pindaroli.org` e `bifrost-internal.pindaroli.org` → `10.10.20.10` (esposti via `mcp-traefik` router `bifrost-https`).
 - **Esposizione & Auth**:
@@ -57,11 +57,11 @@ Regole di routing CEL (`governance.routing_rules`):
 ## 3. MCP Gateway Mode-Aware (`FULL` / `ECO` / `OFF`)
 
 `scripts/infrastructure/sync_bifrost_mcp_mode.py --mode {full|eco|off}` è invocato automaticamente da `lab_mode_full.sh`, `lab_mode_eco.sh` e `lab_mode_off.sh`:
-- **`full`**: H24 (`opnsense`, `kef`, `github`, `meross`, `tuya`, `gemini_deepsearch`, `google_contacts`) + TrueNAS (`truenas`, `arrstack`) + K8s (`kubernetes`, `talos`, `ragflow`).
+- **`full`**: H24 (`opnsense`, `kef`, `github`, `meross`, `tuya`, `gemini_deepsearch`, `google_contacts`, `executor_ro`) + TrueNAS (`truenas`, `arrstack`) + K8s (`kubernetes`, `talos`, `ragflow`).
 - **`eco`**: H24 + TrueNAS ON; K8s OFF.
 - **`off`**: solo H24 ON; TrueNAS + K8s OFF.
 
-Nota: i nomi client in Bifrost non ammettono trattini (`gemini_deepsearch`, `google_contacts`), e `kubernetes` usa `max_protocol_version: "2025-06-18"`.
+Nota: i nomi client in Bifrost non ammettono trattini (`gemini_deepsearch`, `google_contacts`, `executor_ro`), `kubernetes` usa `max_protocol_version: "2025-06-18"` e `mcp.tool_manager_config.tool_execution_timeout` è impostato a **`"60s"`**. Il client **`executor_ro`** punta in Streamable HTTP a `http://mcp-traefik:8100/executor/mcp` con `Authorization: Bearer env.EXECUTOR_RO_TOKEN` e whitelist stretta `["truenas_sync_flood_diag"]` (esposto come `executor_ro-truenas_sync_flood_diag`, usato dal profilo Hermes `telegram-ro`).
 
 ---
 

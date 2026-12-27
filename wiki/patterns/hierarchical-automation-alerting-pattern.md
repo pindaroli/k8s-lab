@@ -15,6 +15,8 @@ in_use_by:
   - "scripts/infrastructure/lab_mode_off.sh"
   - "scripts/infrastructure/procedure_scope.sh"
   - "scripts/infrastructure/utils.sh"
+  - "hermes:profiles/telegram-ro/scripts/truenas_flood_tick.py"
+  - "hermes:profiles/telegram-ro/scripts/truenas_flood_digest.py"
 ---
 
 # Pattern: Hierarchical Automation Alerting

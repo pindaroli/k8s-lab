@@ -6,13 +6,15 @@ type: pattern
 status: active
 certified_for_ai: true
 created_at: 2026-09-05
-last_updated: 2026-09-05
+last_updated: 2026-12-27
 in_use_by:
   - project: "k8s-lab"
     paths:
       - "helm-charts/mcp-gateway"
       - "mcp-gateway/mcp-gateway-values.yaml"
       - "docker/mcp/registry-package/talos-mcp"
+      - "secrets-sops/homelab-executor-tokens.enc.yaml"
+      - "docker/homelab-executor/entrypoint.sh"
 tags:
   - "#pattern"
   - "#mcp"
