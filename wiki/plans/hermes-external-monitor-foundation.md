@@ -1,7 +1,7 @@
 ---
 title: "Piano A: Fondazione Hermes External Monitor (Profile Distribution, motore generico, identità RO, backup indipendente)"
 type: plan
-status: draft
+status: active
 revision: 2
 certified_for_ai: true
 created_at: 2026-12-27
