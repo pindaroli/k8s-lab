@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: hermes-telegram
+    namespace: mcp-system
+type: Opaque
+stringData:
+    TELEGRAM_BOT_TOKEN: ENC[AES256_GCM,data:gBkI6OK4G8vDZMT4g3SfhBWlG7jkcQXHEKI+kQiJG0a6mc0FNM/Kkfnr6DrQ2Q==,iv:SEDBOgHiTDvMa1RUdlWrjvTbB21cqClwJPG3A4ikjOg=,tag:T7l773aCF1cbUDMTa6o+5A==,type:str]
+    TELEGRAM_ALLOWED_USERS: ENC[AES256_GCM,data:+hB9F2tM9UQI,iv:ygWpU6Cf8GaygMJ3DmlII+pSiN0naHjjMju416dokYI=,tag:YUIVPMnaoXciRAV7NDhT7g==,type:str]
+    TELEGRAM_HOME_CHANNEL: ENC[AES256_GCM,data:rD5VeusDtxyJ,iv:0GZ2jjAC9GtXsgNivZuXZwrA0WZZLZQUcRXVjXC8fto=,tag:IISZOhoK+2FIrboYiGot4w==,type:str]
+sops:
+    age:
+        - recipient: age1x5pmv4jqhp99mzt089nrm4wn8cd6y4vlt88n8mq0xe30wngasuaqxl4ytl
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSA2SHRSUnlsclorb0QwN0Zh
+            enBseXZtUGdWbFZ4MXlmMFN5Ni9EaEhrS0hvCk1OanBYRzBHVU04Z1hKeVpwMi82
+            QS9JUzVsWE1qNXQzaWtCalVWTG1VYTQKLS0tIFVjTk8welBlMW85NFhiTVBUQUNp
+            V014MlNWZmh4ak9QU0V3d0NJdUdOSVEKk7jJ3Jlpd7XamYDrMemPeDZBBCsZXQw1
+            ZkRCQDnZ6msl/9SaXdzOaXZpOFMljUWY5m7KUqaak2jK3WVhjnhnWw==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-12-27T06:13:24Z"
+    mac: ENC[AES256_GCM,data:fH3oauWgL74BwFX5wrFYsDtIXmGT/lam/aJItu6tFllD5S2ZwSt6NgEvwVCuix9+IiSEPrqxTBKntBP1ALXlrjVjjL/OfTSyCgiLBQjMU0xTUYuRAqOSQ2ZB0XLTVLqN83PydDDkDUYW9Pu9iOGon30FZN2AhqZkIGrBFt/u1Qs=,iv:ujOzjsOl0Wgk52Va0tvDcq4v7NifsJ0wDQRXms78zVk=,tag:TO2Jw/QP4luFk7BuL6Aejg==,type:str]
+    encrypted_regex: ^(data|stringData|password|secret|token|key|apiKey|client.*)$
+    version: 3.12.2
