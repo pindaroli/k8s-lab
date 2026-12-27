@@ -1,6 +1,7 @@
 ---
 title: "Workflow & Architettura: Raccolta Dati e Diagnosi Agentica TrueNAS su Hermes"
 last_updated: "2026-12-27"
+revision: 2
 confidence: "High"
 tags:
   - "#workflow"
@@ -11,11 +12,16 @@ tags:
   - "#bifrost"
   - "#security"
   - "#persistence"
+  - "#gitops"
+  - "#backup"
 provenance:
+  - "wiki/plans/hermes-truenas-agentic-diagnostics.md"
   - "wiki/plans/hermes-truenas-sync-flood-monitor.md"
   - "wiki/incidents/2026-12-22-truenas-amd-data-fabric-sync-flood-reboots.md"
   - "scripts/truenas/collect_truenas_diag.py"
   - "scripts/hermes/hermes-backup.sh"
+  - "scripts/mcp_tools.yaml"
+  - "docker/homelab-executor/"
   - "docker/mcp/docker-compose.yaml"
   - "docker/mcp/bifrost/config.json"
 ---
@@ -23,201 +29,276 @@ provenance:
 # Architettura: Raccolta Dati e Diagnosi Agentica TrueNAS su Hermes
 
 > [!NOTE]
-> **Stato (`2026-12-27`):** **Design Target Concordato** (sessione `/grill-me`, pre-piano operativo).
-> Lo **Strato 1 deterministico** (`homelab-executor` RO, Bifrost `executor_ro`, profilo `telegram-ro` con i 2 cron `--no-agent`) è già attivo su `mcp-host` (`10.10.20.10`, [[hermes-truenas-sync-flood-monitor]]).
-> Lo **Schema v2 del sensore** (backup tasks, Docker container/restart, anomalie OS) e lo **Strato 2 agentico** (mini MCP `truenas_history`, `SOUL.md`/`SKILL.md`/`MEMORY.md`, 2 cron agentici, lock `platform_toolsets.cron`) saranno implementati con il piano operativo dedicato.
+> **Stato (`2026-12-27`, rev. 2):** **Design Target post Red-Team**, istanza TrueNAS del pattern [[hermes-external-monitor-pattern]] (`draft`). Implementazione in due piani sequenziali: **Piano A** [[hermes-external-monitor-foundation]] (piattaforma, comportamento invariato) → **Piano B** [[hermes-truenas-agentic-diagnostics]] (rev. 3, funzionalità TrueNAS v2).
+> - **Già attivo:** Strato 1 deterministico (`homelab-executor` HTTP RO + Bearer, Bifrost `executor_ro`, profilo `telegram-ro` con i 2 cron `--no-agent`) su `mcp-host` (`10.10.20.10`), da [[hermes-truenas-sync-flood-monitor]].
+> - **Target rev. 2:** Hermes Profile Distribution da Git, identità `diag-ro`/`executor-ro`, sensore Schema v2 con redazione, backup indipendente da TrueNAS, Strato 2 agentico con note append-only.
+> Le sezioni marcate *(target)* descrivono lo stato a piano completato.
 
 ---
 
-## 1. Principio Architetturale: Modello Ibrido Disaccoppiato
+## 1. Principi Architetturali
 
-La soluzione separa nettamente **chi raccoglie/allerta** da **chi interpreta/correla**, dentro il profilo isolato in sola lettura **`telegram-ro`** di `hermes-main` (`nousresearch/hermes-agent:v1.0.8` su `VM 101 mcp-host`, [[PVE_FW]]):
-
-1. **Strato 1 — Deterministico (`--no-agent`, 0 LLM):** raccoglie telemetria ogni 30 minuti, scrive lo storico JSONL, invia alert immediati su eventi critici e garantisce il digest/dead-man switch delle `08:00` (Telegram + email SMTP). Non dipende mai dalla disponibilità o latenza di un LLM.
-2. **Strato 2 — Agentico (LLM via [[Bifrost]] `big-chat`):** lavora *a valle* dello Strato 1 per correlare dati pre-crash, cogliere trend multi-giorno e rispondere in chat Telegram, senza poter mai bloccare gli alert critici né scrivere file di sistema.
+1. **Modello ibrido disaccoppiato.**
+   - **Strato 1 — Deterministico** (`--no-agent`, 0 LLM): raccoglie ogni 30 minuti, scrive lo storico, invia gli alert critici e il digest/dead-man switch delle `08:00` (Telegram + SMTP). Non dipende mai da un LLM.
+   - **Strato 2 — Agentico** (LLM `big-chat` via [[Bifrost]]): lavora *a valle* dello Strato 1 (analisi anomalie, trend giornaliero, chat Telegram) e non può bloccare gli alert né scrivere file di sistema.
+2. **Git come unica fonte di verità (GitOps).** Su `mcp-host` e TrueNAS esistono solo **proiezioni** di Git (immagine GHCR pinnata per digest, Hermes Profile Distribution, segreti SOPS, script provisionati con verifica hash) e **dati**. Nessuna logica vive solo a runtime.
+3. **Una sola implementazione per responsabilità.**
+   - `collect_truenas_diag.py` = **solo sensore** stateless (nessuna valutazione, nessuna notifica).
+   - `truenas_flood_tick.py` = **unica** implementazione delle regole d'allerta.
+4. **Minimo privilegio reale, non dichiarativo.**
+   - Il processo HTTP dell'executor gira come `executor-ro` e non vede la chiave SSH master né la chiave age SOPS.
+   - Su TrueNAS il sensore usa l'utente non-root `diag-ro`, con **un solo** comando `sudo` senza argomenti.
+   - Nei cron agentici il confine è `agent.disabled_toolsets` (non allargabile da `enabled_toolsets` per-job) + allowlist esplicita per job.
+5. **Telemetria come dato non fidato.** Redazione dei soli segreti alla fonte; il resto (IP, hostname, codici HW, nomi) resta integro per la diagnosi. `SOUL.md` istruisce l'agente a trattare la telemetria come dato, mai come istruzione.
+6. **Backup indipendente da TrueNAS.** Esiste sempre una copia dei dati ≤1h su un disco fisico diverso dall'NVMe di `pve-fw` e **non** su TrueNAS.
 
 ---
 
-## 2. Schema Grafico End-to-End (Componenti, Protocolli & Isolamento)
+## 2. Schema Grafico End-to-End *(target)*
 
 ```mermaid
 flowchart LR
-    subgraph TN["TrueNAS Bare-Metal (10.10.20.50 / OOB 192.168.100.50)"]
-        SEN["Sensore SSH Read-Only (Schema v2)<br/>Sync flood + HW/ZFS/UPS/EDAC<br/>+ Backup: repl/rsync/cloud/snap/jobs<br/>+ Docker: status/health/restarts/OOM<br/>+ OS: systemd failed, /, journal err"]
-        POST["POSTINIT id=5 (autonomo)<br/>/mnt/oliraid/bin/check-sync-flood.py"]
+    subgraph TN["TrueNAS Bare-Metal (10.10.20.50)"]
+        DRO["Utente diag-ro (non-root)<br/>READONLY_ADMIN + systemd-journal<br/>sudo: solo diag-docker-state (no args)"]
+        SEN["Sensore remoto Schema v2<br/>core: sync flood, HW, ZFS, EDAC, UPS<br/>best-effort: backup, Docker, OS<br/>deadline per sezione + redazione"]
+        POST["POSTINIT id=5 (autonomo, da Git)<br/>/mnt/oliraid/bin/check-sync-flood.py"]
+        DRO --> SEN
     end
 
-    OPN["OPNsense Unbound (10.10.20.1)<br/>home-internal.pindaroli.org -> declared_mode"]
+    OPN["OPNsense Unbound (10.10.20.1)<br/>home-internal -> declared_mode"]
 
-    subgraph MCPHOST["VM 101 mcp-host (10.10.20.10 — H24 su pve-fw)"]
-        EXEC["homelab-executor (:8000)<br/>HTTP: solo tool read_only + Bearer RO<br/>SSH :2222: go.py completo"]
+    subgraph MCPHOST["VM 101 mcp-host (10.10.20.10, pve-fw)"]
+        subgraph EXEC["homelab-executor (GHCR digest)"]
+            EXRO["uvicorn come executor-ro (:8000)<br/>HTTP: solo tool http_surface + Bearer RO<br/>chiave SSH diag-ro"]
+            EXRW["go.py via SSH :2222 come executor<br/>chiave master + age (invisibili a executor-ro)"]
+        end
         TR["mcp-traefik (:8100)<br/>/executor"]
-        BIF["Bifrost (:4000)<br/>Client MCP: executor_ro<br/>LLM big-chat: Mac Studio -> DeepSeek H24"]
+        BIF["Bifrost (:4000)<br/>client MCP executor_ro<br/>LLM big-chat: Mac Studio -> DeepSeek H24"]
 
-        subgraph HERMES["hermes-main (v1.0.8) — Profilo telegram-ro (platform_toolsets.cron bloccato)"]
-            subgraph L1["Strato 1: Deterministico (--no-agent, 0 LLM)"]
-                J1["truenas-sync-flood-tick<br/>:09 e :39 (Europe/Rome)"]
-                J2["truenas-sync-flood-digest<br/>08:00 (Europe/Rome)"]
+        subgraph HERMES["hermes-main (digest pinnato) — profilo telegram-ro = Profile Distribution"]
+            subgraph L1["Strato 1: Deterministico (0 LLM)"]
+                J1["truenas-sync-flood-tick<br/>:09 / :39"]
+                J2["truenas-sync-flood-digest<br/>08:00"]
             end
-
-            DIAG[("diag/<br/>history-YYYY-MM.jsonl (12 mesi)<br/>state.json")]
-            HMCP["Mini MCP locale stdio (RO)<br/>truenas_history<br/>confinato a diag/ + playbook"]
-
+            DIAG[("diag/SISTEMA/<br/>history-YYYY-MM.jsonl, state.json,<br/>signature.txt, field-notes.jsonl")]
+            HMCP["MCP stdio history (RO, param system)<br/>confinato a diag/SISTEMA/ + skills/"]
+            NMCP["MCP stdio notes<br/>solo add_field_note (append)"]
             subgraph L2["Strato 2: Agentico (LLM)"]
-                J3["truenas-anomaly-analyst<br/>:11 e :41 (--monitor-script)<br/>reasoning: medium"]
-                J4["truenas-daily-analyst<br/>08:02 (--script + --continuity)<br/>reasoning: low"]
-                CHAT["Chat Telegram interattiva<br/>executor_ro + truenas_history<br/>+ memory (scrivibile solo da chat)"]
+                J3["anomaly-analyst<br/>:11 / :41 (--monitor-script)"]
+                J4["daily-analyst<br/>08:02 (--script + continuita)"]
+                CHAT["Chat Telegram<br/>bifrost_ro + history + notes"]
             end
-
-            KB["Conoscenza Hermes<br/>SOUL.md + SKILL.md (Git, RO)<br/>MEMORY.md (diario da chat)"]
+            KB["SOUL.md + skill lab-topology + truenas-diag<br/>(da Git, RO) - memory disattivata"]
         end
     end
 
-    TG["Telegram Bot dedicato (telegram-ro)"]
-    SMTP["Email SMTP (digest completo 08:00)"]
+    TG["Telegram Bot dedicato"]
+    SMTP["Email SMTP (digest 08:00)"]
 
-    J1 -->|"REST + Bearer RO"| TR --> EXEC
-    EXEC -->|"SSH BatchMode olindo@10.10.20.50"| SEN
-    EXEC -->|"dig home-internal"| OPN
-    J1 -->|"append JSONL + update state"| DIAG
-    J1 -->|"alert immediato CRITICAL"| TG
+    J1 -->|"REST + Bearer RO"| TR --> EXRO
+    EXRO -->|"SSH diag-ro (restrict, from=10.10.20.10)"| DRO
+    EXRO -->|"dig home-internal"| OPN
+    J1 -->|"flock + append JSONL + state + firma"| DIAG
+    J1 -->|"alert CRITICAL"| TG
     J2 -->|"legge 24h"| DIAG
-    J2 -->|"tabella numerica"| TG
-    J2 -->|"report completo"| SMTP
-
+    J2 --> TG
+    J2 --> SMTP
     DIAG --> HMCP
-    J3 -->|"hash deterministico su state.json (0 LLM se invariato)"| DIAG
-    J3 & J4 & CHAT -->|"query aggregate RO"| HMCP
-    CHAT -->|"MCP Streamable RO"| BIF -->|"Bearer RO"| TR
-    J3 & J4 & CHAT -->|"inferenza big-chat"| BIF
-    KB -.->|"SOUL + --skill + MEMORY RO"| J3 & J4
-    KB <-->|"MEMORY RW solo in chat"| CHAT
-    J3 -->|"analisi post-mortem / correlazione"| TG
-    J4 -->|"trend AI 5-8 righe"| TG
+    NMCP -->|"append"| DIAG
+    J3 -->|"firma invariata = 0 LLM"| DIAG
+    J3 & J4 & CHAT --> HMCP
+    CHAT --> NMCP
+    CHAT -->|"MCP Streamable RO"| BIF --> TR
+    J3 & J4 & CHAT -->|"inferenza"| BIF
+    KB -.-> J3 & J4 & CHAT
+    J3 & J4 --> TG
     CHAT <--> TG
 ```
 
 ---
 
-## 3. Flusso Temporale & Regole di Attivazione
+## 3. Flusso Temporale & Regole di Attivazione *(target)*
 
 ```mermaid
 flowchart TD
     T09["Ogni 30 min (:09 / :39)<br/>truenas-sync-flood-tick (--no-agent)"]
-    T09 --> COLLECT["Chiama executor RO -> TrueNAS SSH + OPNsense DNS"]
-    COLLECT --> SAVE["Scrive diag/history-YYYY-MM.jsonl + aggiorna diag/state.json"]
-    SAVE --> CHK1{"Evento CRITICAL / nuovo boot /<br/>down >=2 tick (mode != OFF)?"}
-    CHK1 -->|"Sì"| ALERT1["Alert Telegram immediato (<2s, zero LLM)"]
+    T09 --> COLLECT["executor-ro -> SSH diag-ro -> sensore v2<br/>(core first, sezioni v2 best-effort)"]
+    COLLECT --> LOCK["flock diag/.diag.lock"]
+    LOCK --> SAVE["append JSONL + state.json atomico<br/>+ diag/SISTEMA/signature.txt (solo chiavi, max 4 cambi/6h)"]
+    SAVE --> CHK1{"CRITICAL nuovo / nuovo boot /<br/>down >=2 tick (mode != OFF) /<br/>root_probe_sha256 errato?"}
+    CHK1 -->|"Si"| ALERT1["Alert Telegram immediato (0 LLM)"]
     CHK1 -->|"No"| SIL1["Silenzio (stdout vuoto)"]
 
-    T11["Ogni 30 min (:11 / :41)<br/>truenas-anomaly-analyst (--monitor-script)"]
-    T11 --> HASH["Calcola firma stabile da state.json (no timestamp)"]
-    HASH --> CHK2{"Firma cambiata?<br/>(nuovo boot, CRITICAL o WARN >=3 tick)"}
-    CHK2 -->|"No (stesso hash)"| ZERO["0 chiamate LLM — costo zero, silenzio"]
-    CHK2 -->|"Sì (diff rilevato)"| LLM1["Sveglia LLM (big-chat, reasoning: medium)<br/>--skill truenas-sync-flood-diag"]
-    LLM1 --> TOOLS1["Interroga truenas_history (pre-crash, stats, Docker/Backup/OS)"]
-    TOOLS1 --> OUT1["Invia analisi post-mortem / correlazione su Telegram"]
+    T11["Ogni 30 min (:11 / :41)<br/>anomaly-analyst"]
+    T11 --> HASH["monitor-script: firma combinata di tutti i diag/*/signature.txt"]
+    HASH --> CHK2{"Firma cambiata?"}
+    CHK2 -->|"No"| ZERO["0 chiamate LLM"]
+    CHK2 -->|"Si"| LLM1["big-chat (reasoning medium)<br/>toolset: solo history"]
+    LLM1 --> OUT1["Analisi post-mortem / correlazione su Telegram"]
 
-    T0800["Ogni giorno 08:00<br/>truenas-sync-flood-digest (--no-agent)"]
-    T0800 --> OUT2["Invia tabella numerica Telegram + Email SMTP (dead-man switch)"]
+    T0800["08:00 truenas-sync-flood-digest (--no-agent)"] --> OUT2["Tabella Telegram + email SMTP (dead-man switch)"]
+    T0802["08:02 daily-analyst"] --> LLM2["big-chat (reasoning low)<br/>stats 24h/7g + report di ieri + field-notes"]
+    LLM2 --> OUT3["Trend AI 5-8 righe su Telegram"]
 
-    T0802["Ogni giorno 08:02<br/>truenas-daily-analyst (--script + --continuity)"]
-    T0802 --> LLM2["LLM (big-chat, reasoning: low)<br/>confronta stats 24h/7g + report di ieri + MEMORY.md"]
-    LLM2 --> OUT3["Invia lettura trend AI (5-8 righe) su Telegram"]
+    USER["Utente in chat Telegram"] -->|"es. 'oggi SOC a 1,025 V'"| NOTE["add_field_note -> diag/SISTEMA/field-notes.jsonl<br/>(append-only, timestamp, redatto)"]
 ```
+
+### Regole deterministiche Schema v2 (tick)
+| Segnale | Classe |
+| :--- | :--- |
+| Nuovo `boot_id` con `0x08000800` | CRITICAL (una volta per boot) |
+| ZFS degradato, EDAC, UPS non OL, servizi core inattivi | CRITICAL |
+| Backup task **abilitato** in `FAILED`/`ERROR` (disabilitato → ignorato) | CRITICAL |
+| Container non `running`, `unhealthy`, `oom_killed` | CRITICAL |
+| Restart-loop: ≥3 restart in 1h sullo **stesso** id (cambio id / reboot → nessun alert) | CRITICAL |
+| `systemctl --failed` fuori baseline | CRITICAL |
+| `root_probe_sha256` ≠ atteso (drift del wrapper su TrueNAS) | CRITICAL |
+| TrueNAS giù ≥2 tick con `declared_mode ≠ OFF` | CRITICAL (ripetuto ogni 2h) |
+| `/` ≥ 85%, soglie termiche, MemAvail < 12%, errori kernel HW | WARN (digest; analista se ≥3 tick) |
 
 ---
 
-## 4. Mappa Grafica di Persistenza, Repository & Catena di Backup
+## 4. Modello di Deploy GitOps *(target)*
 
 ```mermaid
 flowchart LR
-    subgraph GIT["Piano 1 — Git SSoT & Registry Immutabili"]
-        REPO["GitHub: pindaroli/k8s-lab<br/>- scripts/truenas/collect_truenas_diag.py<br/>- scripts/mcp_tools.yaml<br/>- docker/homelab-executor/<br/>- docker/mcp/{docker-compose,bifrost/config}<br/>- scripts/hermes/telegram-ro/ (target)<br/>- secrets-sops/*.enc.yaml (SOPS+Age)<br/>- wiki/"]
-        GHCR["GHCR (CI/CD GitHub Actions)<br/>ghcr.io/pindaroli/homelab-executor@sha256:..."]
-        REPO -->|"docker-homelab-executor.yml"| GHCR
+    subgraph GIT["GitHub pindaroli/k8s-lab"]
+        D1["scripts/hermes/telegram-ro/<br/>distribution.yaml, config.yaml, SOUL.md,<br/>skills/, scripts/, cron/jobs.json"]
+        D2["scripts/truenas/collect_truenas_diag.py<br/>scripts/mcp_tools.yaml<br/>docker/homelab-executor/"]
+        D3["scripts/truenas/diag-ro/<br/>provision_diag_ro.py + diag-docker-state<br/>scripts/truenas/postinit/check-sync-flood.py"]
+        D4["secrets-sops/*.enc.yaml"]
+        D5["ansible/playbooks/infrastructure/<br/>pve_fw_hermes_backup.yml"]
     end
-
-    subgraph RT["Piano 2 — Runtime Live su mcp-host (VM 101, pve-fw ZFS local-zfs-nvme)"]
-        MCPF["/opt/mcp-fleet/<br/>docker-compose.yaml, bifrost/config.json,<br/>.env, secrets/host-secrets/executor_ro_token"]
-        HPRO["/opt/hermes/HermesMain/profiles/telegram-ro/<br/>config.yaml, .env (600), SOUL.md, skills/,<br/>scripts/, diag/*.jsonl, diag/state.json,<br/>memories/MEMORY.md, cron/, state.db"]
-    end
-
-    subgraph BK["Piano 3 — Backup Multi-Livello H24 (3 livelli indipendenti)"]
-        B1["Livello 1: Locale orario (:00)<br/>hermes-backup.timer -> /opt/hermes-backup/<br/>staging/ + 24 snapshot hardlink (SQLite safe)"]
-        B2["Livello 2: TrueNAS ZFS orario (:15)<br/>Rsync Task #1 -> stripe/hermesAgent<br/>Snap #7 (1W) -> Repl #3 oliraid/backup-stripe"]
-        B3["Livello 3: PBS giornaliero (03:15)<br/>backup-mcp-host-daily (intera VM 101)<br/>PBS 10.10.10.100 -> /mnt/oliraid/pbs-store"]
-    end
-
-    GHCR -->|"docker compose pull/up"| MCPF
-    REPO -->|"sync config + SOPS decrypt"| MCPF
-    REPO -->|"sync script/SOUL/SKILL"| HPRO
-    HPRO --> B1 --> B2
-    RT --> B3
+    GHCR["GHCR homelab-executor@sha256"]
+    D2 -->|"CI/CD"| GHCR
+    GHCR -->|"compose pinnato"| EX["homelab-executor"]
+    D1 -->|"deploy-telegram-ro.sh: rsync -> /opt/hermes/dist (ro)<br/>hermes profile update --force-config"| HP["profilo telegram-ro"]
+    D3 -->|"provision --check / --apply (midclt)"| TNS["TrueNAS: diag-ro, privilegio, sudoers, wrapper"]
+    D4 -->|"proiezione SOPS"| SEC["host-secrets, .env profilo"]
+    D5 -->|"ansible-playbook"| PVE["pve-fw: disco SATA VM 101, vzdump<br/>mcp-host: hermes-backup"]
 ```
 
----
+**Proprietà della Profile Distribution (Hermes `v1.0.8`, verificate nel codice):**
+- File di proprietà della distribuzione: `SOUL.md`, `config.yaml` (sovrascritto **solo** con `--force-config`, sempre usato), `skills/`, `scripts/` (dichiarato in `distribution_owned`), `cron/jobs.json`, `distribution.yaml`.
+- `cron/jobs.json` viene **fuso per id**: aggiorna i campi di definizione (`JOB_DEFINITION_FIELDS`) e preserva lo stato dello scheduler (`next_run_at`, `fire_claim`, `repeat.completed`, `last_*`).
+- Mai toccati: `memories/`, `sessions/`, `workspace/`, `home/`, `backups/`, `cache/`, `.env`, `state.db`, `cron/executions.db`.
+- Limiti gestiti: job/skill **orfani non rimossi** (contati da `deploy-telegram-ro.sh --check`); job **nuovi importati in pausa** (`hermes cron resume` esplicito).
+- Id stabili: `2d3c6750ed00` (tick), `33b32262b297` (digest), `c0ffee000001` (anomaly-analyst), `c0ffee000002` (daily-analyst).
 
-## 5. Registro Completo dei Punti di Persistenza & Repository
-
-### 5.1 Piano 1 — Codice, Configurazioni e Segreti (Repository Git `pindaroli/k8s-lab`)
-
-| Artefatto | Percorso nel Repository (`k8s-lab`) | Stato | Meccanismo di Distribuzione |
-| :--- | :--- | :--- | :--- |
-| **Sensore diagnostico TrueNAS** | `scripts/truenas/collect_truenas_diag.py` | Attivo (v1) → estensione v2 | Impacchettato nell'immagine `homelab-executor` via CI/CD |
-| **Catalogo tool MCP/REST executor** | `scripts/mcp_tools.yaml` | Attivo | Impacchettato in `homelab-executor` (`read_only: true`) |
-| **Codice & Dockerfile executor RO** | `docker/homelab-executor/` + `.github/workflows/docker-homelab-executor.yml` | Attivo | Build multi-arch → `ghcr.io/pindaroli/homelab-executor@sha256:...` |
-| **Compose stack MCP & Hermes** | `docker/mcp/docker-compose.yaml` | Attivo | Sincronizzato in `/opt/mcp-fleet/docker-compose.yaml` su `mcp-host` |
-| **Configurazione Bifrost (`executor_ro`)** | `docker/mcp/bifrost/config.json` + `scripts/infrastructure/sync_bifrost_mcp_mode.py` | Attivo | Sincronizzato in `/opt/mcp-fleet/bifrost/config.json` |
-| **Artefatti Hermes `telegram-ro`** *(tick, digest, watcher, mini MCP `truenas_history`, `SOUL.md`, `SKILL.md`, script sync)* | `scripts/hermes/telegram-ro/` *(da creare)* | **Gap da colmare col piano** *(oggi `truenas_flood_tick.py` e `truenas_flood_digest.py` vivono solo su `mcp-host`)* | Sync dichiarativo verso `/opt/hermes/HermesMain/profiles/telegram-ro/` |
-| **Backup automation Hermes** | `scripts/hermes/hermes-backup.sh` + `scripts/hermes/systemd/hermes-backup.{service,timer}` | Attivo | Installato su `mcp-host` in `/opt/hermes/bin/` e `/etc/systemd/system/` |
-| **Segreti cifrati (SOPS + Age)** | `secrets-sops/homelab-executor-tokens.enc.yaml`, `secrets-sops/hermes-telegram.enc.yaml`, `secrets-sops/smtp-creds.enc.yaml` | Attivo | Proiezione runtime ([[mcp-secret-projection-pattern]]) in `/opt/mcp-fleet/` e `telegram-ro/.env` (`0600`) |
-| **Documentazione & Wiki** | `wiki/workflows/hermes-truenas-diagnostic-architecture.md`, `wiki/plans/hermes-truenas-sync-flood-monitor.md`, `wiki/incidents/2026-12-22-truenas-amd-data-fabric-sync-flood-reboots.md` | Attivo | Compilato in `wiki/wiki_context.md` da `scripts/wiki/build_wiki_context.py` |
-
-### 5.2 Piano 2 — Stato Runtime Live su `mcp-host` (`10.10.20.10`, VM `101` su `pve-fw`)
-
-Tutto il runtime vive su storage ZFS NVMe (`local-zfs-nvme` di [[PVE_FW]]):
-
-| Percorso su `mcp-host` | Contenuto | Chi scrive | Note di Sicurezza / Retention |
-| :--- | :--- | :--- | :--- |
-| `/opt/hermes/HermesMain/profiles/telegram-ro/config.yaml` | Modello `big-chat`, MCP `bifrost_ro` + `truenas_history`, `platform_toolsets.telegram` e `platform_toolsets.cron` | Deploy manuale/sync da Git | Permessi `0600`; blocca `terminal`, `file`, `skills` |
-| `/opt/hermes/HermesMain/profiles/telegram-ro/.env` | `TELEGRAM_*`, `EXECUTOR_RO_TOKEN`, credenziali SMTP | Proiezione SOPS | Permessi `0600`; inaccessibile all'LLM (niente `file`/`terminal`) |
-| `/opt/hermes/HermesMain/profiles/telegram-ro/SOUL.md` | Identità, lingua italiana, stile asciutto, regole anti-allucinazione | Sync da Git | Sola lettura a runtime; prefix stabile per prompt caching |
-| `/opt/hermes/HermesMain/profiles/telegram-ro/skills/truenas-sync-flood-diag/SKILL.md` | Playbook diagnostico, baseline HW, false positive note (`AUXTIN0 90°C`, `expected_off`) | Sync da Git | Caricata nei cron via `--skill`; zero `skill_manage` |
-| `/opt/hermes/HermesMain/profiles/telegram-ro/scripts/` | `truenas_flood_tick.py`, `truenas_flood_digest.py`, `truenas_anomaly_watch.py`, `truenas_history_mcp.py` | Sync da Git | Eseguibili solo da cron/Hermes, non modificabili dall'LLM |
-| `/opt/hermes/HermesMain/profiles/telegram-ro/diag/` | `history-YYYY-MM.jsonl` + `state.json` | Solo `truenas_flood_tick.py` (`--no-agent`) | Rotazione mensile, retention **12 mesi** (~2–3 MB/mese); letto dall'LLM solo via `truenas_history` |
-| `/opt/hermes/HermesMain/profiles/telegram-ro/memories/MEMORY.md` | Diario operativo di campo (test BIOS/RAM/interventi) | **Solo chat Telegram** (tool `memory`); cron in sola lettura | Stato runtime fuori da Git, protetto dai 3 livelli di backup |
-| `/opt/hermes/HermesMain/profiles/telegram-ro/cron/` + `state.db` | Definizione dei 4 job cron, storico esecuzioni (`hermes cron runs`), `--continuity` e sessioni | Hermes scheduler/gateway | Database SQLite (`journal_mode: delete`), backup consistente via SQLite `.backup()` |
-| `/opt/mcp-fleet/secrets/host-secrets/executor_ro_token` | Token Bearer RO montato in `homelab-executor` | Proiezione SOPS | Permessi `0400`, owner `executor` in container |
-
-### 5.3 Piano 3 — Catena di Backup & Disaster Recovery (3 livelli già attivi)
-
-1. **Livello 1 — Backup orario locale consistente (`mcp-host`):** `hermes-backup.timer` gira a ogni ora (`:00`) eseguendo `scripts/hermes/hermes-backup.sh`: rsync completo di `/opt/hermes/{HermesMain,common}` (inclusi `diag/`, `memories/`, `cron/`, `scripts/`), copia consistente di tutti i `*.db` tramite API Python `sqlite3.backup()`, e rotazione di **24 snapshot orari** con hardlink in `/opt/hermes-backup/hourly/`.
-2. **Livello 2 — Replica oraria off-host su TrueNAS ZFS:** TrueNAS Rsync Task `#1` (minuto `:15`, pull SSH) copia `/opt/hermes-backup/staging/` sul dataset `stripe/hermesAgent` (`/mnt/stripe/hermesAgent`), protetto da Snapshot Task `#7` orario ricorsivo (`1WEEK`) e replicato su RAID-Z2 in `oliraid/backup-stripe/hermesAgent` (Replication Task `#3`).
-3. **Livello 3 — Backup VM-level su Proxmox Backup Server:** job `backup-mcp-host-daily` (`03:15`) verso `pbs` (`10.10.10.100`, datastore `pbs-store` su `/mnt/oliraid/pbs-store`) dell'intera VM `101` (`mcp-host`).
-
-### 5.4 Piano 4 — Persistenza Esterna & Residui
-
-- **TrueNAS (`10.10.20.50`):** hook nativo `POSTINIT` `id=5` (`/mnt/oliraid/bin/check-sync-flood.py` → log `/mnt/oliraid/bin/sync-flood-check.log`). Resta sempre attivo e completamente indipendente da Hermes per la notifica immediata al boot di un `0x08000800`.
-- **Mac Studio (`10.10.20.100`):** storico pre-migrazione in `scratch/truenas-sync-flood-history.jsonl` e `scratch/truenas-sync-flood-state.json` (fallback/archivio locale fino al cutover G5 del piano [[hermes-truenas-sync-flood-monitor]]).
+**Ricostruzione di `mcp-host` da zero:** `docker compose up -d` (immagini pinnate) → proiezione SOPS → `hermes profile install /opt/dist/telegram-ro --force -y` → restore di `diag/` e dei `*.db` da L1/L2 → `hermes cron resume` dei 4 id. RTO obiettivo **< 30 min**, verificato con un drill di restore.
 
 ---
 
-## 6. Riepilogo Decisioni di Design & Perimetro Dati
+## 5. Registro dei Punti di Persistenza
 
-| # | Decisione | Valore Confermato |
+### 5.1 Git (`pindaroli/k8s-lab`)
+
+| Artefatto | Percorso | Distribuzione |
+| :--- | :--- | :--- |
+| Sensore stateless TrueNAS (Schema v2) | `scripts/truenas/collect_truenas_diag.py` | Immagine `homelab-executor` (GHCR, digest) |
+| Catalogo tool executor (`read_only`, `http_surface`) | `scripts/mcp_tools.yaml` | Immagine `homelab-executor` |
+| Codice executor (utenti `executor`/`executor-ro`) | `docker/homelab-executor/` + `.github/workflows/docker-homelab-executor.yml` | GHCR multi-arch |
+| Compose stack (executor e Hermes pinnati per digest) | `docker/mcp/docker-compose.yaml` | `/opt/mcp-fleet/docker-compose.yaml` |
+| Configurazione Bifrost (`executor_ro`) | `docker/mcp/bifrost/config.json` | `/opt/mcp-fleet/bifrost/config.json` |
+| **Distribuzione Hermes `telegram-ro`** | `scripts/hermes/telegram-ro/` (+ `tests/`, non distribuiti) | `deploy-telegram-ro.sh` → `hermes profile update` |
+| Provisioning TrueNAS `diag-ro` + wrapper root | `scripts/truenas/diag-ro/` | `provision_diag_ro.py --apply` (API `midclt`) |
+| Hook `POSTINIT` sync flood | `scripts/truenas/postinit/check-sync-flood.py` | Verifica hash in `provision_diag_ro.py --check` |
+| Backup automation Hermes | `scripts/hermes/hermes-backup.sh` + `scripts/hermes/systemd/` | Playbook `pve_fw_hermes_backup.yml` |
+| Backup infrastrutturale `pve-fw` | `ansible/playbooks/infrastructure/pve_fw_hermes_backup.yml` | Ansible |
+| Segreti | `secrets-sops/homelab-executor-tokens.enc.yaml`, `hermes-telegram.enc.yaml`, `smtp-creds.enc.yaml`, **`truenas-diag-ro.enc.yaml`** (password, chiavi ed25519 di `diag-ro`) | Proiezione runtime ([[mcp-secret-projection-pattern]]) |
+
+### 5.2 Runtime su `mcp-host` (VM 101, `local-zfs-nvme` di [[PVE_FW]])
+
+| Percorso | Contenuto | Chi scrive | Classe |
+| :--- | :--- | :--- | :--- |
+| `/opt/hermes/dist/telegram-ro/` (montato `:ro` in `/opt/dist`) | Copia esatta della distribuzione Git | `deploy-telegram-ro.sh` | Proiezione |
+| `profiles/telegram-ro/{config.yaml,SOUL.md,skills/,scripts/,distribution.yaml}` | Logica e configurazione | Solo `hermes profile update` | Proiezione (drift check = 0) |
+| `profiles/telegram-ro/cron/jobs.json` | Definizioni (da Git) + stato scheduler | Distribuzione + scheduler | Misto, gestito da Hermes |
+| `profiles/telegram-ro/.env` (`0600`) | `TELEGRAM_*`, `EXECUTOR_RO_TOKEN`, `BIFROST_API_KEY`, `SMTP_*` | Proiezione SOPS | Segreto (**escluso dai backup**) |
+| `profiles/telegram-ro/diag/<sistema>/history-YYYY-MM.jsonl` | Storico (~5,4 KB/record, **~8 MB/mese**), retention 12 mesi | Solo tick | Dato |
+| `profiles/telegram-ro/diag/<sistema>/state.json`, `signature.txt` | Stato dedupe/streak, firma per l'analista | Solo tick (sotto `flock`) | Dato |
+| `profiles/telegram-ro/diag/<sistema>/field-notes.jsonl` | Diario test HW/BIOS (append-only) | Solo `add_field_note` (chat) | Dato |
+| `profiles/telegram-ro/{state.db,cron/executions.db}` | Sessioni, esecuzioni cron, incidenti | Hermes | Dato (backup `sqlite3.backup()`) |
+| `/opt/mcp-fleet/secrets/host-secrets/{executor_ro_token,diag_ro_id_ed25519}` (`0400`) | Token RO, chiave privata `diag-ro` | Proiezione SOPS | Segreto |
+| `/opt/hermes-backup/` | L1: staging + 24 snapshot orari | `hermes-backup.timer` | Backup (disco `scsi1` su `local-zfs-sata`) |
+
+### 5.3 Persistenza su TrueNAS (`10.10.20.50`)
+
+| Elemento | Dettaglio | Gestione |
+| :--- | :--- | :--- |
+| Utente/gruppo `diag-ro` | Gruppi `diag-ro` + `systemd-journal` (gid `102`); `ssh_password_enabled: false`; `sshpubkey` con `restrict,from="10.10.20.10"`; password solo in SOPS (break-glass, consente login Web UI in sola lettura) | `provision_diag_ro.py` (DB middleware, persistente) |
+| Privilegio | Gruppo `diag-ro` in privilegio id `2` *Read-Only Administrator* (`READONLY_ADMIN`) → `midclt` in sola lettura come utente non-root | `provision_diag_ro.py` |
+| Sudoers | `sudo_commands_nopasswd: ["/mnt/oliraid/bin/diag/diag-docker-state \"\""]` (nessun argomento) | `provision_diag_ro.py` |
+| Wrapper root | `/mnt/oliraid/bin/diag/diag-docker-state` (`root:root 0755`): JSON con soli `name`, `id[:12]`, `state`, `health`, `restart_count`, `oom_killed`, `exit_code`, `started_at` | Da Git, hash riportato dal sensore a ogni tick |
+| `POSTINIT` id `5` | `/mnt/oliraid/bin/check-sync-flood.py` → `sync-flood-check.log` (`0644`); notifica autonoma al boot | Da Git, verifica hash |
+| Accessi senza root usati dal sensore | `journalctl` (gruppo), `zpool status` (`/dev/zfs` `0666`), `midclt` (privilegio RO), lettura log, `sensors`, `upsc`, sysfs EDAC | — |
+
+### 5.4 Catena di Backup & Disaster Recovery *(target)*
+
+```mermaid
+flowchart LR
+    LIVE[("Dato live<br/>NVMe pve-fw (zfs-nvme)")]
+    B1[("L1 orario :00<br/>/opt/hermes-backup<br/>SSD SATA pve-fw (zfs-sata)<br/>24 snapshot, .env esclusi")]
+    B2[("L2 orario :15<br/>TrueNAS stripe/hermesAgent<br/>Snap #7 + Repl #3 oliraid")]
+    B3[("L3 giornaliero 03:15<br/>PBS (VM su TrueNAS)<br/>pbs-store su oliraid")]
+    B4[("L4 settimanale dom 04:00<br/>vzdump locale VM 101<br/>local-sata-dump su zfs-sata")]
+    LIVE -->|"hermes-backup.sh (flock diag + sqlite backup)"| B1
+    B1 -->|"Rsync Task #1 pull"| B2
+    LIVE -->|"VM-level"| B3
+    LIVE -->|"VM-level, indipendente da PBS/TrueNAS"| B4
+```
+
+| Livello | Dove | Dipende da TrueNAS | Protegge da |
+| :--- | :--- | :--- | :--- |
+| L1 orario | SSD SATA di `pve-fw` (disco `scsi1` di VM 101, `backup=0`) | No | Errori logici, guasto NVMe |
+| L2 orario | `stripe/hermesAgent` → `oliraid/backup-stripe/hermesAgent` | Sì | Perdita totale di `pve-fw` |
+| L3 giornaliero | PBS `10.10.10.100` (**VM ospitata da TrueNAS**), `pbs-store` | Sì (calcolo e storage) | Perdita di `pve-fw` (con TrueNAS acceso) |
+| L4 settimanale | `vzdump` su `local-sata-dump` (`pve-fw`), `keep-last=4` | No | Guasto NVMe con TrueNAS giù; ricostruzione VM con `qmrestore` |
+
+| Scenario | RPO | RTO |
+| :--- | :--- | :--- |
+| Errore logico / file corrotto | ≤ 1h (L1) | < 15 min |
+| Guasto NVMe `pve-fw`, TrueNAS sano | ≤ 1h | < 1h (L4 + dati L1) |
+| Guasto NVMe durante crash-loop TrueNAS | ≤ 1h (L1 SATA) | < 1h, senza TrueNAS |
+| Perdita totale `pve-fw` | ≤ 1h (L2) | ore (nuovo host + PBS) |
+| Perdita contemporanea `pve-fw` + TrueNAS | non coperto (off-site fuori perimetro) | — |
+
+**Coerenza:** tick, lettori e `hermes-backup.sh` condividono `diag/.diag.lock` (`flock` su bind mount, stesso kernel); `state.json` è scritto in modo atomico; i lettori JSONL saltano un'eventuale ultima riga troncata; i `*.db` sono copiati con `sqlite3.backup()`. I `.env` non entrano nei backup e si ricostruiscono da SOPS.
+
+### 5.5 Residui Esterni
+- **Mac Studio (`10.10.20.100`):** storico pre-migrazione `scratch/truenas-sync-flood-history.jsonl` / `-state.json` (archivio). Il path legacy di valutazione/notifica di `collect_truenas_diag.py` viene **rimosso** (solo sensore).
+
+---
+
+## 6. Riepilogo Decisioni di Design
+
+| # | Decisione | Valore |
 | :- | :--- | :--- |
-| D1 | Modello di integrazione | **Ibrido completo:** raccolta/alert critici deterministici (`--no-agent`) + agente su anomalie, trend `08:02` e chat Telegram |
-| D2 | Accesso storico & sicurezza | Mini MCP locale `stdio` RO (`truenas_history`, confinato a `diag/`) + blocco esplicito `platform_toolsets.cron` |
-| D3 | Job Cron (4 disaccoppiati) | `truenas-sync-flood-tick` (`:09`/`:39`, `--no-agent`), `truenas-anomaly-analyst` (`:11`/`:41`, `--monitor-script`), `truenas-sync-flood-digest` (`08:00`, `--no-agent` + SMTP), `truenas-daily-analyst` (`08:02`, `--script` + `--continuity`) |
-| D4 | Conoscenza & Memoria | `SOUL.md` + `SKILL.md` da Git (RO, zero `skill_manage`); `MEMORY.md` scrivibile **solo** da chat Telegram, RO nei cron |
-| D5 | Routing LLM & Reasoning | `big-chat` via Bifrost (locale Mac Studio `qwen4-35b` → fallback H24 `deepseek-flash`), `--reasoning-effort low` (`08:02`) / `medium` (anomalie) |
-| D6 | Trigger Analista Anomalie | Nuovo `boot_id`, evento CRITICAL (ZFS, servizi/systemd failed, EDAC, UPS, TrueNAS down ≥2 tick con `declared_mode ≠ OFF`, backup falliti abilitati, Docker down/OOM/restart-loop), oppure WARN persistente ≥3 tick (~1,5h) |
-| D7 | Perimetro Dati (Schema v2, no SMART) | Oltre ai dati sync-flood/HW/ZFS/UPS già presenti: `backup_tasks` (`replication`, `rsync`, `cloudsync`, `snapshot`, `core.get_jobs` falliti 24h), `docker_containers` (`status`, `health`, `restart_count` + delta, `oom_killed`, `exit_code`), `os_health` (`systemctl --failed`, `s3d`/`nut-server`, uso `/`, `journalctl -p err` filtrati) |
+| D1 | Modello di integrazione | Ibrido: alert critici deterministici (`--no-agent`) + agente su anomalie, trend `08:02`, chat |
+| D2 | Accesso allo storico | MCP locali `stdio` generici: `history` (RO, parametro `system`, confinato a `diag/<sistema>/` + `skills/`) e `notes` (solo append) |
+| D3 | Job cron | 4 job disaccoppiati (tick, anomaly-analyst, digest, daily-analyst), definiti in `cron/jobs.json` della distribuzione |
+| D5 | Routing LLM | `big-chat` (Mac Studio → fallback H24 `deepseek-flash`), reasoning `low`/`medium` |
+| D6 | Trigger analista | Nuovo boot, CRITICAL nuovo, WARN ≥3 tick; firma su sole chiavi; ≤4 risvegli/6h |
+| D7 | Perimetro dati Schema v2 | `backup_tasks` (campi selezionati, mai `arguments`), `docker_containers` (solo wrapper), `os_health` (journal aggregato per unit, max 10 righe da 300 caratteri) |
+| R1 | GitOps Hermes | Hermes Profile Distribution nativa |
+| R2 | Backup | L1 su SSD SATA + `vzdump` settimanale locale; off-site fuori perimetro |
+| R3 | Identità | `diag-ro` (TrueNAS, non-root, `READONLY_ADMIN`, 1 sudo senza argomenti) + `executor-ro` (container); segreti in SOPS; provisioning idempotente |
+| R4 | Diario test HW | `diag/<sistema>/field-notes.jsonl` append-only via `add_field_note`; `memory` disattivata |
+| R5 | LLM cloud | Ammesso, con redazione dei soli segreti alla fonte |
+| R6 | Path legacy | Rimosso: `collect_truenas_diag.py` solo sensore |
+| R7 | Segreti nei backup | `.env` esclusi, ricostruiti da SOPS |
+
+### Rischi residui accettati
+- Profilo Hermes `default` con pieni poteri e Bifrost `:4000/mcp` non autenticato in LAN (il filtro `x-bf-mcp-include-clients` è un header lato client).
+- Hermes gira come `root` nel container condiviso con kubeconfig/talosconfig admin: mitigato da denylist toolset e MCP confinati per codice.
+- Telemetria non segreta (IP, hostname, nomi) verso LLM cloud.
 
 ---
 
 ## Relazioni Architetturali
+- Pattern: [[hermes-external-monitor-pattern]]
+- Piano A (fondazione): [[hermes-external-monitor-foundation]]
+- Piano B (modulo TrueNAS v2): [[hermes-truenas-agentic-diagnostics]]
 - Piano Strato 1 (attivo): [[hermes-truenas-sync-flood-monitor]]
 - Incidente di riferimento: [[2026-12-22-truenas-amd-data-fabric-sync-flood-reboots]]
 - Entità coinvolte: [[TrueNAS]], [[Bifrost]], [[PVE_FW]], [[MCP_Platform]], [[OPNsense]]
