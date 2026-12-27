@@ -332,7 +332,7 @@ services:
   # ============================================================================
   arrstack-mcp:
     container_name: mcp-arrstack
-    image: ghcr.io/pindaroli/arrstack-mcp:0.2.0
+    image: ghcr.io/pindaroli/arrstack-mcp:0.3.1
     restart: unless-stopped
     env_file: .env
     environment:
@@ -606,7 +606,7 @@ services:
     volumes:
       - /opt/mcp-fleet/bifrost:/app/data
     tmpfs:
-      - /app/logs:size=64m,mode=1777
+      - /app/logs:size=256m,mode=1777
     networks:
       - mcp-network
     healthcheck:

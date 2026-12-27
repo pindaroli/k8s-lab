@@ -7,6 +7,8 @@
 # 🗺️ Piani Aperti
 <!-- Sezione gestita automaticamente da scripts/wiki/sync_todo.py (SSoT: wiki/plans/) -->
 <!-- BEGIN:AUTO-PLANS -->
+- 🟢 **[ACTIVE]** arrstack-mcp v0.3.0 — Filtri nativi e metadati qBittorrent [[arrstack-mcp-qbt-filter-enrichment]] *(2026-12-27)*
+- 🟢 **[ACTIVE]** Migrazione TrueNAS Sync Flood Diagnostic Monitor su Hermes Agent (executor RO hardened + monitor deterministico) [[hermes-truenas-sync-flood-monitor]] *(2026-12-27)*
 - 📝 **[DRAFT]** Piano II: Gestione On-Demand User-Friendly dello Stack RAGFlow su K8s (FULL) [[ragflow-k8s-ondemand-ingestion]] *(2026-12-26)*
 - 📝 **[DRAFT]** Refactoring Alerting Telegram su Supergruppo con Topic Dedicati [[telegram-topic-supergroup-alerting-refactoring]] *(2026-10-26)* — `[0/5]`
 <!-- END:AUTO-PLANS -->
@@ -74,3 +76,15 @@ Estendere la durata della sessione di login per evitare disconnessioni frequenti
 ## 🛠️ Automazione Declarativa Storage (TrueNAS GitOps)
 - [ ] **Configurazione Automatica TrueNAS**: Progettare ed implementare un meccanismo (es. playbook Ansible o script basato sulle API di TrueNAS SCALE) per allineare ed applicare dichiarativamente i dataset ZFS e le esportazioni NFS/SMB definiti nel file `storage.json` direttamente su TrueNAS.
 - [ ] **Re-ingegnerizzazione Sincronizzazione via Ansible**: Re-ingegnerizzare le procedure di sincronizzazione dello storage (attualmente basate su `sync_storage.py` ed expect script) all'interno di playbook Ansible per garantire idempotenza ed una gestione unificata e dichiarativa degli share NFS e dei mountpoint Proxmox/K8s.
+
+## [ ] Valutare Filtro Server-Side su Bitmagnet (`minSeeders`, `videoCodecs`)
+- [ ] Discutere e valutare se implementare il filtraggio reale lato server per `bitmagnet_complex_search` in `arrstack-mcp` (attualmente applicato client-side perché lo schema GraphQL di Bitmagnet `v0.10.1` non espone filtri per `seeders`/`minSeeders` né `videoCodec` in `TorrentContentSearchQueryInput` / `TorrentContentFacetsInput`).
+  > **Note**: L'unica alternativa per filtrare davvero lato server sarebbe interrogare direttamente il DB Postgres di Bitmagnet (`bitmagnet-postgres`) o verificare se esista una sintassi di filtro in `queryString` (comunque non tipizzata nello schema GraphQL). Da discutere prima di qualsiasi implementazione.
+
+## [ ] Fix `cli_mapping` `boolean_flag` ignorato in `homelab-executor` [[hermes-truenas-sync-flood-monitor]]
+- [ ] `docker/homelab-executor/server/main.py` gestisce solo `positional`/`option`/`flag`: il tipo `boolean_flag` usato in `scripts/mcp_tools.yaml` (`wake_on_lan_node`, `switch_failover_dns`) viene ignorato in silenzio, quindi `dry_run: true` **non** viene passato e il tool agisce davvero.
+- [ ] Correggere insieme alla Fase 1b del piano (hardening executor) e aggiungere un test sulla costruzione del comando (`--dry-run` presente).
+
+## [ ] Piano separato: Autenticazione Bifrost `:4000/mcp` in LAN & poteri del profilo Hermes `default`
+- [ ] Bifrost espone `/mcp` senza autenticazione dalla LAN (`enforce_auth_on_inference: false`; Hermes `default` si collega senza credenziali): chiunque in VLAN 20 può invocare `truenas` (`shutdown_system`, `delete_dataset`), `talos`, `opnsense`.
+- [ ] Valutare virtual key / header auth Bifrost per tutti i client MCP e la riduzione dei poteri del profilo Hermes `default` (Bifrost `*`, `kubectl`/`talosctl` admin, terminale). Rischio collegato al piano [[hermes-truenas-sync-flood-monitor]] §6.
