@@ -28,6 +28,8 @@ provenance:
 > [!WARNING]
 > **Stato: `draft` rev. 3.** La rev. 2 (post red-team) è stata **divisa**: le parti di piattaforma (import in Git, backup indipendente, identità `executor-ro`/`diag-ro`, Profile Distribution, motore generico) sono passate al **Piano A** [[hermes-external-monitor-foundation]]. Questo piano contiene **solo le funzionalità nuove** ed è la prima applicazione del pattern [[hermes-external-monitor-pattern]].
 >
+> **Allineamento:** riallineato al Piano A **rev. 2** (wrapper `truenas-diag-root-probe` in `/mnt/stripe/diag-bin/`, `diag-ro` senza password nel gruppo `truenas_readonly_administrators`, dati già in `diag/truenas/`, WARN streak/firma/raggruppamento rimandati a B2).
+>
 > **Prerequisito bloccante:** gate GA3 del Piano A in PASS. Il piano va **riletto e rifinito sul codice reale prodotto da A**, poi sottoposto a revisione red-team (skill `consulto-piano`) prima dell'esecuzione.
 
 ---
@@ -56,7 +58,15 @@ Sulla fondazione del Piano A:
 Si rimuove **solo materiale segreto** (password, token, chiavi, `Authorization`, credenziali in URL `user:pass@`, variabili `*_KEY|*_TOKEN|*_SECRET|*_PASSWORD=`). Restano intatti timestamp, unit, priorità, codici HW (`MCE`, `AER`, `EDAC`, `nvme`, `mpt2sas`, reset reason), IP, hostname, percorsi, nomi di dataset/task/container, exit code, conteggi. Le righe complete restano nel journal di TrueNAS per l'analisi manuale. Righe journal testuali troncate a 300 caratteri (le righe kernel HW già filtrate restano integrali).
 
 ### 1.4 Cosa fornisce già il Piano A (non ripetuto qui)
-Distribuzione `scripts/hermes/telegram-ro/` + `deploy-telegram-ro.sh --check`, envelope + adattatore v1, `common/engine.py` (dedupe, down, cooldown, recovery, streak, firma, raggruppamento, `flock`), `truenas/rules.py` v1, utente `diag-ro` (con wrapper `diag-docker-state` già installato e privilegio `READONLY_ADMIN`), `executor-ro` + `http_surface`, `agent.disabled_toolsets`, backup L1 su SATA + `vzdump`, `.env` esclusi, Hermes pinnato per digest.
+Allineato al Piano A **rev. 2** (post red-team):
+- distribuzione `scripts/hermes/telegram-ro/` deployata come `hermes` (`uid=1000`) con `deploy-telegram-ro.sh --check` (0 drift, 0 orfani, 0 file `uid != 1000`);
+- envelope + `from_v1()` + `normalize_record()` (lettura trasparente di record v1 e v2+);
+- `common/engine.py` v1: dedupe con `scope` `epoch`/`condition` (bugfix reset chiavi di stato), down, cooldown, recovery, `notify_immediate`, hook di formattazione, lock unico **`diag/.diag.lock`** — **senza** WARN streak, firma e raggruppamento (aggiunti in B2/B4);
+- `truenas/rules.py` + `truenas/digest.py` v1; dati **già migrati in `diag/truenas/`**;
+- utente TrueNAS `diag-ro` senza password (`password_disabled: true`), nel gruppo built-in `truenas_readonly_administrators` (gid `951`), home `/mnt/stripe/homes/diag-ro`, unico wrapper root senza argomenti **`/mnt/stripe/diag-bin/truenas-diag-root-probe`** (in A: solo le 4 letture `journalctl` v1, perché `systemd-journal` è un gruppo built-in immutabile su TrueNAS 27);
+- `executor-ro` + `http_surface` + `tmpfs /home/executor-ro`;
+- `agent.disabled_toolsets` (16 toolset) e `platform_toolsets.cron: []`;
+- backup L1 su SATA + `vzdump`, `.env` esclusi e bonificati; Hermes pinnato per `RepoDigest`.
 
 ---
 
@@ -64,10 +74,12 @@ Distribuzione `scripts/hermes/telegram-ro/` + `deploy-telegram-ro.sh --check`, e
 
 | Percorso | Op. | Scopo |
 | :--- | :--- | :--- |
-| `scripts/truenas/collect_truenas_diag.py` | Modifica | Envelope nativo `schema_version: 2`, sezioni v2 con deadline, redazione, `probe_hashes.diag_docker_state` |
+| `scripts/truenas/collect_truenas_diag.py` | Modifica | Envelope nativo `schema_version: 2`, sezioni v2 con deadline, redazione, `probe_hashes.truenas_diag_root_probe` |
+| `scripts/truenas/diag-ro/truenas-diag-root-probe` + `provision_diag_ro.py` | Modifica | Estensione del wrapper a `docker_containers` e `journal_err_35m`; nuovo `sha256` atteso; ri-provisioning `--apply` |
 | `docker/homelab-executor/VERSION` | Modifica | Minor bump (Schema v2) |
 | `docker/mcp/docker-compose.yaml` | Modifica | Nuovo digest executor |
 | `scripts/hermes/telegram-ro/scripts/truenas/rules.py` | Modifica | Regole v2 |
+| `scripts/hermes/telegram-ro/scripts/common/engine.py` | Modifica | WARN streak, `signature.txt` con rate-limit, raggruppamento multi-sistema (rimandati da A) |
 | `scripts/hermes/telegram-ro/scripts/common/history_mcp.py` | Nuovo | MCP `stdio` RO generico (parametro `system`) |
 | `scripts/hermes/telegram-ro/scripts/common/notes_mcp.py` | Nuovo | MCP `stdio` solo-append `add_field_note(system, text, category)` |
 | `scripts/hermes/telegram-ro/scripts/common/daily_context.py`, `anomaly_watch.py` | Nuovo | `--script` del daily e `--monitor-script` dell'analista (firma combinata) |
@@ -92,9 +104,10 @@ Distribuzione `scripts/hermes/telegram-ro/` + `deploy-telegram-ro.sh --check`, e
 1. Envelope nativo (`system: truenas`, `schema_version: 2`, `epoch_id = boot_id`) con sezioni:
    - **core** (prime, invariate nei dati): boot/reset, sensori, ZFS, EDAC, UPS, servizi, `declared_mode`, alert, replication;
    - **`backup_tasks`** (best-effort): `replication.query`, `rsynctask.query`, `cloudsync.query`, `pool.snapshottask.query` con soli `id`, `name/path`, `enabled`, `state`, `last_run/datetime`, `error` (troncato); `core.get_jobs` filtrato `state=FAILED` ultime 24h con `select ["id","method","state","time_finished","error"]` (mai `arguments`);
-   - **`docker_containers`** (best-effort): solo output di `sudo -n /mnt/oliraid/bin/diag/diag-docker-state`;
-   - **`os_health`** (best-effort): `systemctl --failed --no-legend`, `systemctl is-active s3d nut-server`, `df -P /`, `journalctl -p err --since '35 min ago' -o json` aggregato in conteggi per unit + max 10 righe (300 caratteri, redatte).
-2. Deadline per sezione, budget totale 35s, `section_errors{}`/`section_ms{}`; `probe_hashes.diag_docker_state`.
+   - **`docker_containers`** (best-effort): sezione aggiunta al wrapper `sudo -n /mnt/stripe/diag-bin/truenas-diag-root-probe` (soli `name`, `id[:12]`, `state`, `health`, `restart_count`, `oom_killed`, `exit_code`, `started_at`; mai `Env`/`Config`);
+   - **`os_health`** (best-effort): `systemctl --failed --no-legend`, `systemctl is-active s3d nut-server`, `df -P /` (senza root) + sezione **`journal_err_35m`** del wrapper (`journalctl -p err --since '35 min ago' -o json` aggregato in conteggi per unit + max 10 righe da 300 caratteri, redatte nel wrapper stesso).
+   - Il wrapper resta **senza argomenti** e sotto la catena `root:root 0755`; nuovo `sha256` registrato in `provision_diag_ro.py` e ri-provisioning `--check`/`--apply` **prima** del rollout del sensore.
+2. Deadline per sezione, budget totale 35s, `section_errors{}`/`section_ms{}`; `probe_hashes.truenas_diag_root_probe`.
 3. `redact()` applicata a ogni stringa libera.
 4. Minor bump executor → GHCR → digest → `up -d homelab-executor`. Il tick continua a funzionare (l'adattatore del Piano A accetta v1 e v2).
 
@@ -102,22 +115,23 @@ Distribuzione `scripts/hermes/telegram-ro/` + `deploy-telegram-ro.sh --check`, e
 - 20 chiamate consecutive: `rc=0`, envelope valido (JSON Schema), **p95 `duration_seconds` < 20**, payload < 32 KB.
 - Hang simulato su `backup_tasks` (test locale): sezioni core presenti, `section_errors.backup_tasks` valorizzato, durata < 40s.
 - Fixture di leak (`PASSWORD=hunter2`, `Authorization: Bearer abc`, `https://u:p@host`) → 0 occorrenze nell'output.
+- `provision_diag_ro.py --check` → 0 drift con il nuovo `sha256` del wrapper; `sudo -n /mnt/stripe/diag-bin/truenas-diag-root-probe --x` → rifiutato.
 - Tick e digest live → `exit 0`, 0 regressioni (matrice v1 ancora verde).
 
-### B2 — Regole TrueNAS v2 & Migrazione Dati in `diag/truenas/`
+### B2 — Regole TrueNAS v2 & Estensioni del Motore
 1. `truenas/rules.py` v2:
    - backup task **abilitato** in `FAILED`/`ERROR` → CRITICAL (disabilitato → ignorato);
    - container non `running`, `unhealthy`, `oom_killed` → CRITICAL;
    - restart-loop: ≥3 restart in 1h sullo **stesso** id (cambio id o delta ≤0 dopo nuovo `boot_id` → solo nota nel record);
    - `systemctl --failed` fuori baseline (baseline in config) → CRITICAL;
-   - `probe_hashes.diag_docker_state` ≠ atteso → CRITICAL (drift TrueNAS);
+   - `probe_hashes.truenas_diag_root_probe` ≠ atteso → CRITICAL (drift TrueNAS);
    - `/` ≥ 85% → WARN.
-2. Migrazione dei dati da `diag/` a `diag/truenas/` (spostamento atomico a job in pausa, finestra tra due tick), aggiornamento del lock usato da `hermes-backup.sh`.
+2. `common/engine.py`: WARN streak (`warn_streaks` in `state.json`), scrittura di `diag/<sistema>/signature.txt` (solo chiavi, ≤4 cambi/6h), raggruppamento degli alert di più sistemi nello stesso tick. Nessuna migrazione dati: `diag/truenas/` esiste già dal Piano A.
 3. Deploy via `deploy-telegram-ro.sh --apply`.
 
 **Gate GB2**
 - Matrice di test v2 (fixture): backup abilitato/disabilitato; OOM/unhealthy/stopped; 3 restart in 1h stesso id → 1 alert; reboot con id nuovi → 0 alert; systemd dentro/fuori baseline; hash wrapper errato → CRITICAL; WARN streak 1 vs 3; **matrice v1 interamente verde**.
-- Dopo la migrazione: storico completo leggibile da `diag/truenas/` (conteggio record invariato), backup orario successivo OK con il nuovo lock.
+- Test motore: WARN streak 1→3, firma stabile (nessun timestamp), rate-limit (5 cambi in 1h → ≤4 firme), raggruppamento (2 CRITICAL nello stesso tick → 1 messaggio); matrice differenziale e G4-bis del Piano A ancora verdi.
 - `deploy-telegram-ro.sh --check` → 0 drift, 0 orfani; tick live ×3 → 0 messaggi spuri.
 
 ### B3 — MCP `history` / `notes`, Skill `lab-topology` & `truenas-diag`, SOUL
@@ -156,7 +170,7 @@ Distribuzione `scripts/hermes/telegram-ro/` + `deploy-telegram-ro.sh --check`, e
    - `references/`: `checklist.md` (gate per fase), `identity-hierarchy.md`, `restore-runbook.md` (scelta della copia più recente, ri-proiezione da Git, `--check`, `cron resume`);
    - `templates/`: scheletro di modulo (`collect_<sistema>_diag.py`, `rules.py`, `SKILL.md` di sistema, voci `jobs.json`, `provision_*.py`, fixture).
 2. Revisione del pattern con quanto appreso → `status: active`, `certified_for_ai: true`, `in_use_by` aggiornato.
-3. Wiki: `TrueNAS.md` (`diag-ro`, wrapper, privilegio), `PVE_FW.md` (disco `scsi1`, `local-sata-dump`, `vzdump`), `MCP_Platform.md` (`executor-ro`, `http_surface`), workflow (retention reale ~8 MB/mese), incidente (diario → `field-notes.jsonl`).
+3. Wiki: `TrueNAS.md` (estensione del wrapper `truenas-diag-root-probe`), `PVE_FW.md` (disco `scsi1`, `local-sata-dump`, `vzdump`), `MCP_Platform.md` (`executor-ro`, `http_surface`), workflow (retention reale ~8 MB/mese), incidente (diario → `field-notes.jsonl`).
 4. `python3 scripts/network/validate_network.py && python3 scripts/wiki/build_wiki_context.py`.
 
 **Gate GB5**
@@ -171,8 +185,8 @@ Distribuzione `scripts/hermes/telegram-ro/` + `deploy-telegram-ro.sh --check`, e
 | :--- | :--- | :--- |
 | B4 | `hermes -p telegram-ro cron pause c0ffee000001 c0ffee000002`, poi revert `jobs.json` + deploy + `cron remove` (l'update non rimuove orfani) | < 2 min |
 | B3 | `git revert` + `deploy-telegram-ro.sh --apply` + `restart hermes-agent` | < 3 min |
-| B2 | `git revert` delle regole + deploy; dati: spostamento inverso `diag/truenas/` → `diag/` a job in pausa | < 10 min |
-| B1 | Digest executor post-A2 in compose + `up -d` (l'adattatore accetta di nuovo v1) | < 2 min |
+| B2 | `git revert` di regole ed estensioni del motore + deploy (le chiavi aggiuntive di `state.json` vengono ignorate dal motore v1) | < 5 min |
+| B1 | Digest executor post-A2 in compose + `up -d` (l'adattatore accetta di nuovo v1) + ripristino del wrapper v1 con `provision_diag_ro.py --apply` dal commit precedente | < 5 min |
 | B5 | Solo documentazione e skill: revert del commit | < 1 min |
 
 ---
@@ -191,7 +205,7 @@ Distribuzione `scripts/hermes/telegram-ro/` + `deploy-telegram-ro.sh --check`, e
 ## 6. Rischi Residui
 1. Telemetria non segreta (IP, hostname, nomi) verso LLM cloud (accettato, R5).
 2. Analista unico: se fallisce manca l'analisi per tutti i sistemi; alert deterministici e digest restano attivi.
-3. Hermes `root` nel container condiviso (vedi Piano A §7).
+3. Container `hermes-main` condiviso: il gateway `telegram-ro` gira come `hermes` (`uid=1000`) accanto al profilo `default`, con kubeconfig/talosconfig leggibili da quell'utente (vedi Piano A §7).
 
 ## Relazioni
 - Prerequisito: [[hermes-external-monitor-foundation]] (Piano A)
