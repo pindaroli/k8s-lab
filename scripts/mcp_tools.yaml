@@ -364,6 +364,30 @@ tools:
   # ============================================================================
   # STORAGE & DISKS
   # ============================================================================
+  - name: "truenas_sync_flood_diag"
+    description: "Raccoglie telemetria diagnostica read-only di TrueNAS (reset_reasons, boot_id, sensori, ZFS, EDAC, servizi, UPS, declared_mode) in modalità stateless"
+    type: "python"
+    path: "scripts/truenas/collect_truenas_diag.py"
+    read_only: true
+    async_capable: false
+    executionType: "direct"
+    taskOptions:
+      supported: false
+      defaultMode: "sync"
+      asyncTriggerThresholdSeconds: 0
+      maxTtlSeconds: 3600
+    timeout_seconds: 50
+    parameters:
+      type: object
+      properties: {}
+      required: []
+    cli_mapping:
+      args:
+        - flag: "--stateless"
+          type: "positional"
+        - flag: "--no-notify"
+          type: "positional"
+
   - name: "analyze_zfs_special_vdev"
     description: "Analisi di allocazione, frammentazione e salute SMART dei dischi membri dello Special VDEV (mirror-2) nel pool oliraid"
     type: "python"

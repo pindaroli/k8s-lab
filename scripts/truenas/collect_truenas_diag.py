@@ -19,6 +19,7 @@ import smtplib
 import socket
 import subprocess
 import sys
+import time
 import urllib.parse
 import urllib.request
 from zoneinfo import ZoneInfo
@@ -28,9 +29,18 @@ HISTORY_PATH = REPO_ROOT / "scratch" / "truenas-sync-flood-history.jsonl"
 STATE_PATH = REPO_ROOT / "scratch" / "truenas-sync-flood-state.json"
 SMTP_SECRET_PATH = REPO_ROOT / "secrets-sops" / "smtp-creds.enc.yaml"
 TG_SECRET_PATH = REPO_ROOT / "secrets-sops" / "alertmanager-telegram.enc.yaml"
+SCHEMA_VERSION = 1
 SSH_ALIAS = "truenas"
 LAN_IP = "10.10.20.50"
 OOB_IP = "192.168.100.50"
+SSH_TARGET = os.environ.get("TRUENAS_SSH_TARGET", f"olindo@{LAN_IP}")
+OPNSENSE_DNS_IP = "10.10.20.1"
+DECLARED_MODE_HOST = "home-internal.pindaroli.org"
+DECLARED_MODE_MAP = {
+    "10.10.20.56": "FULL",
+    "10.10.20.50": "ECO",
+    "10.10.20.100": "OFF",
+}
 TZ = ZoneInfo("Europe/Rome")
 UNREACHABLE_COOLDOWN_SEC = 7200  # 2h repeat while still down
 DIGEST_HOUR = 8
@@ -293,9 +303,14 @@ def tcp_reachable(host: str, port: int = 22, timeout: float = 3.0) -> bool:
 
 
 def ping_reachable(host: str) -> bool:
+    cmd = (
+        ["/sbin/ping", "-c", "1", "-W", "2000", host]
+        if sys.platform == "darwin"
+        else ["ping", "-c", "1", "-W", "2", host]
+    )
     try:
         p = subprocess.run(
-            ["/sbin/ping", "-c", "1", "-W", "2000", host],
+            cmd,
             capture_output=True,
             timeout=5,
             check=False,
@@ -303,6 +318,26 @@ def ping_reachable(host: str) -> bool:
         return p.returncode == 0
     except Exception:
         return False
+
+
+def get_declared_mode() -> str:
+    try:
+        p = subprocess.run(
+            ["dig", "+short", "+time=2", "+tries=1", DECLARED_MODE_HOST, f"@{OPNSENSE_DNS_IP}"],
+            capture_output=True,
+            text=True,
+            timeout=4,
+            check=False,
+        )
+        if p.returncode != 0:
+            return "UNKNOWN"
+        for line in p.stdout.splitlines():
+            ip = line.strip()
+            if ip:
+                return DECLARED_MODE_MAP.get(ip, "UNKNOWN")
+        return "UNKNOWN"
+    except Exception:
+        return "UNKNOWN"
 
 
 def load_sops_json(path: Path) -> dict:
@@ -396,11 +431,11 @@ def collect_remote() -> tuple[dict | None, str | None]:
         "ssh",
         "-o", "BatchMode=yes",
         "-o", "ConnectTimeout=5",
-        SSH_ALIAS,
+        SSH_TARGET,
         "python3 -",
     ]
     try:
-        p = subprocess.run(cmd, input=REMOTE_SCRIPT, capture_output=True, text=True, timeout=60, check=False)
+        p = subprocess.run(cmd, input=REMOTE_SCRIPT, capture_output=True, text=True, timeout=40, check=False)
     except Exception as e:
         return None, str(e)
     if p.returncode != 0:
@@ -579,7 +614,9 @@ def build_daily_digest(history: list[dict], now: dt.datetime) -> tuple[str, str]
 
 
 def main() -> int:
+    t0 = time.monotonic()
     ap = argparse.ArgumentParser()
+    ap.add_argument("--stateless", action="store_true", help="Stateless sensor mode: emit full JSON to stdout, no files, no notifications")
     ap.add_argument("--no-notify", action="store_true", help="Do not send Telegram or Email notifications")
     ap.add_argument("--force-digest", action="store_true", help="Send daily email digest now regardless of hour")
     ap.add_argument("--print-digest", action="store_true", help="Print digest body to stdout without sending")
@@ -588,6 +625,31 @@ def main() -> int:
     args = ap.parse_args()
 
     now = dt.datetime.now(TZ)
+
+    if args.stateless:
+        reach = {
+            "lan_ping": ping_reachable(LAN_IP),
+            "lan_ssh_port": tcp_reachable(LAN_IP, 22),
+            "oob_ping": ping_reachable(OOB_IP),
+            "oob_ssh_port": tcp_reachable(OOB_IP, 22),
+        }
+        declared_mode = get_declared_mode()
+        remote, ssh_err = collect_remote()
+        rec: dict = {
+            "schema_version": SCHEMA_VERSION,
+            "stateless": True,
+            "timestamp": now.isoformat(timespec="seconds"),
+            "declared_mode": declared_mode,
+            "ssh_ok": remote is not None,
+            "ssh_error": ssh_err,
+            "reachability": reach,
+        }
+        if remote:
+            rec.update(remote)
+        rec["collector_duration_ms"] = int((time.monotonic() - t0) * 1000)
+        print(json.dumps(rec, ensure_ascii=False))
+        return 0
+
     state = load_state()
     prev_history = load_history(limit=200)
     prev_rec = prev_history[-1] if prev_history else None
