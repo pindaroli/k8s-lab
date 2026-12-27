@@ -391,7 +391,7 @@ TOOLS = [
     },
     {
         "name": "get_playbook",
-        "description": "Legge il playbook diagnostico skills/<system>-diag/SKILL.md oppure skills/lab-topology/SKILL.md ('lab-topology').",
+        "description": "Legge il playbook diagnostico per un sistema monitorato oppure lab-topology.",
         "inputSchema": {
             "type": "object",
             "properties": {"system": {"type": "string"}},

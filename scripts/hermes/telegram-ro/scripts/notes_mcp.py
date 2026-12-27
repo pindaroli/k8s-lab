@@ -124,7 +124,7 @@ def add_field_note(system: str, text: str, category: str) -> dict[str, Any]:
 TOOLS = [
     {
         "name": "add_field_note",
-        "description": "Appende una nota operativa al diario di campo diag/<system>/field-notes.jsonl (solo append, max 20/giorno UTC).",
+        "description": "Appende una nota operativa al diario di campo del sistema indicato (solo append, max 20/giorno UTC).",
         "inputSchema": {
             "type": "object",
             "properties": {
