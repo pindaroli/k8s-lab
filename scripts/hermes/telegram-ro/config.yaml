@@ -40,10 +40,23 @@ mcp_servers:
     enabled: true
     headers:
       x-bf-mcp-include-clients: executor_ro
+  history:
+    command: python3
+    args:
+      - /opt/data/profiles/telegram-ro/scripts/history_mcp.py
+    enabled: true
+  notes:
+    command: python3
+    args:
+      - /opt/data/profiles/telegram-ro/scripts/notes_mcp.py
+    enabled: true
 platform_toolsets:
   telegram:
     - bifrost_ro
-  cron: []
+    - history
+    - notes
+  cron:
+    - history
 plugins:
   enabled: []
   disabled:

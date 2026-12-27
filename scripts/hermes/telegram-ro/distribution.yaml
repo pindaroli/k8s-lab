@@ -1,6 +1,6 @@
 name: telegram-ro
-version: "1.0.0"
-description: "Hermes External System Monitor — read-only Telegram profile (TrueNAS module v1)"
+version: "2.0.0"
+description: "Hermes External System Monitor — read-only Telegram profile (TrueNAS module v2 + Strato 2)"
 hermes_requires: ">=1.0.8"
 env_requires:
   - name: TELEGRAM_BOT_TOKEN
@@ -38,5 +38,6 @@ distribution_owned:
   - config.yaml
   - cron
   - scripts
+  - skills
   - distribution.yaml
 source: /opt/dist/telegram-ro
