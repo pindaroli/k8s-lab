@@ -1,0 +1,44 @@
+model:
+  default: big-chat
+  provider: bifrost
+  base_url: http://10.10.20.10:4000/v1
+  key_env: BIFROST_API_KEY
+  context_length: 131072
+auxiliary:
+  title_generation:
+    model: deepseek-flash
+    provider: bifrost
+providers:
+  bifrost:
+    base_url: http://10.10.20.10:4000/v1
+    discover_models: false
+    key_env: BIFROST_API_KEY
+    models:
+      - big-chat
+      - deepseek-flash
+mcp_servers:
+  bifrost_ro:
+    url: http://10.10.20.10:4000/mcp
+    enabled: true
+    headers:
+      x-bf-mcp-include-clients: executor_ro
+platform_toolsets:
+  telegram:
+    - bifrost_ro
+plugins:
+  enabled: []
+  disabled:
+    - google
+    - hermes-mobile-app-connector
+    - qqbot
+    - weixin
+database:
+  journal_mode: delete
+_default_plugins_installed:
+  - google
+  - hermes-mobile-app-connector
+  - qqbot
+  - weixin
+onboarding:
+  seen:
+    profile_build_offered: true

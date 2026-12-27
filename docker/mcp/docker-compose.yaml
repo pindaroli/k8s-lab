@@ -620,7 +620,7 @@ services:
   # 18. HERMES AGENT — H24 su mcp-host (VM 101)
   # ============================================================================
   hermes-agent:
-    image: nousresearch/hermes-agent:v1.0.8
+    image: nousresearch/hermes-agent@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
     container_name: hermes-main
     restart: unless-stopped
     ports:
