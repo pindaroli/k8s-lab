@@ -1,0 +1,312 @@
+---
+# Playbook idempotente — Fase A1 (Piano A: Hermes External Monitor Foundation)
+# - pve-fw: disco scsi1 20G su local-zfs-sata (backup=0) per VM 101 (mcp-host),
+#           dataset zfs-sata/vzdump, storage Proxmox local-sata-dump (is_mountpoint 1),
+#           job vzdump settimanale (dom 04:00, VM 101, snapshot, zstd, keep-last=4).
+# - mcp-host: migrazione zero-gap di /opt/hermes-backup sul disco scsi1 (ext4, no .env),
+#             fstab per UUID, pulizia /opt/hermes-backup.old dopo verifica state.db,
+#             deploy di hermes-backup.sh + unit systemd da Git.
+#
+# Esecuzione:
+#   ANSIBLE_CONFIG=ansible/ansible.cfg ansible-playbook -i ansible/inventory.ini \
+#     ansible/playbooks/infrastructure/pve_fw_hermes_backup.yml --check --diff
+
+- name: "A1.1 — pve-fw: disco SATA backup VM 101, storage local-sata-dump e vzdump settimanale"
+  hosts: proxmox_fw
+  gather_facts: false
+  vars:
+    vmid: 101
+    sata_pool: "zfs-sata"
+    sata_storage: "local-zfs-sata"
+    sata_disk_size_gb: 20
+    vzdump_dataset: "zfs-sata/vzdump"
+    vzdump_mountpoint: "/zfs-sata/vzdump"
+    vzdump_storage_id: "local-sata-dump"
+    vzdump_job_id: "backup-mcp-host-sata-weekly"
+  tasks:
+    - name: Verifica configurazione attuale VM 101
+      ansible.builtin.command: "qm config {{ vmid }}"
+      register: qm_config_101
+      changed_when: false
+      check_mode: false
+
+    - name: Hot-plug disco scsi1 su local-zfs-sata per VM 101 (backup=0)
+      ansible.builtin.command: >-
+        qm set {{ vmid }} --scsi1 {{ sata_storage }}:{{ sata_disk_size_gb }},discard=on,ssd=1,backup=0
+      when: "'scsi1:' not in qm_config_101.stdout"
+      changed_when: true
+
+    - name: Verifica esistenza dataset ZFS {{ vzdump_dataset }}
+      ansible.builtin.command: "zfs list -H -o name {{ vzdump_dataset }}"
+      register: zfs_vzdump_check
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Crea dataset ZFS {{ vzdump_dataset }}
+      ansible.builtin.command: "zfs create {{ vzdump_dataset }}"
+      when: zfs_vzdump_check.rc != 0
+      changed_when: true
+
+    - name: Verifica presenza storage Proxmox {{ vzdump_storage_id }}
+      ansible.builtin.command: "grep -q '^dir: {{ vzdump_storage_id }}$' /etc/pve/storage.cfg"
+      register: storage_check
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Aggiungi storage directory {{ vzdump_storage_id }} (is_mountpoint 1)
+      ansible.builtin.command: >-
+        pvesm add dir {{ vzdump_storage_id }}
+        --path {{ vzdump_mountpoint }}
+        --content backup
+        --nodes pve-fw
+        --is_mountpoint 1
+      when: storage_check.rc != 0
+      changed_when: true
+
+    - name: Verifica presenza job vzdump {{ vzdump_job_id }}
+      ansible.builtin.command: "pvesh get /cluster/backup/{{ vzdump_job_id }} --output-format json"
+      register: vzdump_job_check
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Crea job vzdump settimanale per VM 101 (dom 04:00, zstd, keep-last=4)
+      ansible.builtin.command: >-
+        pvesh create /cluster/backup
+        --id {{ vzdump_job_id }}
+        --schedule "sun 04:00"
+        --node pve-fw
+        --vmid {{ vmid }}
+        --storage {{ vzdump_storage_id }}
+        --mode snapshot
+        --compress zstd
+        --prune-backups "keep-last=4"
+        --notes-template "{{ '{{guestname}}' }}"
+        --enabled 1
+      when: vzdump_job_check.rc != 0
+      changed_when: true
+
+
+- name: "A1.2 — mcp-host: migrazione zero-gap /opt/hermes-backup su scsi1 e deploy hermes-backup"
+  hosts: mcp_host
+  gather_facts: false
+  become: true
+  vars:
+    repo_root: "{{ playbook_dir }}/../../.."
+    backup_mount: "/opt/hermes-backup"
+    backup_old: "/opt/hermes-backup.old"
+    backup_staging_tmp: "/mnt/hermes-backup-new"
+    backup_label: "hermes-backup"
+    scsi1_by_id: "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1"
+    remove_old_backup_dir: true
+  tasks:
+    - name: Verifica mount attuale di {{ backup_mount }}
+      ansible.builtin.command: "findmnt -n -o SOURCE,FSTYPE {{ backup_mount }}"
+      register: findmnt_backup
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Determina se {{ backup_mount }} è già su disco dedicato
+      ansible.builtin.set_fact:
+        hermes_backup_dedicated: "{{ findmnt_backup.rc == 0 and ('/dev/sda1' not in findmnt_backup.stdout) }}"
+
+    - name: Rileva device blocco scsi1 (drive-scsi1)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        if [ -e "{{ scsi1_by_id }}" ]; then
+          readlink -f "{{ scsi1_by_id }}"
+        else
+          lsblk -dnpo NAME,SERIAL | awk '$2=="drive-scsi1"{print $1; exit}'
+        fi
+      args:
+        executable: /bin/bash
+      register: scsi1_detect
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Controlla ora corrente (guard finestra :12-:18 di TrueNAS Rsync Task #1)
+      ansible.builtin.command: "date +%M"
+      register: current_minute
+      changed_when: false
+      check_mode: false
+      when: not hermes_backup_dedicated
+
+    - name: Blocca migrazione durante la finestra :12-:18 (Rsync Task #1 delete=true)
+      ansible.builtin.assert:
+        that:
+          - (current_minute.stdout | int) < 12 or (current_minute.stdout | int) > 18
+        fail_msg: >-
+          Finestra Rsync Task #1 attiva (minuto {{ current_minute.stdout }} in :12-:18).
+          Riprovare fuori dalla finestra :12-:18.
+      when:
+        - not hermes_backup_dedicated
+        - not ansible_check_mode
+
+    - name: Avviso check-mode per migrazione su scsi1
+      ansible.builtin.debug:
+        msg: >-
+          [CHECK MODE] /opt/hermes-backup non è ancora su disco dedicato
+          (scsi1 rilevato='{{ scsi1_detect.stdout | trim }}'). In apply verrà formattato ext4
+          (label={{ backup_label }}), migrato con rsync -aHAX --exclude='.env', montato via UUID
+          in /etc/fstab e pulito /opt/hermes-backup.old previa verifica di state.db.
+      changed_when: true
+      when:
+        - not hermes_backup_dedicated
+        - ansible_check_mode
+
+    - name: Migrazione zero-gap /opt/hermes-backup su scsi1
+      when:
+        - not hermes_backup_dedicated
+        - not ansible_check_mode
+      block:
+        - name: Attendi apparizione udev del disco scsi1 (post hot-plug)
+          ansible.builtin.wait_for:
+            path: "{{ scsi1_by_id }}"
+            timeout: 15
+
+        - name: Rileva percorso reale del device scsi1
+          ansible.builtin.command: "readlink -f {{ scsi1_by_id }}"
+          register: scsi1_real_dev
+          changed_when: false
+
+        - name: Verifica che il device scsi1 sia presente e diverso da /dev/sda
+          ansible.builtin.assert:
+            that:
+              - (scsi1_real_dev.stdout | trim) != ""
+              - (scsi1_real_dev.stdout | trim) != "/dev/sda"
+            fail_msg: "Device scsi1 non rilevato su mcp-host (output='{{ scsi1_real_dev.stdout }}')."
+
+        - name: Ferma hermes-backup.timer durante la migrazione
+          ansible.builtin.systemd:
+            name: hermes-backup.timer
+            state: stopped
+
+        - name: Verifica filesystem su scsi1
+          ansible.builtin.command: "blkid -s TYPE -o value {{ scsi1_real_dev.stdout | trim }}"
+          register: scsi1_fstype
+          changed_when: false
+          failed_when: false
+
+        - name: Formatta scsi1 in ext4 (label {{ backup_label }})
+          ansible.builtin.command: "mkfs.ext4 -F -L {{ backup_label }} {{ scsi1_real_dev.stdout | trim }}"
+          when: (scsi1_fstype.stdout | trim) != "ext4"
+
+        - name: Leggi UUID di scsi1
+          ansible.builtin.command: "blkid -s UUID -o value {{ scsi1_real_dev.stdout | trim }}"
+          register: scsi1_uuid
+          changed_when: false
+
+        - name: Verifica UUID non vuoto
+          ansible.builtin.assert:
+            that:
+              - (scsi1_uuid.stdout | trim) != ""
+            fail_msg: "Impossibile ottenere UUID per {{ scsi1_real_dev.stdout | trim }}."
+
+        - name: Monta temporaneamente scsi1, copia /opt/hermes-backup (-aHAX, senza .env) e smonta
+          ansible.builtin.shell: |
+            set -euo pipefail
+            mkdir -p "{{ backup_staging_tmp }}"
+            if ! mountpoint -q "{{ backup_staging_tmp }}"; then
+              mount "{{ scsi1_real_dev.stdout | trim }}" "{{ backup_staging_tmp }}"
+            fi
+            chown olindo:olindo "{{ backup_staging_tmp }}"
+            rsync -aHAX --numeric-ids --exclude='.env' "{{ backup_mount }}/" "{{ backup_staging_tmp }}/"
+            find "{{ backup_staging_tmp }}" -name '.env' -type f -delete
+            sync
+            umount "{{ backup_staging_tmp }}"
+            rmdir "{{ backup_staging_tmp }}"
+          args:
+            executable: /bin/bash
+
+        - name: Registra mount permanente in /etc/fstab per UUID
+          ansible.builtin.lineinfile:
+            path: /etc/fstab
+            regexp: '^\S+\s+{{ backup_mount }}\s+'
+            line: "UUID={{ scsi1_uuid.stdout | trim }} {{ backup_mount }} ext4 defaults,noatime,nofail 0 2"
+            state: present
+
+        - name: Switch atomico /opt/hermes-backup -> /opt/hermes-backup.old e mount disco SATA
+          ansible.builtin.shell: |
+            set -euo pipefail
+            mv "{{ backup_mount }}" "{{ backup_old }}"
+            mkdir -p "{{ backup_mount }}"
+            mount "{{ backup_mount }}"
+            chown olindo:olindo "{{ backup_mount }}"
+          args:
+            executable: /bin/bash
+
+        - name: Verifica presenza state.db sul nuovo mount dedicato
+          ansible.builtin.stat:
+            path: "{{ backup_mount }}/staging/HermesMain/state.db"
+          register: new_state_db
+
+        - name: Conferma nuovo mount dedicato e integrità state.db
+          ansible.builtin.shell: |
+            set -euo pipefail
+            SRC="$(findmnt -n -o SOURCE "{{ backup_mount }}")"
+            [ -n "$SRC" ] && [ "$SRC" != "/dev/sda1" ]
+          args:
+            executable: /bin/bash
+          changed_when: false
+
+        - name: Assert state.db presente sul nuovo disco prima di rimuovere .old
+          ansible.builtin.assert:
+            that:
+              - new_state_db.stat.exists
+              - new_state_db.stat.size > 0
+            fail_msg: "state.db assente o vuoto in {{ backup_mount }}/staging/HermesMain/state.db! Conservato {{ backup_old }}."
+
+        - name: Rimuovi {{ backup_old }} per liberare spazio su /dev/sda1
+          ansible.builtin.file:
+            path: "{{ backup_old }}"
+            state: absent
+          when: remove_old_backup_dir | bool
+
+    - name: Assicura directory /opt/hermes/bin
+      ansible.builtin.file:
+        path: /opt/hermes/bin
+        state: directory
+        owner: olindo
+        group: olindo
+        mode: "0755"
+
+    - name: Installa scripts/hermes/hermes-backup.sh da Git
+      ansible.builtin.copy:
+        src: "{{ repo_root }}/scripts/hermes/hermes-backup.sh"
+        dest: /opt/hermes/bin/hermes-backup.sh
+        owner: olindo
+        group: olindo
+        mode: "0755"
+
+    - name: Installa systemd service hermes-backup.service da Git
+      ansible.builtin.copy:
+        src: "{{ repo_root }}/scripts/hermes/systemd/hermes-backup.service"
+        dest: /etc/systemd/system/hermes-backup.service
+        owner: root
+        group: root
+        mode: "0644"
+      register: backup_service_unit
+
+    - name: Installa systemd timer hermes-backup.timer da Git
+      ansible.builtin.copy:
+        src: "{{ repo_root }}/scripts/hermes/systemd/hermes-backup.timer"
+        dest: /etc/systemd/system/hermes-backup.timer
+        owner: root
+        group: root
+        mode: "0644"
+      register: backup_timer_unit
+
+    - name: Ricarica systemd daemon se le unit sono cambiate
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: backup_service_unit.changed or backup_timer_unit.changed
+
+    - name: Abilita e avvia hermes-backup.timer
+      ansible.builtin.systemd:
+        name: hermes-backup.timer
+        enabled: true
+        state: started

@@ -10,6 +10,8 @@ BACKUP_ROOT="${HERMES_BACKUP_ROOT:-/opt/hermes-backup}"
 STAGING_DIR="${BACKUP_ROOT}/staging"
 HOURLY_DIR="${BACKUP_ROOT}/hourly"
 LOCK_FILE="${BACKUP_ROOT}/.backup.lock"
+DIAG_DIR="${SRC_ROOT}/HermesMain/profiles/telegram-ro/diag"
+DIAG_LOCK="${DIAG_DIR}/.diag.lock"
 KEEP_HOURLY=24
 
 mkdir -p "${STAGING_DIR}/HermesMain" "${STAGING_DIR}/common" "${HOURLY_DIR}"
@@ -20,22 +22,43 @@ if ! flock -n 9; then
   exit 0
 fi
 
-# 1. rsync file non-SQLite verso staging (esclude DB, journal, WAL/SHM, socket e lock)
+run_rsync_subdir() {
+  local subdir="$1"
+  rsync -a --delete --numeric-ids \
+    --exclude='.env' \
+    --exclude='*.db' \
+    --exclude='*.db-journal' \
+    --exclude='*.db-wal' \
+    --exclude='*.db-shm' \
+    --exclude='*.sock' \
+    --exclude='*.sock.*' \
+    --exclude='*.lock' \
+    --exclude='gateway-locks/' \
+    --exclude='.local/state/hermes/gateway-locks/' \
+    "${SRC_ROOT}/${subdir}/" "${STAGING_DIR}/${subdir}/"
+}
+
+# 1. rsync file non-SQLite verso staging (esclude .env, DB, journal, WAL/SHM, socket e lock)
 for subdir in HermesMain common; do
   if [ -d "${SRC_ROOT}/${subdir}" ]; then
-    rsync -a --delete --numeric-ids \
-      --exclude='*.db' \
-      --exclude='*.db-journal' \
-      --exclude='*.db-wal' \
-      --exclude='*.db-shm' \
-      --exclude='*.sock' \
-      --exclude='*.sock.*' \
-      --exclude='*.lock' \
-      --exclude='gateway-locks/' \
-      --exclude='.local/state/hermes/gateway-locks/' \
-      "${SRC_ROOT}/${subdir}/" "${STAGING_DIR}/${subdir}/"
+    if [ "${subdir}" = "HermesMain" ] && [ -d "${DIAG_DIR}" ]; then
+      # Lock condiviso con il tick/lettori su diag/.diag.lock (creato come olindo:olindo se assente)
+      touch "${DIAG_LOCK}"
+      (
+        flock -s -w 30 8 || {
+          echo "[hermes-backup] Timeout acquisizione shared lock su ${DIAG_LOCK}" >&2
+          exit 1
+        }
+        run_rsync_subdir "${subdir}"
+      ) 8<"${DIAG_LOCK}"
+    else
+      run_rsync_subdir "${subdir}"
+    fi
   fi
 done
+
+# 1b. Bonifica attiva di eventuali .env preesistenti in staging/
+find "${STAGING_DIR}" -name '.env' -type f -delete
 
 # 2. Backup consistente dei database SQLite via backup() API nativa Python
 python3 - "${SRC_ROOT}" "${STAGING_DIR}" <<'PYEOF'
