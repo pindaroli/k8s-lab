@@ -2,12 +2,14 @@
 id: hermes-external-monitor
 title: "Hermes External System Monitor (monitoraggio e diagnosi agentica di sistemi esterni)"
 type: pattern
-status: draft
-revision: 2
-certified_for_ai: false
+status: active
+revision: 3
+certified_for_ai: true
 created_at: 2026-12-27
 last_updated: 2026-12-27
-in_use_by: []
+in_use_by:
+  - "[[TrueNAS]]"
+  - "[[hermes-truenas-agentic-diagnostics]]"
 tags:
   - "#pattern"
   - "#hermes"
@@ -23,8 +25,7 @@ provenance:
 
 # Pattern: Hermes External System Monitor
 
-> [!NOTE]
-> **`draft` (rev. 2 post red-team `2026-12-27`)** — diventa `active` + `certified_for_ai: true` (con popolamento di `in_use_by`, come da [[SCHEMA]]) al superamento del gate finale del piano TrueNAS (prima implementazione completa: [[hermes-external-monitor-foundation]] + [[hermes-truenas-agentic-diagnostics]]). La procedura operativa sarà la skill di workspace `hermes-monitor-onboarding` (estratta dal codice TrueNAS funzionante).
+> **`active` (rev. 3, `2026-12-27`)** — promosso ad `active` + `certified_for_ai: true` al completamento del Piano B rev. 5 ([[hermes-external-monitor-foundation]] + [[hermes-truenas-agentic-diagnostics]]). *Drill container L1 superato (`RTO=4s`) e integrità archivio L4 verificata (`zstd -t`); sub-gate boot VM `GB4-L4` schedulato post-upgrade 32 GB RAM di `pve-fw`.* Procedura operativa: `.agents/skills/hermes-monitor-onboarding/`.
 
 ## 1. Ambito
 Si applica **solo** quando Hermes (`hermes-main` su `mcp-host`) viene usato per **monitorare e diagnosticare un sistema esterno** del lab (TrueNAS, OPNsense, nodi Proxmox, UPS, …; massimo atteso 4–5 sistemi). Non si applica agli altri usi di Hermes.
@@ -37,7 +38,9 @@ Si applica **solo** quando Hermes (`hermes-main` su `mcp-host`) viene usato per 
 - Ogni comando `hermes profile install|update` e `hermes cron` nel container **deve girare come utente runtime `hermes` (`uid=1000`, `docker exec -u hermes hermes-main …`)**, mai come `root` (`uid=0`), per non creare file `0600 root:root` (`config.yaml`, `cron/jobs.json`) illeggibili dal gateway e dal backup sull'host.
 - Poiché Hermes fonde le directory top-level possedute (`scripts/`, `skills/`) senza rimuovere file ritirati (`_merge_dir`), `deploy-telegram-ro.sh --apply` rimuove esplicitamente gli entry top-level ritirati da `scripts/` e `skills/`.
 - Sul runtime esistono solo proiezioni di Git e dati. `deploy-telegram-ro.sh --check` deve dare **0 drift SHA-256**, **0 diff normalizzato sui campi di definizione di `cron/jobs.json`**, **0 job/script/skill orfani** e **0 file con `uid != 1000`**.
-- Job cron definiti in `cron/jobs.json` della distribuzione in **forma normalizzata Hermes** con **id stabili**; i job nuovi arrivano in pausa e vanno ripresi esplicitamente.
+- Job cron definiti in `cron/jobs.json` della distribuzione in **forma normalizzata Hermes** con **id stabili**; i job nuovi arrivano in pausa e vanno ripresi esplicitamente (`hermes -p telegram-ro cron resume <id>` uno alla volta).
+- **`skills` deve figurare in `distribution_owned`** in `distribution.yaml`; `deploy-telegram-ro.sh` deve ignorare le cartelle categoria Hermes contenenti esclusivamente `DESCRIPTION.md` e potare anche file orfani annidati.
+- Tutti gli entrypoint cron (`script`, `monitor_script`) e MCP `stdio` devono essere **wrapper piatti** in `HERMES_HOME/scripts/` (evita `ModuleNotFoundError` su `sys.path[0]`).
 
 ### I2 — Sensore stateless nell'executor isolato
 - Il sensore di ogni sistema è `scripts/<sistema>/collect_<sistema>_diag.py`: **solo raccolta**, nessuna valutazione, nessuna notifica, nessuno stato.
@@ -59,6 +62,7 @@ Si applica **solo** quando Hermes (`hermes-main` su `mcp-host`) viene usato per 
 - **Un solo** `anomaly-analyst` (firma combinata di tutti i sistemi) e **un solo** `daily-analyst`, entrambi con `enabled_toolsets` esplicito e solo MCP in sola lettura.
 - Skill comune `lab-topology` (dipendenze tra sistemi, derivata da `rete.json`/`storage.json`/entità wiki) sempre caricata; playbook `skills/<sistema>-diag/` caricati staticamente finché il totale resta ≤ **30 KB** (test), poi on-demand (`get_playbook(system)`).
 - Tutti i tick girano nella **stessa finestra di correlazione di 2 minuti** (es. `:08–:10` / `:38–:40`, oppure `:09/:39` con `jitter_seconds: 30`), completandosi tutti prima dell'analista (`:11/:41`) senza generare burst simultanei (*thundering herd*) su `hermes-main` e `homelab-executor`.
+- **`daily-analyst`** usa `context_from: "self"` per la continuità; gli script pre-run (`daily_context.py`, `anomaly_watch.py`) non devono **mai** emettere log grezzi su `stdout` (prevenzione falsi positivi di `cron/prompt_scan.py:_CRON_SKILL_ASSEMBLED_PATTERNS`). Le descrizioni dei tool MCP devono evitare pseudo-tag XML come `<system>`.
 - `agent.disabled_toolsets` (sottratto a livello di singolo tool e non allargabile da `enabled_toolsets` per-job) esclude almeno: `terminal`, `file`, `code_execution`, `browser`, `delegation`, `skills`, `cronjob`, `memory`, **`web`** (`web_search`/`web_extract`, prevenzione SSRF/exfil), `connections`, `computer_use`, `kanban`, `image_gen`, `video_gen`, `tts`, `session_search`. `platform_toolsets.cron` è `[]` finché non esistono job agentici, poi `[history]`.
 - Il diario di campo è `diag/<sistema>/field-notes.jsonl`, append-only via MCP dedicato `add_field_note` (solo chat). La memoria di Hermes non è usata come diario.
 
