@@ -258,7 +258,7 @@ tests/                   # fixture + test differenziali e di regressione (non di
 | Digest executor pre-A2 | `ghcr.io/pindaroli/homelab-executor@sha256:5fd7fae4c1324c046997ca0b83fb235541ddd4d5c111531511f8143a207e47bd` (verificato live `2026-12-27`) |
 | RepoDigest `hermes-main` | `nousresearch/hermes-agent@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0` (verificato live `2026-12-27`) |
 | Capability Hermes `v1.0.8` | Verificate su codice (`2026-12-27`): `script:` risolve sottocartelle ma con `sys.path[0]` locale (scelti wrapper piatti); `install`/`update` da `:ro` OK (richiede `-u hermes`); `_merge_dir` su `scripts/` non rimuove orfani (gestito in `deploy-telegram-ro.sh`); job noti preservati `scheduled`, nuovi `paused` |
-| Digest executor post-A2 | — |
+| Digest executor post-A2 | `ghcr.io/pindaroli/homelab-executor@sha256:916c58d274eed9c7859577c6d1bccc682317a1a8553553efb4483824aed33a6d` (`1.2`, commit `7f005a7`, verificato live `2026-12-27`) |
 | Esito test differenziale + G4-bis (GA3) | — |
 
 ---
