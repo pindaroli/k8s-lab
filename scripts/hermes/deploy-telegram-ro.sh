@@ -165,14 +165,41 @@ if scripts_dir.is_dir():
             if rel not in expected_rel_set:
                 orphans.append(rel)
 
-# 3. Orphans in skills/ (excluding dotfiles)
+# 3. Orphans in skills/ (excluding dotfiles and Hermes category artifacts containing only DESCRIPTION.md)
+def is_hermes_category_artifact(p):
+    if not p.is_dir() or p.is_symlink():
+        return False
+    try:
+        entries = list(p.iterdir())
+    except OSError:
+        return False
+    return len(entries) == 1 and entries[0].name == "DESCRIPTION.md" and entries[0].is_file()
+
 skills_dir = profile_dir / "skills"
 if skills_dir.is_dir():
+    artifact_dirs = set()
     for entry in sorted(skills_dir.iterdir()):
         if entry.name.startswith(".") or entry.name == "__pycache__":
             continue
+        if is_hermes_category_artifact(entry):
+            artifact_dirs.add(entry.name)
+            continue
         if entry.name not in set(expected["top_skills"]):
             orphans.append(f"skills/{entry.name}")
+    for dirpath, dirnames, filenames in os.walk(skills_dir):
+        if Path(dirpath) == skills_dir:
+            dirnames[:] = [
+                d for d in dirnames
+                if d != "__pycache__" and not d.startswith(".") and d not in artifact_dirs
+            ]
+        else:
+            dirnames[:] = [d for d in dirnames if d != "__pycache__" and not d.startswith(".")]
+        for fn in filenames:
+            if fn.endswith(".pyc") or fn.startswith("."):
+                continue
+            rel = (Path(dirpath) / fn).relative_to(profile_dir).as_posix()
+            if rel not in expected_rel_set:
+                orphans.append(rel)
 
 # 4. Normalized JOB_DEFINITION_FIELDS comparison in cron/jobs.json + orphan jobs
 live_jobs_path = profile_dir / "cron" / "jobs.json"
@@ -262,12 +289,45 @@ do_apply() {
   local expected_b64
   expected_b64="$(build_manifest_json | base64 | tr -d '\n')"
   ssh -o BatchMode=yes "$SSH_HOST" "python3 - '$REMOTE_PROFILE_DIR'" <<PYEOF
-import base64, json, shutil, sys
+import base64, json, os, shutil, sys
 from pathlib import Path
 
 profile_dir = Path(sys.argv[1])
 expected = json.loads(base64.b64decode("${expected_b64}").decode("utf-8"))
+expected_rel_set = set(expected["files"].keys())
 removed = []
+
+def is_hermes_category_artifact(p):
+    if not p.is_dir() or p.is_symlink():
+        return False
+    try:
+        entries = list(p.iterdir())
+    except OSError:
+        return False
+    return len(entries) == 1 and entries[0].name == "DESCRIPTION.md" and entries[0].is_file()
+
+def prune_nested(base_dir, skip_top=None):
+    skip_top = skip_top or set()
+    for dirpath, dirnames, filenames in os.walk(base_dir, topdown=False):
+        dp = Path(dirpath)
+        rel_parts = dp.relative_to(base_dir).parts
+        if rel_parts and (rel_parts[0] == "__pycache__" or rel_parts[0].startswith(".") or rel_parts[0] in skip_top):
+            continue
+        for fn in filenames:
+            if fn.endswith(".pyc") or fn.startswith("."):
+                continue
+            full = dp / fn
+            rel = full.relative_to(profile_dir).as_posix()
+            if rel not in expected_rel_set:
+                full.unlink()
+                removed.append(rel)
+        if dp != base_dir and dp.is_dir():
+            try:
+                if not any(dp.iterdir()):
+                    dp.rmdir()
+                    removed.append(dp.relative_to(profile_dir).as_posix())
+            except OSError:
+                pass
 
 scripts_dir = profile_dir / "scripts"
 if scripts_dir.is_dir():
@@ -280,18 +340,26 @@ if scripts_dir.is_dir():
         else:
             entry.unlink()
         removed.append(f"scripts/{entry.name}")
+    prune_nested(scripts_dir)
 
 skills_dir = profile_dir / "skills"
 if skills_dir.is_dir():
     allowed_skills = set(expected["top_skills"]) | {"__pycache__"}
+    artifact_dirs = set()
     for entry in sorted(skills_dir.iterdir()):
-        if entry.name.startswith(".") or entry.name in allowed_skills:
+        if entry.name.startswith("."):
+            continue
+        if is_hermes_category_artifact(entry):
+            artifact_dirs.add(entry.name)
+            continue
+        if entry.name in allowed_skills:
             continue
         if entry.is_dir() and not entry.is_symlink():
             shutil.rmtree(entry)
         else:
             entry.unlink()
         removed.append(f"skills/{entry.name}")
+    prune_nested(skills_dir, skip_top=artifact_dirs)
 
 print(f"[deploy] Pruned {len(removed)} retired entries: {removed}")
 PYEOF

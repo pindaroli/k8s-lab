@@ -124,8 +124,12 @@ def run_tick(
             return 0, messages
 
         # Ensure timestamp is present and normalize into in-memory envelope
-        rec.setdefault("timestamp", now.isoformat(timespec="seconds"))
+        if envelope.is_envelope(rec):
+            rec.setdefault("collected_at", now.isoformat(timespec="seconds"))
+        else:
+            rec.setdefault("timestamp", now.isoformat(timespec="seconds"))
         env = envelope.normalize_record(rec, default_system=module.SYSTEM_NAME)
+        flat = envelope.to_flat_v1(env)
         reachable = bool(env["reachable"])
         declared_mode = str(env["declared_mode"])
 
@@ -142,19 +146,19 @@ def run_tick(
                 if consec >= 2 and (
                     (not down_alert_sent) or (now.timestamp() - last_down_alert_ts >= UNREACHABLE_COOLDOWN_SEC)
                 ):
-                    messages.append(module.format_down(now, consec, declared_mode, rec))
+                    messages.append(module.format_down(now, consec, declared_mode, flat))
                     state["down_alert_sent"] = True
                     state["currently_down"] = True
                     state["last_down_alert_ts"] = now.timestamp()
         else:
             if bool(state.get("down_alert_sent", False)):
-                messages.append(module.format_recovery(now, rec))
+                messages.append(module.format_recovery(now, flat))
             state["consecutive_down"] = 0
             state["down_alert_sent"] = False
             state["currently_down"] = False
 
-            anomalies = module.evaluate_anomalies(env, rec, state)
-            # Persist flat v1 anomaly representation unchanged on disk
+            anomalies = module.evaluate_anomalies(env, flat, state)
+            # Persist anomaly list on record (v1 or native v2 envelope)
             rec["anomalies"] = [
                 {"key": a["key"], "severity": a["severity"], "msg": a["msg"]}
                 for a in anomalies
@@ -177,7 +181,7 @@ def run_tick(
                 and a["key"] not in sent_keys
             ]
             if to_send:
-                messages.append(module.format_alerts(now, to_send, rec))
+                messages.append(module.format_alerts(now, to_send, flat))
                 for a in to_send:
                     sent_keys.add(a["key"])
 
@@ -185,10 +189,9 @@ def run_tick(
             if env.get("epoch_id"):
                 state["last_boot_id"] = env["epoch_id"]
 
-        # Persist flat v1 record unchanged in Piano A (v2 native envelope persistence is Piano B)
         diag_io.append_history(state_dir, rec, now)
         diag_io.prune_old_history(state_dir, now)
-        state["last_run_ts"] = rec["timestamp"]
+        state["last_run_ts"] = rec.get("collected_at") or rec.get("timestamp")
         diag_io.save_state_atomic(state_path, state)
 
     return 0, messages

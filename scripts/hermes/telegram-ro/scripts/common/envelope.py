@@ -171,11 +171,16 @@ def normalize_record(raw: dict[str, Any], default_system: str = "truenas") -> di
 
 def to_flat_v1(env: dict[str, Any]) -> dict[str, Any]:
     """Extract a flat v1-compatible view from a normalized envelope (v1 or v2+)."""
-    core = ((env.get("sections") or {}).get("core") or {}).get("data")
+    core_sec = (env.get("sections") or {}).get("core") or {}
+    core = core_sec.get("data")
     flat: dict[str, Any] = dict(core) if isinstance(core, dict) else {}
     flat.setdefault("timestamp", env.get("collected_at"))
     flat.setdefault("ssh_ok", bool(env.get("reachable", False)))
     flat.setdefault("declared_mode", env.get("declared_mode", "UNKNOWN"))
+    if "ssh_error" not in flat and core_sec.get("error") is not None:
+        flat["ssh_error"] = core_sec.get("error")
+    if "anomalies" in env and isinstance(env["anomalies"], list):
+        flat["anomalies"] = list(env["anomalies"])
     if env.get("epoch_id") is not None:
         flat.setdefault("boot_id", env["epoch_id"])
     if env.get("expected_off"):
