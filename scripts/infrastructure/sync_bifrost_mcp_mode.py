@@ -36,6 +36,7 @@ MCP_MODE_MATRIX: dict[str, list[str]] = {
         "tuya",
         "gemini_deepsearch",
         "google_contacts",
+        "executor_ro",
     ],
     "truenas": [
         "truenas",

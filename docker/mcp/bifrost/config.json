@@ -111,7 +111,8 @@
   },
   "mcp": {
     "tool_manager_config": {
-      "disable_auto_tool_inject": true
+      "disable_auto_tool_inject": true,
+      "tool_execution_timeout": "60s"
     },
     "client_configs": [
       {
@@ -248,6 +249,20 @@
         "auth_type": "none",
         "tools_to_execute": ["*"],
         "allow_by_default": true,
+        "disabled": false
+      },
+      {
+        "client_id": "executor_ro",
+        "name": "executor_ro",
+        "description": "Read-only TrueNAS sync-flood diagnostics via homelab-executor",
+        "connection_type": "http",
+        "connection_string": "http://mcp-traefik:8100/executor/mcp",
+        "auth_type": "headers",
+        "headers": {
+          "Authorization": "env.EXECUTOR_RO_AUTH_HEADER"
+        },
+        "tools_to_execute": ["truenas_sync_flood_diag"],
+        "allow_by_default": false,
         "disabled": false
       }
     ]
