@@ -98,7 +98,7 @@ Arresta l'intero rack in sicurezza per portare l'assorbimento a standby / zero w
 ## 🔗 Relazioni & Riferimenti
 - Piano Operativo: [[homelab-idempotent-mode-scripts]]
 - Pattern Notifiche: [[hierarchical-automation-alerting-pattern]]
-- Pattern Launcher CLI: [[go-launcher-script-pattern]]
+- Pattern Launcher CLI: [[script-harness-integration-pattern]]
 - Launcher Interattivo: [`scripts/go.py`](../../scripts/go.py)
 - Utilità WoL: [`wake_node.py`](../../scripts/network/wake_node.py)
 - Componenti: [[TrueNAS]], [[Talos_Cluster]], [[OPNsense]], [[Bifrost]], [[sops-secret-sovereignty]]

@@ -11,4 +11,4 @@
    - Hash verificato sia da `provision_*.py --check` sia dal sensore via `probe_hashes`.
 3. **Eccezioni**: ammesse solo se documentate e approvate nel piano dedicato.
 
-I segreti vivono in `secrets-sops/<sys>-diag-ro.enc.yaml` e sono proiettati solo verso `executor-ro` in `homelab-executor`.
+I segreti vivono in `secrets-sops/<sys>-diag-ro.enc.yaml` e sono proiettati secondo il modello `1 profilo = 1 container` (Archetipo 3 di `mcp-secret-projection-pattern.md`): directory dedicata `/opt/mcp-fleet/secrets/executor-ro/` montata `:ro` sul solo container `homelab-executor` (`EXECUTOR_PROFILE=ro`) con staging in `tmpfs` per l'utente non-root `executor-ro`.

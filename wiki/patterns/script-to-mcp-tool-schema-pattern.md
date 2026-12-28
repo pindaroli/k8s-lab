@@ -2,10 +2,11 @@
 id: script-to-mcp-tool-schema-pattern
 title: "Pattern: Script to MCP Tool Schema & Registration"
 type: pattern
-status: active
-certified_for_ai: true
+status: deprecated
+certified_for_ai: false
+superseded_by: [[script-harness-integration-pattern]]
 created_at: 2026-10-25
-last_updated: 2026-12-27
+last_updated: 2026-12-28
 in_use_by:
   - project: "k8s-lab"
     paths:
@@ -18,9 +19,13 @@ tags:
   - "#mcp"
   - "#automation"
   - "#scripting"
+  - "#deprecated"
 ---
 
 # Pattern: Script to MCP Tool Schema & Registration
+
+> [!WARNING]
+> **Pattern Deprecato**: questo documento è stato sostituito dal pattern canonico unificato [[script-harness-integration-pattern]] (`id: script-harness-integration`). Non utilizzare questo file come riferimento per nuovi tool MCP o profili `homelab-executor`; consultare esclusivamente [[script-harness-integration-pattern]].
 
 Questo pattern definisce lo schema dichiarativo e le regole di trasformazione per esporre script esistenti (Python, Bash, Ansible Playbook) come tool di un Model Context Protocol (MCP) server.
 

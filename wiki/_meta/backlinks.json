@@ -24,6 +24,10 @@
   "opnsense-cron-job-scheduling": [
     "opnsense-system-automation"
   ],
+  "extreme-decommission-pve2-x710-da4": [
+    "Ansible_Extreme_EXOS",
+    "Network_Registry"
+  ],
   "Network_Registry": [
     "Ansible_Extreme_EXOS",
     "OPNsense",
@@ -34,7 +38,6 @@
     "Homepage",
     "Xray",
     "movie-metadata-and-artwork-architecture",
-    "scripts-architecture-realignment",
     "media-normalization-pipeline"
   ],
   "Talos_Cluster": [
@@ -50,10 +53,9 @@
     "Traefik",
     "TrueNAS",
     "guidellm-report-naming-pattern",
-    "homepage-upgrade-v2.4.0",
-    "scripts-architecture-realignment",
     "Certificate_Renewal",
-    "Power_Sequence"
+    "Power_Sequence",
+    "Talos_K8s_Client_Cert_Renewal"
   ],
   "Traefik": [
     "Headlamp",
@@ -65,8 +67,6 @@
     "Secret_Registry",
     "Talos_Cluster",
     "Tdarr",
-    "cloudflare-static-ip-hybrid-ingress-migration",
-    "out-of-band-automation-engine",
     "Certificate_Renewal"
   ],
   "OAuth2_Proxy": [
@@ -75,24 +75,23 @@
     "Monitoring",
     "Secret_Registry",
     "Servarr",
-    "Traefik",
-    "cloudflare-static-ip-hybrid-ingress-migration"
+    "Traefik"
   ],
   "Homepage": [
     "Headlamp",
     "Monitoring",
-    "PVE_FW",
-    "homepage-upgrade-v2.4.0",
-    "meross-mcp-docker-validation"
+    "PVE_FW"
+  ],
+  "docker-stacks-progressive-upgrade": [
+    "Homepage",
+    "Jellyfin",
+    "OAuth2_Proxy",
+    "Traefik"
   ],
   "homepage-four-modes-reorganization": [
     "Homepage"
   ],
   "Monitoring": [
-    "Homepage",
-    "qbittorrent-exporter-sidecar-integration"
-  ],
-  "homepage-steam-lxc-control-button": [
     "Homepage"
   ],
   "Tdarr": [
@@ -111,11 +110,19 @@
     "Servarr",
     "movie-metadata-and-artwork-architecture"
   ],
-  "jellyfin-12-clean-slate-rdna35": [
+  "jellyfin-srv-storage-migration": [
     "Jellyfin"
   ],
+  "servarr-truenas-permanent-migration": [
+    "Jellyfin",
+    "Servarr",
+    "media-normalization-pipeline"
+  ],
   "Bifrost": [
-    "LiteLLM"
+    "LiteLLM",
+    "Power_Sequence",
+    "Talos_K8s_Client_Cert_Renewal",
+    "hermes-truenas-diagnostic-architecture"
   ],
   "Strata": [
     "LiteLLM"
@@ -124,7 +131,8 @@
     "MCP_Platform",
     "Network_Registry",
     "OPNsense",
-    "TrueNAS"
+    "TrueNAS",
+    "hermes-truenas-diagnostic-architecture"
   ],
   "OPNsense": [
     "MCP_Platform",
@@ -133,19 +141,22 @@
     "Talos_Cluster",
     "Traefik",
     "TrueNAS",
-    "cloudflare-static-ip-hybrid-ingress-migration",
     "Certificate_Renewal",
-    "Power_Sequence"
+    "Power_Sequence",
+    "hermes-truenas-diagnostic-architecture"
   ],
   "gemini#3.-security-&-operational-policies-(the-golden-rules)": [
     "MCP_Platform"
   ],
   "mcp-secret-projection-pattern": [
     "MCP_Platform",
+    "hermes-external-monitor-pattern",
     "mcp-registry-package-pattern",
     "mcp-upstream-tracking-pattern",
+    "script-harness-integration-pattern",
     "zero-install-executable-package-pattern",
-    "meross-mcp-docker-validation"
+    "harness-script-integration-governance",
+    "hermes-truenas-diagnostic-architecture"
   ],
   "zero-install-executable-package-pattern": [
     "MCP_Platform"
@@ -159,11 +170,9 @@
     "Storage_Registry",
     "Talos_Cluster",
     "Tdarr",
-    "ansible-smart-telemetry-integration",
-    "homepage-upgrade-v2.4.0",
-    "out-of-band-automation-engine",
-    "scripts-architecture-realignment",
-    "Power_Sequence"
+    "hermes-external-monitor-pattern",
+    "Power_Sequence",
+    "hermes-truenas-diagnostic-architecture"
   ],
   "nut-distributed-ups-orchestration": [
     "NUT_UPS"
@@ -181,12 +190,11 @@
     "Network_Registry",
     "OPNsense"
   ],
-  "exos-port10-sfp-boot-recovery": [
-    "Network_Registry"
-  ],
   "purpose": [
-    "OAuth2_Proxy",
-    "cloudflare-static-ip-hybrid-ingress-migration"
+    "OAuth2_Proxy"
+  ],
+  "opnsense-nat-reflection-and-proxmox-nfs-alignment": [
+    "OPNsense"
   ],
   "2026-05-03-dns-split-horizon-conflict": [
     "OPNsense",
@@ -204,24 +212,24 @@
   "opnsense-i3-12100-nvme-migration": [
     "OPNsense"
   ],
+  "pve-fw-sata-nvme-zfs-migration": [
+    "PVE_FW",
+    "Storage_Registry"
+  ],
   "MCP_Platform": [
     "PVE_FW",
     "mcp-registry-package-pattern",
     "mcp-secret-projection-pattern",
     "mcp-upstream-tracking-pattern",
     "zero-install-executable-package-pattern",
-    "homepage-mcp-servers-integration",
-    "meross-mcp-docker-validation",
-    "out-of-band-automation-engine",
-    "ragflow-mcp-truenas-docker-migration",
-    "scripts-architecture-realignment"
+    "Talos_K8s_Client_Cert_Renewal",
+    "hermes-truenas-diagnostic-architecture"
   ],
   "todo": [
     "Secret_Registry"
   ],
   "2026-09-02-qbittorrent-5.2-auth-cookie-breaking-change": [
-    "Servarr",
-    "qbittorrent-exporter-sidecar-integration"
+    "Servarr"
   ],
   "media-normalization-pipeline": [
     "Servarr",
@@ -238,25 +246,22 @@
     "Servarr"
   ],
   "arrstack-mcp-truenas-docker-migration": [
-    "Servarr",
-    "ragflow-mcp-truenas-docker-migration"
+    "Servarr"
   ],
-  "servarr-truenas-permanent-migration": [
-    "Servarr",
-    "minimserver-truenas-migration",
-    "media-normalization-pipeline"
+  "pve-fw-cluster-join-replace-pve3": [
+    "Talos_Cluster"
   ],
-  "pve3-hybrid-controlplane-lxc-convergence": [
-    "Talos_Cluster",
-    "guidellm-report-naming-pattern"
-  ],
-  "Ghostty_Workaround": [
-    "Tdarr"
+  "2026-12-22-truenas-amd-data-fabric-sync-flood-reboots": [
+    "TrueNAS",
+    "hermes-truenas-diagnostic-architecture"
   ],
   "hermes_agent": [
     "TrueNAS"
   ],
   "2026-10-25-truenas-zfs-arc-memory-starvation-hermes-warning": [
+    "TrueNAS"
+  ],
+  "stripe-zfs-dataset-rationalization": [
     "TrueNAS"
   ],
   "NUT_UPS": [
@@ -268,16 +273,36 @@
   "nfs-symlink-portability": [
     "music-library-governance"
   ],
+  "script-harness-integration-pattern": [
+    "go-launcher-script-pattern",
+    "hermes-external-monitor-pattern",
+    "mcp-secret-projection-pattern",
+    "script-to-mcp-tool-schema-pattern",
+    "harness-script-integration-governance",
+    "homelab-executor-profiles-and-truenas-migration",
+    "Power_Sequence"
+  ],
   "schema": [
     "guidellm-report-naming-pattern",
     "mcp-registry-package-pattern",
     "mcp-secret-projection-pattern",
     "mcp-upstream-tracking-pattern",
     "movie-metadata-and-artwork-architecture",
-    "zero-install-executable-package-pattern",
-    "cloudflare-static-ip-hybrid-ingress-migration",
-    "guidellm-benchmark-profile-levels",
-    "meross-mcp-docker-validation"
+    "zero-install-executable-package-pattern"
+  ],
+  "pve3-hybrid-controlplane-lxc-convergence": [
+    "guidellm-report-naming-pattern"
+  ],
+  "hermes-truenas-agentic-diagnostics": [
+    "hermes-external-monitor-pattern",
+    "hermes-truenas-diagnostic-architecture"
+  ],
+  "hermes-external-monitor-foundation": [
+    "hermes-external-monitor-pattern",
+    "hermes-truenas-diagnostic-architecture"
+  ],
+  "hermes-truenas-diagnostic-architecture": [
+    "hermes-external-monitor-pattern"
   ],
   "Power_Sequence": [
     "hierarchical-automation-alerting-pattern"
@@ -286,80 +311,61 @@
     "hierarchical-automation-alerting-pattern"
   ],
   "mcp-upstream-tracking-pattern": [
-    "mcp-registry-package-pattern",
-    "meross-mcp-docker-validation"
+    "mcp-registry-package-pattern"
   ],
   "Secret_Registry": [
+    "mcp-secret-projection-pattern"
+  ],
+  "homelab-executor-profiles-and-truenas-migration": [
     "mcp-secret-projection-pattern",
-    "out-of-band-automation-engine"
+    "script-harness-integration-pattern",
+    "harness-script-integration-governance"
+  ],
+  "hermes-external-monitor-pattern": [
+    "script-harness-integration-pattern",
+    "hermes-truenas-diagnostic-architecture"
+  ],
+  "$#--eq-0": [
+    "script-harness-integration-pattern"
+  ],
+  "harness-script-integration-governance": [
+    "script-harness-integration-pattern",
+    "homelab-executor-profiles-and-truenas-migration"
   ],
   "mcp-registry-package-pattern": [
-    "zero-install-executable-package-pattern",
-    "meross-mcp-docker-validation"
-  ],
-  "proxmox": [
-    "ansible-smart-telemetry-integration",
-    "out-of-band-automation-engine"
-  ],
-  "antigravity-headless-pve-fw-lxc": [
-    "bifrost-h24-mcp-gateway-mode-aware"
-  ],
-  "cloudflare-static-ip-hybrid-ingress-migration": [
-    "cloudflare-static-ip-hybrid-ingress-migration"
-  ],
-  "home-internal-dns-failover-and-https-ingress": [
-    "cloudflare-static-ip-hybrid-ingress-migration"
-  ],
-  "olilab-worker-ssh-access": [
-    "cloudflare-static-ip-hybrid-ingress-migration"
-  ],
-  "2026-05-01-network-asymmetry-incident": [
-    "cloudflare-static-ip-hybrid-ingress-migration"
-  ],
-  "guidellm-report-naming-pattern": [
-    "guidellm-benchmark-profile-levels"
-  ],
-  "guidellm-benchmark-script": [
-    "guidellm-benchmark-profile-levels"
-  ],
-  "hierarchical-automation-alerting-pattern": [
-    "homelab-full-power-automation",
-    "Power_Sequence"
-  ],
-  "ensure_compute_on.yml": [
-    "infrastructure-error-handling-and-probe-hardening"
-  ],
-  "lab_mode_status.sh": [
-    "infrastructure-error-handling-and-probe-hardening"
-  ],
-  "meross-mcp-server-project": [
-    "meross-mcp-docker-validation"
-  ],
-  "minimserver-deployment": [
-    "minimserver-truenas-migration"
-  ],
-  "mcp-servers-truenas-docker-migration": [
-    "ragflow-mcp-truenas-docker-migration"
+    "zero-install-executable-package-pattern"
   ],
   "go-launcher-script-pattern": [
-    "scripts-architecture-realignment",
+    "harness-script-integration-governance"
+  ],
+  "script-to-mcp-tool-schema-pattern": [
+    "harness-script-integration-governance",
+    "hermes-truenas-diagnostic-architecture"
+  ],
+  "Talos_K8s_Client_Cert_Renewal": [
+    "Certificate_Renewal"
+  ],
+  "bifrost-h24-mcp-gateway-mode-aware": [
     "Power_Sequence"
   ],
-  "truenas-docker-image-updates-checker": [
-    "scripts-architecture-realignment",
-    "truenas-docker-image-updates-checker"
-  ],
-  "truenas-vlan20": [
-    "talos-startup-and-truenas-vlan20-realign"
-  ],
-  "nic-10g-triangle-swap-and-proxmox-lacp-bond": [
-    "wol-vlan99-oob-standardization"
+  "hierarchical-automation-alerting-pattern": [
+    "Power_Sequence",
+    "hermes-truenas-diagnostic-architecture"
   ],
   "homelab-idempotent-mode-scripts": [
     "Power_Sequence"
   ],
   "sops-secret-sovereignty": [
     "Power_Sequence"
+  ],
+  "Certificate_Renewal": [
+    "Talos_K8s_Client_Cert_Renewal"
+  ],
+  "hermes-agent-pve-fw-lxc-migration": [
+    "Talos_K8s_Client_Cert_Renewal"
+  ],
+  "hermes-truenas-sync-flood-monitor": [
+    "hermes-truenas-diagnostic-architecture"
   ],
   "jellyfin-multi-version-sanitization": [
     "media-normalization-pipeline"

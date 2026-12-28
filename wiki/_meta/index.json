@@ -38,7 +38,7 @@
       {
         "plugin": "local_file",
         "title": "ZX310S-8T2XS",
-        "url": "/Users/olindo/prj/lab/k8s-lab/raw/ZX310S-8T2XS.pdf"
+        "url": "/Users/olindo/prj/k8s-lab/raw/ZX310S-8T2XS.pdf"
       }
     ]
   },
@@ -111,7 +111,7 @@
       {
         "plugin": "local_file",
         "title": "ZX310S-8T2XS",
-        "url": "/Users/olindo/prj/lab/k8s-lab/raw/ZX310S-8T2XS.pdf"
+        "url": "/Users/olindo/prj/k8s-lab/raw/ZX310S-8T2XS.pdf"
       }
     ]
   },
@@ -129,19 +129,20 @@
       {
         "plugin": "local_file",
         "title": "servicenow-k8s-discovery-guide",
-        "url": "/Users/olindo/prj/lab/k8s-lab/raw/servicenow-k8s-discovery-guide.html"
+        "url": "/Users/olindo/prj/k8s-lab/raw/servicenow-k8s-discovery-guide.html"
       }
     ]
   },
   {
     "slug": "Ansible_Extreme_EXOS",
-    "title": "Ansible Extreme EXOS Automation",
+    "title": "Ansible Extreme EXOS Automation (DEPRECATO / ARCHIVIATO)",
     "summary": "",
     "tags": [
       "ansible",
       "network",
       "exos",
-      "extreme"
+      "extreme",
+      "archived"
     ],
     "sources": []
   },
@@ -206,9 +207,8 @@
       "jellyfin",
       "media",
       "gpu",
-      "rdna35",
-      "proxmox",
-      "nfs"
+      "truenas",
+      "docker"
     ],
     "sources": []
   },
@@ -299,7 +299,7 @@
   },
   {
     "slug": "PVE_FW",
-    "title": "PVE-FW (Proxmox Stand-Alone Firewall Host)",
+    "title": "PVE-FW (Proxmox Firewall & Quorum Host)",
     "summary": "",
     "tags": [
       "proxmox",
@@ -354,7 +354,6 @@
       "rocm",
       "hip",
       "metal",
-      "pve3",
       "mac",
       "ansible"
     ],
@@ -455,7 +454,8 @@
     "tags": [
       "pattern",
       "automation",
-      "scripting"
+      "scripting",
+      "deprecated"
     ],
     "sources": []
   },
@@ -470,6 +470,20 @@
       "llm",
       "naming-convention",
       "vllm"
+    ],
+    "sources": []
+  },
+  {
+    "slug": "hermes-external-monitor-pattern",
+    "title": "Hermes External System Monitor (monitoraggio e diagnosi agentica di sistemi esterni)",
+    "summary": "",
+    "tags": [
+      "pattern",
+      "hermes",
+      "monitoring",
+      "gitops",
+      "security",
+      "backup"
     ],
     "sources": []
   },
@@ -509,7 +523,8 @@
       "mcp",
       "security",
       "kubernetes",
-      "toolhive"
+      "toolhive",
+      "docker-compose"
     ],
     "sources": []
   },
@@ -541,6 +556,22 @@
     "sources": []
   },
   {
+    "slug": "script-harness-integration-pattern",
+    "title": "Pattern: Script & Harness Integration (Launcher ./go, Catalogo YAML Unificato e Profili homelab-executor)",
+    "summary": "",
+    "tags": [
+      "pattern",
+      "harness",
+      "automation",
+      "scripting",
+      "mcp",
+      "homelab-executor",
+      "go-launcher",
+      "security"
+    ],
+    "sources": []
+  },
+  {
     "slug": "script-to-mcp-tool-schema-pattern",
     "title": "Pattern: Script to MCP Tool Schema & Registration",
     "summary": "",
@@ -548,7 +579,8 @@
       "pattern",
       "mcp",
       "automation",
-      "scripting"
+      "scripting",
+      "deprecated"
     ],
     "sources": []
   },
@@ -569,385 +601,48 @@
     "sources": []
   },
   {
-    "slug": "aggiunta-utente-esterno-home-oauth2",
-    "title": "Aggiunta Nuovo Utente Esterno su home.pindaroli.org (OAuth2-Proxy)",
+    "slug": "arrstack-mcp-qbt-filter-enrichment",
+    "title": "Piano: arrstack-mcp v0.3.0 — Filtri nativi e metadati qBittorrent",
     "summary": "",
     "tags": [
       "plan",
-      "oauth2",
-      "security",
-      "traefik",
-      "homepage"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "ansible-smart-telemetry-integration",
-    "title": "Automazione Rilevazione Dati SMART via Ansible",
-    "summary": "",
-    "tags": [
-      "plan",
-      "ansible",
-      "storage",
-      "monitoring",
-      "truenas",
-      "proxmox"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "antigravity-headless-pve-fw-lxc",
-    "title": "Piano: Antigravity Headless su pve-fw (LXC 102)",
-    "summary": "",
-    "tags": [
-      "plan",
-      "antigravity",
-      "pve-fw",
-      "lxc",
-      "proxmox",
-      "remote-control"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "bifrost-h24-mcp-gateway-mode-aware",
-    "title": "Bifrost H24 su mcp-host + MCP Gateway Mode-Aware (FULL / ECO / OFF)",
-    "summary": "",
-    "tags": [
-      "plan",
-      "bifrost",
       "mcp",
-      "pve-fw",
-      "hermes",
-      "orbstack",
-      "truenas",
-      "power"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "classical-music-curator-skill",
-    "title": "Piano: Sviluppo Skill Classical Music Curator per Ricerca Critica e Download Assistito",
-    "summary": "",
-    "tags": [
-      "plan",
-      "music",
-      "skill",
-      "servarr"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "cloudflare-static-ip-hybrid-ingress-migration",
-    "title": "Piano: Migrazione a IP Statico 128.116.132.183, Ingress Ibrido Cloudflare e Dismissione Argo Tunnel",
-    "summary": "",
-    "tags": [
-      "network",
-      "ingress",
-      "cloudflare",
-      "opnsense",
-      "traefik",
-      "security",
-      "failover"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "dynamic-k8s-job-qbittorrent",
-    "title": "Piano: Orchestrazione Dinamica K8s Job da qBittorrent",
-    "summary": "",
-    "tags": [
-      "plan",
-      "kubernetes",
-      "qbittorrent",
-      "servarr"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "guidellm-benchmark-profile-levels",
-    "title": "Piano: Integrazione Livelli di Benchmark Guidati (1, 2, 3) in GuideLLM Launcher",
-    "summary": "",
-    "tags": [
-      "benchmarking",
-      "guidellm",
-      "llm",
-      "pve3",
-      "automation"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "homelab-full-power-automation",
-    "title": "Piano: Automazione Full Power Homelab (WoL Idempotente, Checkpoint e Alerting Multi-Canale)",
-    "summary": "",
-    "tags": [
-      "plan",
-      "automation",
-      "startup",
-      "shutdown",
-      "wol",
-      "ansible",
-      "notifications"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "homepage-app-scaling-buttons",
-    "title": "Homepage App Scaling Buttons",
-    "summary": "",
-    "tags": [],
-    "sources": []
-  },
-  {
-    "slug": "homepage-mcp-servers-integration",
-    "title": "Integrazione MCP Server per le Due Homepage (K8s & TrueNAS)",
-    "summary": "",
-    "tags": [
-      "mcp",
-      "homepage",
-      "k8s",
-      "truenas",
-      "tooling"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "homepage-upgrade-v2.4.0",
-    "title": "Aggiornamento Homepage v2.4.0 (K8s & Docker TrueNAS)",
-    "summary": "",
-    "tags": [
-      "homepage",
-      "upgrade",
-      "k8s",
-      "docker",
-      "truenas",
-      "mcp",
-      "sops"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "infrastructure-error-handling-and-probe-hardening",
-    "title": "Hardening Gestione Errori, Health Gate CNPG e Probe Cross-Platform",
-    "summary": "",
-    "tags": [
-      "ansible",
-      "infrastructure",
-      "automation",
-      "hardening",
-      "orbstack"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "meross-mcp-docker-validation",
-    "title": "Piano: Test Locale, Pipeline CI/CD GHCR, Docker TrueNAS & Widget Homepage Meross MCP",
-    "summary": "",
-    "tags": [
-      "plan",
-      "meross",
-      "mcp",
-      "docker",
-      "truenas",
-      "ghcr",
-      "cicd",
-      "homepage",
-      "iot",
-      "power-monitoring"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "minimserver-truenas-migration",
-    "title": "MinimServer da Kubernetes a Docker su TrueNAS",
-    "summary": "",
-    "tags": [
-      "migration",
-      "docker",
-      "truenas",
-      "minimserver"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "nic-10g-triangle-swap-and-proxmox-lacp-bond",
-    "title": "Triangolo Schede 10G SFP+ (PVE1, TrueNAS, OPNsense) & Bond LACP 802.3ad sui Nodi Proxmox",
-    "summary": "",
-    "tags": [
-      "network",
-      "hardware",
-      "proxmox",
-      "truenas",
-      "opnsense",
-      "extreme",
-      "lacp",
-      "plan"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "normalizer-reporting-and-email-redesign",
-    "title": "Riprogettazione Reportistica ed Email Normalizzatori (Audio & Video)",
-    "summary": "",
-    "tags": [
-      "normalizer",
-      "songkong",
-      "filebot",
-      "email",
-      "reporting",
-      "apprise"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "out-of-band-automation-engine",
-    "title": "Piano Operativo: Out-of-Band Automation Engine (LXC su TrueNAS NFS oliraid + Semaphore + MCP Gateway)",
-    "summary": "",
-    "tags": [
-      "plan",
-      "proxmox",
-      "storage",
-      "mcp",
-      "ansible"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "poc-servicenow-k8s-discovery",
-    "title": "Piano POC Minimale — Discovery Kubernetes su ServiceNow PDI",
-    "summary": "",
-    "tags": [
-      "servicenow",
-      "kubernetes",
-      "discovery",
-      "itom",
-      "cmdb"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "qbittorrent-exporter-sidecar-integration",
-    "title": "Piano: Integrazione Sidecar qBittorrent Exporter & Monitoring",
-    "summary": "",
-    "tags": [
-      "plan",
       "servarr",
       "qbittorrent",
-      "monitoring",
-      "victoriametrics",
-      "helm"
+      "hermes",
+      "bifrost"
     ],
     "sources": []
   },
   {
-    "slug": "qbittorrent-selective-category-trigger",
-    "title": "Qbittorrent Selective Category Trigger",
-    "summary": "",
-    "tags": [],
-    "sources": []
-  },
-  {
-    "slug": "ragflow-mcp-truenas-docker-migration",
-    "title": "Piano: Containerizzazione e Migrazione ragflow-mcp su Docker TrueNAS (Porta 8111)",
+    "slug": "harness-script-integration-governance",
+    "title": "Piano 1: Governance Harness Unificato (Pattern, Wiki, Skill, SSoT)",
     "summary": "",
     "tags": [
       "plan",
+      "harness",
+      "governance",
+      "pattern",
+      "homelab-executor",
+      "go-launcher",
       "mcp",
-      "truenas",
-      "docker",
-      "ragflow"
+      "security"
     ],
     "sources": []
   },
   {
-    "slug": "scripts-architecture-realignment",
-    "title": "Piano: Bonifica Script Obsoleti e Riallineamento Diagnostica all'Architettura Homelab Corrente",
+    "slug": "homelab-executor-profiles-and-truenas-migration",
+    "title": "Piano 2: Migrazione Piattaforma homelab-executor (Multi-Profilo) & Sviluppi Hermes/TrueNAS",
     "summary": "",
     "tags": [
       "plan",
-      "scripts",
-      "maintenance",
-      "diagnostics",
+      "homelab-executor",
       "truenas",
-      "kubernetes"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "servarr-truenas-permanent-migration",
-    "title": "Migrazione Definitiva Servarr: K8s -> Docker su TrueNAS",
-    "summary": "",
-    "tags": [
-      "migration",
-      "docker",
-      "truenas",
-      "servarr"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "servicenow-full-xml-backup-strategy",
-    "title": "Piano Backup XML Nativo Automatico e Completo per ServiceNow PDI",
-    "summary": "",
-    "tags": [
-      "servicenow",
-      "backup",
-      "xml",
-      "automation"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "talos-startup-and-truenas-vlan20-realign",
-    "title": "Piano: Risoluzione Timeout Startup Talos & Riallineamento Rete TrueNAS VLAN 20",
-    "summary": "",
-    "tags": [
-      "plan",
-      "talos",
-      "kubernetes",
-      "proxmox",
-      "postgres",
-      "ansible",
-      "vlan20"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "truenas-27-migration",
-    "title": "Piano di Migrazione TrueNAS SCALE: 25.10.7 → 27.0.0",
-    "summary": "",
-    "tags": [
-      "plan",
-      "storage",
-      "truenas",
-      "upgrade"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "truenas-docker-image-updates-checker",
-    "title": "Script di Controllo Aggiornamenti Immagini Docker su TrueNAS",
-    "summary": "",
-    "tags": [
-      "truenas",
-      "docker",
-      "maintenance",
-      "scripts"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "wol-vlan99-oob-standardization",
-    "title": "Piano: Uniformazione e Hardening Wake-on-LAN (VLAN 99 OOB)",
-    "summary": "",
-    "tags": [
-      "plan",
-      "wol",
-      "network",
-      "vlan99",
-      "ansible",
-      "proxmox"
+      "hermes",
+      "go-launcher",
+      "mcp",
+      "security",
+      "ci-cd"
     ],
     "sources": []
   },
@@ -1001,6 +696,38 @@
       "automation",
       "power",
       "wol"
+    ],
+    "sources": []
+  },
+  {
+    "slug": "Talos_K8s_Client_Cert_Renewal",
+    "title": "Workflow: Rinnovo Certificati Client Talos & Kubernetes",
+    "summary": "",
+    "tags": [
+      "security",
+      "talos",
+      "k8s",
+      "mtls",
+      "runbook",
+      "active"
+    ],
+    "sources": []
+  },
+  {
+    "slug": "hermes-truenas-diagnostic-architecture",
+    "title": "Workflow & Architettura: Raccolta Dati e Diagnosi Agentica TrueNAS su Hermes",
+    "summary": "",
+    "tags": [
+      "workflow",
+      "hermes",
+      "truenas",
+      "monitoring",
+      "mcp",
+      "bifrost",
+      "security",
+      "persistence",
+      "gitops",
+      "backup"
     ],
     "sources": []
   },

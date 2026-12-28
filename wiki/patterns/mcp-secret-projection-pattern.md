@@ -6,7 +6,7 @@ type: pattern
 status: active
 certified_for_ai: true
 created_at: 2026-09-05
-last_updated: 2026-12-27
+last_updated: 2026-12-28
 in_use_by:
   - project: "k8s-lab"
     paths:
@@ -21,11 +21,12 @@ tags:
   - "#security"
   - "#kubernetes"
   - "#toolhive"
+  - "#docker-compose"
 ---
 
 # Pattern: MCP Secret Projection & Workload Immutability
 
-Questo pattern definisce lo standard architetturale per la gestione delle credenziali, dei certificati e dell'immutabilità del filesystem per tutti i server Model Context Protocol (MCP) in esecuzione sul cluster Kubernetes homelab (namespace `mcp-system`, orchestrati da ToolHive Operator).
+Questo pattern definisce lo standard architetturale per la gestione delle credenziali, dei certificati e dell'immutabilità del filesystem per i server Model Context Protocol (MCP), sia sul cluster Kubernetes homelab (namespace `mcp-system`, orchestrati da ToolHive Operator) sia sullo stack Docker Compose su `mcp-host` (es. profili isolati di `homelab-executor`).
 
 ---
 
@@ -48,22 +49,22 @@ Se si tenta di passare un file strutturato come variabile d'ambiente (es. `TALOS
 
 ---
 
-## 2. I Due Archetipi del Pattern
+## 2. I Tre Archetipi del Pattern
 
 ```mermaid
 flowchart TD
-    subgraph Decision["Tipo di Credenziale Richiesta dal Server MCP"]
-        START{"La credenziale è una stringa scalare o un file/certificato?"}
+    subgraph Decision["Runtime & Tipo di Credenziale Richiesta dal Server MCP"]
+        START{"Runtime e tipo di credenziale?"}
     end
 
-    subgraph Archetipo1["Archetipo 1: Scalar Direct Injection (In-Memory)"]
+    subgraph Archetipo1["Archetipo 1: Scalar Direct Injection (K8s In-Memory)"]
         A1_DESC["API Key, Bearer Token, Password\n(GitHub, OPNsense, TrueNAS, Servarr)"]
         A1_TH["ToolHive spec.secrets [ targetEnvName: ... ]"]
         A1_POD["Iniezione diretta in RAM (process.env / os.environ)"]
         A1_FS["Zero I/O su filesystem (100% in-memory)"]
     end
 
-    subgraph Archetipo2["Archetipo 2: Kubelet Volume Secret Projection (Read-Only)"]
+    subgraph Archetipo2["Archetipo 2: Kubelet Volume Secret Projection (K8s Read-Only)"]
         A2_DESC["File YAML/JSON, Certificati mTLS, Chiavi SSH\n(talosconfig, kubeconfig, id_ed25519)"]
         A2_K8S["Kubelet proietta il Secret come Volume di Sola Lettura"]
         A2_TH["ToolHive spec.podTemplateSpec.spec.volumes + volumeMounts"]
@@ -71,10 +72,19 @@ flowchart TD
         A2_DEV["Audit log locali reindirizzati a /dev/null + stdout"]
     end
 
-    START -->|Stringa Scalare| Archetipo1
-    START -->|File / Certificato / mTLS| Archetipo2
+    subgraph Archetipo3["Archetipo 3: Docker Compose Profile Secret Projection (mcp-host)"]
+        A3_DESC["Profili isolati homelab-executor (1 profilo = 1 container)\nbearer_token, chiavi SSH profilo, known_hosts filtrato"]
+        A3_HOST["Bind mount host :ro da\n/opt/mcp-fleet/secrets/executor-<profilo>"]
+        A3_ENT["entrypoint.sh copia in tmpfs con owner non-root e 0400/0600"]
+        A3_RUN["drop privilegio via gosu verso utente profilo su rootfs read_only: true"]
+    end
+
+    START -->|K8s Stringa Scalare| Archetipo1
+    START -->|K8s File / Certificato / mTLS| Archetipo2
+    START -->|Docker Compose mcp-host| Archetipo3
     A1_DESC --> A1_TH --> A1_POD --> A1_FS
     A2_DESC --> A2_TH --> A2_K8S --> A2_PATH --> A2_DEV
+    A3_DESC --> A3_HOST --> A3_ENT --> A3_RUN
 ```
 
 ---
@@ -135,6 +145,36 @@ Adottato per server MCP che integrano binari o librerie esterne che esigono perc
   2. **Mount Sola Lettura Esplicito**: Il `volumeMount` deve sempre specificare `readOnly: true`.
   3. **Reindirizzamento Log**: Eventuali librerie o wrapper con log di audit su file devono essere configurati per puntare a `/dev/null` (o stdout). I log operativi devono andare esclusivamente su standard output, dove Kubernetes li raccoglie tramite `kubectl logs`.
   4. **Filesystem Immutabile Intatto**: Non è richiesto alcun volume `emptyDir` o permessi di scrittura, preservando l'immutabilità totale del container.
+
+---
+
+### Archetipo 3: Docker Compose Profile Secret Projection su `mcp-host`
+
+Adottato per i container Docker Compose eseguiti su `mcp-host` (VM 101) con modello **`1 profilo = 1 container`** (es. `homelab-executor` con `EXECUTOR_PROFILE=ro`, vedere [[script-harness-integration-pattern]]):
+- **Server Esemplari**: `homelab-executor` (`EXECUTOR_PROFILE=ro`, directory `/opt/mcp-fleet/secrets/executor-ro`), eventuali futuri container profilo (`homelab-executor-<profilo>`, directory `/opt/mcp-fleet/secrets/executor-<profilo>`).
+- **Implementazione Dichiarativa** (target in `docker/mcp/docker-compose.yaml`):
+  ```yaml
+  services:
+    homelab-executor:
+      image: ghcr.io/pindaroli/homelab-executor:<tag-o-digest>
+      read_only: true
+      environment:
+        - EXECUTOR_PROFILE=ro
+      volumes:
+        - /opt/mcp-fleet/secrets/executor-ro:/run/profile-secrets:ro
+      tmpfs:
+        - /home/executor-ro:uid=1001,gid=1001,mode=0700
+        - /tmp:mode=1777
+  ```
+- **Meccanismo di Staging (`entrypoint.sh` + `gosu`)**:
+  1. Il bind mount host `/opt/mcp-fleet/secrets/executor-<profilo>` è montato **esclusivamente in sola lettura (`:ro`)** nel contratto profile-agnostic `/run/profile-secrets/`.
+  2. All'avvio, `entrypoint.sh` copia (con `install -o <user> -g <group> -m 0400|0600`) i soli segreti del profilo dentro la home `tmpfs` dell'utente non-root dedicato (`bearer_token`, chiavi SSH least-privilege, `known_hosts` filtrato ai soli host del profilo, `ssh_config` opzionale).
+  3. Il processo applicativo (`uvicorn`) viene avviato con **drop dei privilegi tramite `gosu`** verso l'utente non-root del profilo su filesystem root `read_only: true`; nessun processo root resta attivo dopo l'hand-off.
+- **Regole Fondamentali dell'Archetipo 3**:
+  1. **Zero Segreti nell'Immagine**: è vietato includere `secrets-sops/`, chiavi Age o chiavi SSH master nel `Dockerfile` / immagine GHCR.
+  2. **Isolamento Orizzontale tra Profili**: ogni profilo possiede una directory host dedicata, un `bearer_token` univoco e credenziali target least-privilege separate (mai condivise con altri profili).
+  3. **Known Hosts Filtrato**: il file `known_hosts` proiettato contiene esclusivamente gli host autorizzati per il profilo.
+  4. *Nota transitoria*: finché in produzione gira `homelab-executor 1.3`, il mount legacy è `/run/host-secrets`; la convergenza al contratto profile-agnostic `/run/profile-secrets/` è gestita dal Piano 2 ([[homelab-executor-profiles-and-truenas-migration]]).
 
 ---
 

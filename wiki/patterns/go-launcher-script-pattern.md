@@ -1,13 +1,17 @@
 ---
+id: go-launcher-script-pattern
 title: "Pattern: Go Launcher Script Integration"
 type: pattern
-status: active
-certified_for_ai: true
+status: deprecated
+certified_for_ai: false
+superseded_by: [[script-harness-integration-pattern]]
 date: 2026-09-11
+last_updated: 2026-12-28
 tags:
   - "#pattern"
   - "#automation"
   - "#scripting"
+  - "#deprecated"
 in_use_by:
   - "scripts/infrastructure/lab_mode_full.sh"
   - "scripts/infrastructure/lab_mode_eco.sh"
@@ -18,6 +22,9 @@ in_use_by:
 ---
 
 # Pattern: Go Launcher Script Integration
+
+> [!WARNING]
+> **Pattern Deprecato**: questo documento è stato sostituito dal pattern canonico unificato [[script-harness-integration-pattern]] (`id: script-harness-integration`). Non utilizzare questo file come riferimento per nuovi script o wrapper; consultare esclusivamente [[script-harness-integration-pattern]].
 
 Questo pattern definisce lo standard architetturale per scrivere script (`.sh` o `.py`) all'interno del repository in modo che siano automaticamente scoperti, correttamente etichettati e perfettamente eseguibili tramite il launcher interattivo globale `scripts/go.py`.
 

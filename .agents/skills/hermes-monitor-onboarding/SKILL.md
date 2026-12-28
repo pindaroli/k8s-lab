@@ -10,6 +10,10 @@ Procedura operativa standard per aggiungere un nuovo sistema esterno (es. OPNsen
 ## Quando attivarla
 Quando l'utente chiede di monitorare o diagnosticare un nuovo host/servizio esterno tramite Hermes (`telegram-ro`) e `homelab-executor`.
 
+> **Separazione dei ruoli & wrapper `./go`**:
+> - I **Server MCP Dedicati** della flotta (`opnsense`, `truenas-master-mcp`, `kubernetes`, `talos`, `arrstack-mcp`, …) restano strumenti interattivi/admin per Mac/LAN e non devono **mai** essere collegati a `telegram-ro`.
+> - Eventuali procedure operative lanciabili da Mac (es. `scripts/<sys>/diag-ro/provision_*.py` o debug locale del sensore) vanno esposte via wrapper `.sh` eseguibile per `./go` con descrizione chiara in riga 2, secondo `wiki/patterns/script-harness-integration-pattern.md`.
+
 ## Flusso in 6 Fasi (Gate Bloccanti)
 1. **Identità RO & Provisioning (I5):**
    - Consulta `references/identity-hierarchy.md`.

@@ -3,10 +3,10 @@ id: hermes-external-monitor
 title: "Hermes External System Monitor (monitoraggio e diagnosi agentica di sistemi esterni)"
 type: pattern
 status: active
-revision: 3
+revision: 4
 certified_for_ai: true
 created_at: 2026-12-27
-last_updated: 2026-12-27
+last_updated: 2026-12-28
 in_use_by:
   - "[[TrueNAS]]"
   - "[[hermes-truenas-agentic-diagnostics]]"
@@ -25,7 +25,7 @@ provenance:
 
 # Pattern: Hermes External System Monitor
 
-> **`active` (rev. 3, `2026-12-27`)** — promosso ad `active` + `certified_for_ai: true` al completamento del Piano B rev. 5 ([[hermes-external-monitor-foundation]] + [[hermes-truenas-agentic-diagnostics]]). *Drill container L1 superato (`RTO=4s`) e integrità archivio L4 verificata (`zstd -t`); sub-gate boot VM `GB4-L4` schedulato post-upgrade 32 GB RAM di `pve-fw`.* Procedura operativa: `.agents/skills/hermes-monitor-onboarding/`.
+> **`active` (rev. 4, `2026-12-28`)** — promosso ad `active` + `certified_for_ai: true` al completamento del Piano B rev. 5 ([[hermes-external-monitor-foundation]] + [[hermes-truenas-agentic-diagnostics]]). *Rev. 4: riallineato wikilink a [[script-harness-integration-pattern]] e nota di separazione Server MCP Dedicati (migrazione `http_surface` → `profiles` rinviata al Piano 2).* *Drill container L1 superato (`RTO=4s`) e integrità archivio L4 verificata (`zstd -t`); sub-gate boot VM `GB4-L4` schedulato post-upgrade 32 GB RAM di `pve-fw`.* Procedura operativa: `.agents/skills/hermes-monitor-onboarding/`.
 
 ## 1. Ambito
 Si applica **solo** quando Hermes (`hermes-main` su `mcp-host`) viene usato per **monitorare e diagnosticare un sistema esterno** del lab (TrueNAS, OPNsense, nodi Proxmox, UPS, …; massimo atteso 4–5 sistemi). Non si applica agli altri usi di Hermes.
@@ -44,7 +44,8 @@ Si applica **solo** quando Hermes (`hermes-main` su `mcp-host`) viene usato per 
 
 ### I2 — Sensore stateless nell'executor isolato
 - Il sensore di ogni sistema è `scripts/<sistema>/collect_<sistema>_diag.py`: **solo raccolta**, nessuna valutazione, nessuna notifica, nessuno stato.
-- È un tool di `homelab-executor` con `read_only: true` e `http_surface: true` in `scripts/mcp_tools.yaml` ([[script-to-mcp-tool-schema-pattern]]), rilasciato via GHCR con digest pinnato. Il processo HTTP (`uvicorn`) gira come utente dedicato `executor-ro` con proprio `tmpfs` `/home/executor-ro` su rootfs `read_only: true`.
+- È un tool di `homelab-executor` con `read_only: true` e `http_surface: true` in `scripts/mcp_tools.yaml` ([[script-harness-integration-pattern]]), rilasciato via GHCR con digest pinnato. Il processo HTTP (`uvicorn`) gira come utente dedicato `executor-ro` con proprio `tmpfs` `/home/executor-ro` su rootfs `read_only: true`.
+- **Separazione dei ruoli (R8)**: la classificazione RO/Write per-tool e il collegamento verso `telegram-ro` valgono **esclusivamente** per `homelab-executor`. I Server MCP Dedicati della flotta (`opnsense`, `truenas-master-mcp`, `kubernetes`, `talos`, `arrstack-mcp`, …) restano strumenti interattivi/admin per Mac/LAN e non devono **mai** essere collegati al profilo `telegram-ro`.
 - Hermes lo chiama via REST + Bearer RO. **Hermes non possiede mai credenziali dei sistemi monitorati.**
 - Sezioni **core** (necessarie agli alert critici) emesse per prime; sezioni accessorie best-effort con deadline per sezione e `section_errors`.
 
