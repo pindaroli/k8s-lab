@@ -294,7 +294,14 @@
                     - "/api/v1/query"
                     - "/api/v1/query_range"
                     - "/api/v1/labels"
+                    - "/api/v1/label/[^/]+/values"
                     - "/api/v1/series"
+                    - "/api/v1/metadata"
+                    - "/api/v1/status/tsdb"
+                    - "/api/v1/status/metric_names_stats"
+                    - "/api/v1/status/top_queries"
+                    - "/api/v1/status/active_queries"
+                    - "/prettify-query"
                   url_prefix: "http://127.0.0.1:8428"
       no_log: true
       tags: [stack]

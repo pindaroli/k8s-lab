@@ -457,6 +457,11 @@ extraObjects:
           services:
             - name: vmsingle-vm
               port: 8428
+        - kind: Rule
+          match: "Host(`vmsingle-internal.pindaroli.org`) && Method(`GET`) && ClientIP(`10.10.20.10/32`) && (Path(`/api/v1/query`) || Path(`/api/v1/query_range`) || Path(`/api/v1/labels`) || PathRegexp(`^/api/v1/label/[^/]+/values$`) || Path(`/api/v1/series`) || Path(`/api/v1/metadata`) || Path(`/api/v1/status/tsdb`) || Path(`/api/v1/status/metric_names_stats`) || Path(`/api/v1/status/top_queries`) || Path(`/api/v1/status/active_queries`) || Path(`/prettify-query`) || Path(`/vmalert/api/v1/alerts`) || Path(`/vmalert/api/v1/rules`))"
+          services:
+            - name: vmsingle-vm
+              port: 8428
       tls:
         secretName: pindaroli-wildcard-tls
   - apiVersion: v1
