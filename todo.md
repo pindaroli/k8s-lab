@@ -8,7 +8,6 @@
 <!-- Sezione gestita automaticamente da scripts/wiki/sync_todo.py (SSoT: wiki/plans/) -->
 <!-- BEGIN:AUTO-PLANS -->
 - 🟢 **[ACTIVE]** arrstack-mcp v0.3.0 — Filtri nativi e metadati qBittorrent [[arrstack-mcp-qbt-filter-enrichment]] *(2026-12-27)*
-- 🟢 **[ACTIVE]** Piano B: Modulo TrueNAS v2 su Hermes External Monitor (Schema v2, regole v2, MCP storico/note, analisi agentica trasversale) [[hermes-truenas-agentic-diagnostics]] *(2026-12-27)*
 - 📝 **[DRAFT]** Piano II: Gestione On-Demand User-Friendly dello Stack RAGFlow su K8s (FULL) [[ragflow-k8s-ondemand-ingestion]] *(2026-12-26)*
 - 📝 **[DRAFT]** Refactoring Alerting Telegram su Supergruppo con Topic Dedicati [[telegram-topic-supergroup-alerting-refactoring]] *(2026-10-26)* — `[0/5]`
 <!-- END:AUTO-PLANS -->
@@ -84,3 +83,9 @@ Estendere la durata della sessione di login per evitare disconnessioni frequenti
 ## [ ] Piano separato: Autenticazione Bifrost `:4000/mcp` in LAN & poteri del profilo Hermes `default`
 - [ ] Bifrost espone `/mcp` senza autenticazione dalla LAN (`enforce_auth_on_inference: false`; Hermes `default` si collega senza credenziali): chiunque in VLAN 20 può invocare `truenas` (`shutdown_system`, `delete_dataset`), `talos`, `opnsense`.
 - [ ] Valutare virtual key / header auth Bifrost per tutti i client MCP e la riduzione dei poteri del profilo Hermes `default` (Bifrost `*`, `kubectl`/`talosctl` admin, terminale). Rischio residuo documentato nel piano archiviato `hermes-truenas-sync-flood-monitor` (§6).
+
+## [ ] Drill Restore VM L4 (`GB4-L4`) su `pve-fw` (post-upgrade 32 GB RAM)
+- [ ] Prerequisito: upgrade fisico RAM su `pve-fw` da 16 GB (attuali `15745 MB`, ~`3041 MB` disponibili) a 32 GB.
+- [ ] `qmrestore` dell'ultimo archivio `/zfs-sata/vzdump/dump/vzdump-qemu-101-*.vma.zst` su VMID temporaneo con `--net0 ...,link_down=1` e `--onboot 0` **prima** di `qm start`.
+- [ ] Verifica in-guest via `qm guest exec`: avvio `dockerd`/flotta, `PRAGMA integrity_check` sui DB SQLite, SHA-256 contro `/opt/hermes/dist/telegram-ro`, `hermes -p telegram-ro cron list` (job in pausa).
+- [ ] Distruzione VM temporanea solo dopo conferma esplicita. (Residuo del piano archiviato `hermes-truenas-agentic-diagnostics`.)

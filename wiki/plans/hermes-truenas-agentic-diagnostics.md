@@ -1,11 +1,11 @@
 ---
 title: "Piano B: Modulo TrueNAS v2 su Hermes External Monitor (Schema v2, regole v2, MCP storico/note, analisi agentica trasversale)"
 type: plan
-status: active
+status: archived
 revision: 5
-certified_for_ai: true
+certified_for_ai: false
 created_at: 2026-12-27
-last_updated: 2026-12-27
+last_updated: 2026-12-28
 tags:
   - "#plan"
   - "#hermes"
@@ -35,8 +35,8 @@ provenance:
 # Piano B (rev. 5): Modulo TrueNAS v2 su Hermes External Monitor
 
 > [!NOTE]
-> **Stato: `active` rev. 5 (post revisione red-team `2026-12-27` — pronto per esecuzione).**
-> La piattaforma comune è stata consegnata dal **Piano A** [[hermes-external-monitor-foundation]] (`archived`, gate GA3 superato il `2026-12-27`). Questo piano copre **solo le funzionalità nuove** del modulo TrueNAS v2 e dello Strato 2 agentico, prima applicazione completa del pattern [[hermes-external-monitor-pattern]].
+> **Stato: `archived` (completato il `2026-12-28` — fasi B1–B5 chiuse e verificate in produzione).**
+> La piattaforma comune è stata consegnata dal **Piano A** [[hermes-external-monitor-foundation]] (`archived`, gate GA3 superato il `2026-12-27`). Questo piano ha consegnato il modulo TrueNAS v2 e lo Strato 2 agentico, prima applicazione completa del pattern [[hermes-external-monitor-pattern]] (promosso ad `active`). Il solo sub-gate `GB4-L4` (boot VM temporaneo `qmrestore` su `pve-fw`) resta tracciato in `todo.md` in attesa dell'upgrade a 32 GB RAM di `pve-fw`.
 >
 > **Decisioni red-team rev. 5 integrate:** `1A` (dedupe `backup:<kind>:<id>` `scope="condition"` + visibilità backup falliti nel digest `08:00` e `daily-analyst`), `2B` (drill L1 container + integrità archivio L4 in B4; boot VM `qmrestore` L4 tracciato in sub-gate dedicato `GB4-L4` post-upgrade 32 GB RAM di `pve-fw`), `3A` (esclusione container one-shot puliti + allowlist `DOCKER_IGNORED_CONTAINERS`), oltre a tutti i fix P1/P2/P3 su `to_flat_v1()`, `sys.path` MCP `stdio`, `unclean_reboot`/`restart_count`, `prompt` cron e scanner anti-injection di Hermes `v1.0.8`.
 
@@ -352,7 +352,7 @@ Dalla verifica del codice reale prodotto dal Piano A e dei sorgenti runtime di H
 | Esito matrice v2 + fixture `unclean_reboot` (GB2) | PASS (`25/25` unittest, 3 tick live silenti, `signature.txt` stabile) |
 | Esito GB3 (MCP `history`/`notes`, skill, chat Telegram) | PASS (`30/30` unittest, `_resolve_cron_enabled_toolsets=['history']`, `SCAN_HITS: []`, `field-notes.jsonl` scritto via chat reale, `0` warning descrizioni MCP) |
 | RTO misurato drill restore L1 + integrità archivio L4 (GB4) | PASS (`RTO=4s`, snapshot `20261227-210047`, DB `ok`, `130` JSONL parsati, 4 job importati in pausa; L4 `vzdump-qemu-101-2026_12_27-20_25_30.vma.zst` 9.7G `ZSTD_TEST=OK`) |
-| Esito sub-gate boot VM `qmrestore` L4 post-upgrade 32 GB `pve-fw` (`GB4-L4`) | *pendente upgrade 32 GB `pve-fw`* |
+| Esito sub-gate boot VM `qmrestore` L4 post-upgrade 32 GB `pve-fw` (`GB4-L4`) | *spostato in `todo.md` (standalone), pendente upgrade 32 GB `pve-fw`* |
 | Esito dry-run skill `hermes-monitor-onboarding` (GB5) | PASS (eseguito subito sotto su modulo `dummy`) |
 
 ---

@@ -1,7 +1,7 @@
 ---
 title: "Workflow & Architettura: Raccolta Dati e Diagnosi Agentica TrueNAS su Hermes"
-last_updated: "2026-12-27"
-revision: 2
+last_updated: "2026-12-28"
+revision: 3
 confidence: "High"
 tags:
   - "#workflow"
@@ -29,10 +29,7 @@ provenance:
 # Architettura: Raccolta Dati e Diagnosi Agentica TrueNAS su Hermes
 
 > [!NOTE]
-> **Stato (`2026-12-27`, rev. 2):** **Design Target post Red-Team**, istanza TrueNAS del pattern [[hermes-external-monitor-pattern]] (`draft`). Implementazione in due piani sequenziali: **Piano A** [[hermes-external-monitor-foundation]] (**completato e archiviato il `2026-12-27`**) → **Piano B** [[hermes-truenas-agentic-diagnostics]] (rev. 3, funzionalità TrueNAS v2).
-> - **Già attivo (post Piano A):** Strato 1 deterministico su `mcp-host` (`10.10.20.10`), `homelab-executor` 1.2 (`executor-ro`, `http_surface`, `tmpfs /home/executor-ro`), identità TrueNAS `diag-ro` senza password + wrapper root `/mnt/stripe/diag-bin/truenas-diag-root-probe`, `hermes-main` pinnato per `RepoDigest`, Profile Distribution GitOps `telegram-ro` (`deploy-telegram-ro.sh`, `diag/truenas/`, `diag/.diag.lock`, 16 `agent.disabled_toolsets`, `platform_toolsets.cron: []`), backup L1 su SATA `scsi1` + `vzdump` settimanale `local-sata-dump` senza `.env`.
-> - **Target residuo (Piano B):** sensore Schema v2 con redazione (estensione wrapper a Docker + journal 35m), nuove regole v2, WARN streak + `signature.txt`, MCP `history`/`notes`, Strato 2 agentico (`anomaly-analyst`, `daily-analyst`, skill `lab-topology`/`truenas-diag`).
-> Le sezioni marcate *(target)* descrivono lo stato a piano completato.
+> **Stato (`2026-12-28`, rev. 3):** **Stato Attivo (post Piano A + Piano B)**, istanza TrueNAS del pattern [[hermes-external-monitor-pattern]] (`active`). Entrambi i piani sono implementati e verificati in produzione: **Piano A** [[hermes-external-monitor-foundation]] (`archived`, `2026-12-27`) e **Piano B** [[hermes-truenas-agentic-diagnostics]] (Strato 1 Schema v2 + regole v2 + `unclean_reboot` + Strato 2 agentico con MCP `history`/`notes`, `anomaly-analyst`, `daily-analyst`, skill `lab-topology`/`truenas-diag`). Unico sub-gate differito: **`GB4-L4`** (boot VM `qmrestore` L4 post-upgrade a 32 GB RAM di `pve-fw`; integrità `zstd -t` dell'archivio già verificata).
 
 ---
 
@@ -44,7 +41,7 @@ provenance:
 2. **Git come unica fonte di verità (GitOps).** Su `mcp-host` e TrueNAS esistono solo **proiezioni** di Git (immagine GHCR pinnata per digest, Hermes Profile Distribution, segreti SOPS, script provisionati con verifica hash) e **dati**. Nessuna logica vive solo a runtime.
 3. **Una sola implementazione per responsabilità.**
    - `collect_truenas_diag.py` = **solo sensore** stateless (nessuna valutazione, nessuna notifica).
-   - `truenas_flood_tick.py` = **unica** implementazione delle regole d'allerta.
+   - `truenas_tick.py` → `common/engine.py` + `truenas/rules.py` = **unica** implementazione delle regole d'allerta.
 4. **Minimo privilegio reale, non dichiarativo.**
    - Il processo HTTP dell'executor gira come `executor-ro` e non vede la chiave SSH master né la chiave age SOPS.
    - Su TrueNAS il sensore usa l'utente non-root e senza password `diag-ro`, con **un solo** comando `sudo` senza argomenti (`/mnt/stripe/diag-bin/truenas-diag-root-probe`, catena di directory tutta `root:root`).
@@ -54,7 +51,7 @@ provenance:
 
 ---
 
-## 2. Schema Grafico End-to-End *(target)*
+## 2. Schema Grafico End-to-End
 
 ```mermaid
 flowchart LR
@@ -117,7 +114,7 @@ flowchart LR
 
 ---
 
-## 3. Flusso Temporale & Regole di Attivazione *(target)*
+## 3. Flusso Temporale & Regole di Attivazione
 
 ```mermaid
 flowchart TD
@@ -158,7 +155,7 @@ flowchart TD
 
 ---
 
-## 4. Modello di Deploy GitOps *(target)*
+## 4. Modello di Deploy GitOps
 
 ```mermaid
 flowchart LR
@@ -233,7 +230,7 @@ flowchart LR
 | `POSTINIT` id `5` | `/mnt/oliraid/bin/check-sync-flood.py` → `sync-flood-check.log` (`0644`); notifica autonoma al boot | Da Git, verifica hash |
 | Accessi senza root usati dal sensore | `zpool status` (`/dev/zfs` `0666`), `midclt` (gruppo RO), lettura di `sync-flood-check.log` (`0644`), `sensors`, `upsc`, sysfs EDAC, `systemctl`, `df`; il journal passa **solo** dal wrapper | — |
 
-### 5.4 Catena di Backup & Disaster Recovery *(target)*
+### 5.4 Catena di Backup & Disaster Recovery
 
 ```mermaid
 flowchart LR

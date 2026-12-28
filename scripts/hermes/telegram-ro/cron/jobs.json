@@ -67,7 +67,7 @@
         "lab-topology",
         "truenas-diag"
       ],
-      "skill": null,
+      "skill": "lab-topology",
       "model": null,
       "provider": null,
       "base_url": null,
@@ -102,7 +102,7 @@
         "lab-topology",
         "truenas-diag"
       ],
-      "skill": null,
+      "skill": "lab-topology",
       "model": null,
       "provider": null,
       "base_url": null,
