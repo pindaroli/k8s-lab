@@ -1,10 +1,11 @@
 ---
 title: "Piano 2: Migrazione Piattaforma homelab-executor (Multi-Profilo) & Sviluppi Hermes/TrueNAS"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-12-28
 last_updated: 2026-12-28
+archived_at: 2026-12-28
 tags:
   - "#plan"
   - "#homelab-executor"

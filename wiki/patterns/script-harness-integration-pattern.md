@@ -13,6 +13,13 @@ in_use_by:
       - "scripts/mcp_tools.yaml"
       - "schemas/mcp-tools.schema.json"
       - "docker/homelab-executor/"
+      - "docker/homelab-executor/server/catalog.py"
+      - "scripts/mcp/validate_mcp_tools.py"
+      - "scripts/mcp/project_executor_secrets.sh"
+      - "scripts/unit-test/test_mcp_tools_harness.py"
+      - ".pre-commit-config.yaml"
+      - ".github/workflows/docker-homelab-executor.yml"
+      - "scripts/infrastructure/update_homelab_executor.sh"
       - "scripts/infrastructure/lab_mode_full.sh"
       - "scripts/infrastructure/lab_mode_eco.sh"
       - "scripts/infrastructure/lab_mode_off.sh"
@@ -20,6 +27,8 @@ in_use_by:
       - "scripts/antigravity/clean_conversations.sh"
       - "scripts/servarr/cleanup_torrents.sh"
       - "scripts/truenas/collect_truenas_diag.py"
+      - "scripts/truenas/collect_truenas_diag.sh"
+      - "scripts/truenas/diag-ro/provision_diag_ro.sh"
 tags:
   - "#pattern"
   - "#harness"
@@ -40,9 +49,6 @@ provenance:
 # Pattern: Script & Harness Integration
 
 Pattern canonico unificato che fonde e sostituisce i pattern deprecati `go-launcher-script-pattern` e `script-to-mcp-tool-schema-pattern`. Definisce **attori UML, confini architetturali, matrice decisionale anti-ambiguità, requisiti/invarianti fondanti, standard per il launcher locale `./go` (`scripts/go.py`) e standard per il catalogo dichiarativo `scripts/mcp_tools.yaml` nel modello multi-profilo `1 profilo = 1 container` di `homelab-executor`**.
-
-> [!NOTE]
-> **Stato di allineamento runtime (Piano 1 → Piano 2)**: questo pattern codifica la governance target approvata. Finché è in esecuzione `homelab-executor` `1.3` (prima della migrazione runtime di [[homelab-executor-profiles-and-truenas-migration]]), il campo live in `scripts/mcp_tools.yaml` può ancora essere `http_surface: true`; la transizione tecnica a `profiles: [...]`, rimozione di `sshd :2222` e proiezione `/run/profile-secrets/` avviene nel Piano 2.
 
 ---
 
@@ -202,7 +208,7 @@ exec python3 "$SCRIPT_DIR/diag-ro/provision_diag_ro.py" "$@"
 | `description` | string | Obbligatorio | Descrizione chiara per LLM. **Evitare pseudo-tag XML** (es. `<system>`) per non innescare filtri `prompt_scan`. |
 | `type` | enum | Obbligatorio | Runtime: `python`, `bash`, `ansible`. |
 | `path` | string | Obbligatorio | Percorso relativo rispetto alla root di `k8s-lab`. Deve esistere su disco. |
-| `profiles` | array[string] | Obbligatorio (target) | Profili autorizzati a esporre il tool (es. `["ro", "mac_local"]`, `["mac_local"]`, futuri `["ops", "mac_local"]`). *Transizione: `http_surface: true` resta compatibile finché gira `1.3`.* |
+| `profiles` | array[string] | Obbligatorio | Profili autorizzati a esporre il tool (es. `["ro", "mac_local"]`, `["mac_local"]`, futuri `["ops", "mac_local"]`). |
 | `read_only` | boolean | Obbligatorio | `true` se il tool non altera stato su alcun sistema. |
 | `async_capable` | boolean | Default `false` | Se `true`, idoneo all'esecuzione asincrona/background. |
 | `executionType` | enum | `"direct"` \| `"task"` | Modello di esecuzione MCP 2.0 (`direct` inline sincrono, `task` asincrono). |

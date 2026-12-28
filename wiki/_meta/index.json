@@ -615,38 +615,6 @@
     "sources": []
   },
   {
-    "slug": "harness-script-integration-governance",
-    "title": "Piano 1: Governance Harness Unificato (Pattern, Wiki, Skill, SSoT)",
-    "summary": "",
-    "tags": [
-      "plan",
-      "harness",
-      "governance",
-      "pattern",
-      "homelab-executor",
-      "go-launcher",
-      "mcp",
-      "security"
-    ],
-    "sources": []
-  },
-  {
-    "slug": "homelab-executor-profiles-and-truenas-migration",
-    "title": "Piano 2: Migrazione Piattaforma homelab-executor (Multi-Profilo) & Sviluppi Hermes/TrueNAS",
-    "summary": "",
-    "tags": [
-      "plan",
-      "homelab-executor",
-      "truenas",
-      "hermes",
-      "go-launcher",
-      "mcp",
-      "security",
-      "ci-cd"
-    ],
-    "sources": []
-  },
-  {
     "slug": "truenas-backup-restore",
     "title": "Procedura: Backup e Ripristino della Configurazione di TrueNAS",
     "summary": "",

@@ -155,7 +155,6 @@
     "mcp-upstream-tracking-pattern",
     "script-harness-integration-pattern",
     "zero-install-executable-package-pattern",
-    "harness-script-integration-governance",
     "hermes-truenas-diagnostic-architecture"
   ],
   "zero-install-executable-package-pattern": [
@@ -278,9 +277,8 @@
     "hermes-external-monitor-pattern",
     "mcp-secret-projection-pattern",
     "script-to-mcp-tool-schema-pattern",
-    "harness-script-integration-governance",
-    "homelab-executor-profiles-and-truenas-migration",
-    "Power_Sequence"
+    "Power_Sequence",
+    "hermes-truenas-diagnostic-architecture"
   ],
   "schema": [
     "guidellm-report-naming-pattern",
@@ -301,6 +299,10 @@
     "hermes-external-monitor-pattern",
     "hermes-truenas-diagnostic-architecture"
   ],
+  "homelab-executor-profiles-and-truenas-migration": [
+    "hermes-external-monitor-pattern",
+    "script-harness-integration-pattern"
+  ],
   "hermes-truenas-diagnostic-architecture": [
     "hermes-external-monitor-pattern"
   ],
@@ -316,11 +318,6 @@
   "Secret_Registry": [
     "mcp-secret-projection-pattern"
   ],
-  "homelab-executor-profiles-and-truenas-migration": [
-    "mcp-secret-projection-pattern",
-    "script-harness-integration-pattern",
-    "harness-script-integration-governance"
-  ],
   "hermes-external-monitor-pattern": [
     "script-harness-integration-pattern",
     "hermes-truenas-diagnostic-architecture"
@@ -329,18 +326,10 @@
     "script-harness-integration-pattern"
   ],
   "harness-script-integration-governance": [
-    "script-harness-integration-pattern",
-    "homelab-executor-profiles-and-truenas-migration"
+    "script-harness-integration-pattern"
   ],
   "mcp-registry-package-pattern": [
     "zero-install-executable-package-pattern"
-  ],
-  "go-launcher-script-pattern": [
-    "harness-script-integration-governance"
-  ],
-  "script-to-mcp-tool-schema-pattern": [
-    "harness-script-integration-governance",
-    "hermes-truenas-diagnostic-architecture"
   ],
   "Talos_K8s_Client_Cert_Renewal": [
     "Certificate_Renewal"

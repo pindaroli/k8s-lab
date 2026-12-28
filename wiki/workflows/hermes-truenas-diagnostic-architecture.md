@@ -1,7 +1,7 @@
 ---
 title: "Workflow & Architettura: Raccolta Dati e Diagnosi Agentica TrueNAS su Hermes"
 last_updated: "2026-12-28"
-revision: 3
+revision: 4
 confidence: "High"
 tags:
   - "#workflow"
@@ -65,9 +65,8 @@ flowchart LR
     OPN["OPNsense Unbound (10.10.20.1)<br/>home-internal -> declared_mode"]
 
     subgraph MCPHOST["VM 101 mcp-host (10.10.20.10, pve-fw)"]
-        subgraph EXEC["homelab-executor (GHCR digest)"]
-            EXRO["uvicorn come executor-ro (:8000)<br/>HTTP: solo tool http_surface + Bearer RO<br/>chiave SSH diag-ro"]
-            EXRW["go.py via SSH :2222 come executor<br/>chiave master + age (invisibili a executor-ro)"]
+        subgraph EXEC["homelab-executor 2.0.0 (GHCR digest, EXECUTOR_PROFILE=ro)"]
+            EXRO["uvicorn come executor-ro (:8000)<br/>HTTP: solo profilo ro + Bearer RO<br/>chiave SSH diag-ro (/run/profile-secrets:ro)"]
         end
         TR["mcp-traefik (:8100)<br/>/executor"]
         BIF["Bifrost (:4000)<br/>client MCP executor_ro<br/>LLM big-chat: Mac Studio -> DeepSeek H24"]
@@ -171,7 +170,7 @@ flowchart LR
     GHCR -->|"compose pinnato"| EX["homelab-executor"]
     D1 -->|"deploy-telegram-ro.sh: rsync -> /opt/hermes/dist (ro)<br/>hermes profile update --force-config"| HP["profilo telegram-ro"]
     D3 -->|"provision --check / --apply (midclt)"| TNS["TrueNAS: diag-ro, gruppo RO, sudoers, wrapper"]
-    D4 -->|"proiezione SOPS"| SEC["host-secrets, .env profilo"]
+    D4 -->|"project_executor_secrets.sh"| SEC["/opt/mcp-fleet/secrets/executor-ro, .env profilo"]
     D5 -->|"ansible-playbook"| PVE["pve-fw: disco SATA VM 101, vzdump<br/>mcp-host: hermes-backup"]
 ```
 
@@ -193,8 +192,8 @@ flowchart LR
 | Artefatto | Percorso | Distribuzione |
 | :--- | :--- | :--- |
 | Sensore stateless TrueNAS (Schema v2) | `scripts/truenas/collect_truenas_diag.py` | Immagine `homelab-executor` (GHCR, digest) |
-| Catalogo tool executor (`read_only`, `http_surface`) | `scripts/mcp_tools.yaml` | Immagine `homelab-executor` |
-| Codice executor (utenti `executor`/`executor-ro`) | `docker/homelab-executor/` + `.github/workflows/docker-homelab-executor.yml` | GHCR multi-arch |
+| Catalogo tool executor (`profiles`, `read_only`) | `scripts/mcp_tools.yaml` | Immagine `homelab-executor` |
+| Codice executor (`EXECUTOR_PROFILE=ro`, utente `executor-ro`) | `docker/homelab-executor/` + `.github/workflows/docker-homelab-executor.yml` | GHCR (`2.0.0`, digest pinnato) |
 | Compose stack (executor e Hermes pinnati per digest) | `docker/mcp/docker-compose.yaml` | `/opt/mcp-fleet/docker-compose.yaml` |
 | Configurazione Bifrost (`executor_ro`) | `docker/mcp/bifrost/config.json` | `/opt/mcp-fleet/bifrost/config.json` |
 | **Distribuzione Hermes `telegram-ro`** | `scripts/hermes/telegram-ro/` (+ `tests/`, non distribuiti) | `deploy-telegram-ro.sh` → `hermes profile update` |
@@ -216,7 +215,7 @@ flowchart LR
 | `profiles/telegram-ro/diag/<sistema>/state.json`, `signature.txt` | Stato dedupe/streak, firma per l'analista | Solo tick (sotto `flock`) | Dato |
 | `profiles/telegram-ro/diag/<sistema>/field-notes.jsonl` | Diario test HW/BIOS (append-only) | Solo `add_field_note` (chat) | Dato |
 | `profiles/telegram-ro/{state.db,cron/executions.db}` | Sessioni, esecuzioni cron, incidenti | Hermes | Dato (backup `sqlite3.backup()`) |
-| `/opt/mcp-fleet/secrets/host-secrets/{executor_ro_token,diag_ro_id_ed25519}` (`0400`) | Token RO, chiave privata `diag-ro` | Proiezione SOPS | Segreto |
+| `/opt/mcp-fleet/secrets/executor-ro/{bearer_token,id_ed25519,known_hosts}` (`0400`/`0600`/`0644`) | Token RO, chiave privata `diag-ro`, `known_hosts` filtrato `10.10.20.50` | `scripts/mcp/project_executor_secrets.sh` | Segreto |
 | `/opt/hermes-backup/` | L1: staging + 24 snapshot orari | `hermes-backup.timer` | Backup (disco `scsi1` su `local-zfs-sata`) |
 
 ### 5.3 Persistenza su TrueNAS (`10.10.20.50`)
@@ -299,4 +298,4 @@ flowchart LR
 - Piano Strato 1 (attivo): [[hermes-truenas-sync-flood-monitor]]
 - Incidente di riferimento: [[2026-12-22-truenas-amd-data-fabric-sync-flood-reboots]]
 - Entità coinvolte: [[TrueNAS]], [[Bifrost]], [[PVE_FW]], [[MCP_Platform]], [[OPNsense]]
-- Pattern adottati: [[hierarchical-automation-alerting-pattern]], [[script-to-mcp-tool-schema-pattern]], [[mcp-secret-projection-pattern]]
+- Pattern adottati: [[hierarchical-automation-alerting-pattern]], [[script-harness-integration-pattern]], [[mcp-secret-projection-pattern]]

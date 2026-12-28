@@ -7,8 +7,6 @@
 # 🗺️ Piani Aperti
 <!-- Sezione gestita automaticamente da scripts/wiki/sync_todo.py (SSoT: wiki/plans/) -->
 <!-- BEGIN:AUTO-PLANS -->
-- 🟢 **[ACTIVE]** Piano 1: Governance Harness Unificato (Pattern, Wiki, Skill, SSoT) [[harness-script-integration-governance]] *(2026-12-28)*
-- 🟢 **[ACTIVE]** Piano 2: Migrazione Piattaforma homelab-executor (Multi-Profilo) & Sviluppi Hermes/TrueNAS [[homelab-executor-profiles-and-truenas-migration]] *(2026-12-28)*
 - 🟢 **[ACTIVE]** arrstack-mcp v0.3.0 — Filtri nativi e metadati qBittorrent [[arrstack-mcp-qbt-filter-enrichment]] *(2026-12-27)*
 - 📝 **[DRAFT]** Piano II: Gestione On-Demand User-Friendly dello Stack RAGFlow su K8s (FULL) [[ragflow-k8s-ondemand-ingestion]] *(2026-12-26)*
 - 📝 **[DRAFT]** Refactoring Alerting Telegram su Supergruppo con Topic Dedicati [[telegram-topic-supergroup-alerting-refactoring]] *(2026-10-26)* — `[0/5]`

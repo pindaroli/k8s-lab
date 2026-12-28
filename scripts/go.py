@@ -3,12 +3,15 @@
 Launcher interattivo per gli script del progetto Homelab.
 Scansiona la directory corrente (o 'scripts/' se lanciato dalla root),
 elenca gli script eseguibili e permette all'utente di selezionarne uno tramite numero.
-Supporta anche il lancio diretto tramite argomento (es. ./go 5).
+Supporta anche il lancio diretto tramite argomento (es. ./go 5) e la stampa
+non-interattiva del catalogo tramite --list.
 """
 
 import os
-import sys
+import platform
+import re
 import subprocess
+import sys
 
 # Aggiungi scripts/ al path per poter importare utils.common
 _base = os.path.dirname(os.path.realpath(__file__))
@@ -17,6 +20,33 @@ from utils.common import Colors
 
 # Determina la cartella degli script basandosi sulla posizione di questo file
 SCRIPT_DIR = _base
+
+_REQUIRES_RE = re.compile(r"^#\s*@requires:\s*([a-zA-Z0-9_-]+)\s*$", re.IGNORECASE)
+
+
+def get_script_requires(filepath):
+    """Restituisce la piattaforma richiesta da '# @requires: darwin|linux', se presente."""
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            for _ in range(15):
+                line = f.readline()
+                if not line:
+                    break
+                m = _REQUIRES_RE.match(line.strip())
+                if m:
+                    return m.group(1).lower()
+    except Exception:
+        pass
+    return None
+
+
+def is_compatible_platform(filepath, current_os=None):
+    """Verifica se lo script è compatibile con il sistema operativo corrente."""
+    req = get_script_requires(filepath)
+    if not req:
+        return True
+    actual = (current_os or platform.system()).strip().lower()
+    return req == actual
 
 
 def get_script_description(filepath):
@@ -49,8 +79,11 @@ def get_script_description(filepath):
                 return doc_lines[0][:60] + ("..." if len(doc_lines[0]) > 60 else "")
 
             for line in lines:
-                if line.startswith("#") and not line.startswith("#!"):
-                    text = line[1:].strip()
+                stripped = line.strip()
+                if stripped.startswith("#") and not stripped.startswith("#!"):
+                    text = stripped[1:].strip()
+                    if text.startswith("@"):
+                        continue
                     if (
                         text
                         and text != my_basename
@@ -64,8 +97,34 @@ def get_script_description(filepath):
     return desc
 
 
+def print_menu(scripts):
+    """Stampa il menu ad albero raggruppato per sottocartella."""
+    print(f"\n{Colors.HEADER}{Colors.BOLD}🚀 HOMELAB SCRIPT LAUNCHER 🚀{Colors.ENDC}")
+    print(f"[{SCRIPT_DIR}]\n")
+
+    current_dir = None
+    for idx, s in enumerate(scripts, start=1):
+        parts = s['name'].split(os.sep)
+        if len(parts) > 1:
+            dir_name = os.sep.join(parts[:-1])
+            file_name = parts[-1]
+        else:
+            dir_name = ""
+            file_name = s['name']
+
+        if dir_name != current_dir:
+            current_dir = dir_name
+            display_dir = current_dir if current_dir else "root"
+            print(f"\n{Colors.HEADER}📁 {display_dir}/{Colors.ENDC}")
+
+        indent = "  " if current_dir else ""
+        print(f"{indent}{Colors.OKGREEN}[{idx:2d}]{Colors.ENDC} {Colors.OKCYAN}{file_name:<30}{Colors.ENDC} - {s['desc']}")
+
+    print(f"\n{Colors.WARNING}[ 0]{Colors.ENDC} {Colors.BOLD}Esci{Colors.ENDC}")
+
+
 def main():
-    # Trova tutti gli script .py e .sh validi (escludendo se stesso e cartelle di utility/test)
+    # Trova tutti gli script .sh eseguibili validi compatibili con l'OS corrente
     scripts = []
     my_name = os.path.basename(__file__)
     exclude_dirs = {"unit-test", "utils"}
@@ -80,6 +139,8 @@ def main():
             if f.endswith('.sh'):
                 full_path = os.path.join(root, f)
                 if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
+                    if not is_compatible_platform(full_path):
+                        continue
                     rel_path = os.path.relpath(full_path, SCRIPT_DIR)
                     scripts.append({
                         'name': rel_path,
@@ -90,6 +151,11 @@ def main():
     # Ordina gli script in base al percorso relativo
     scripts.sort(key=lambda x: x['name'])
 
+    # Modalità non-interattiva --list
+    if len(sys.argv) > 1 and sys.argv[1] == "--list":
+        print_menu(scripts)
+        sys.exit(0)
+
     choice_idx = None
     extra_args = []
 
@@ -98,29 +164,7 @@ def main():
         choice_idx = int(sys.argv[1])
         extra_args = sys.argv[2:]
     else:
-        print(f"\n{Colors.HEADER}{Colors.BOLD}🚀 HOMELAB SCRIPT LAUNCHER 🚀{Colors.ENDC}")
-        print(f"[{SCRIPT_DIR}]\n")
-
-        # Stampa Menu ad albero raggruppato per sottocartella
-        current_dir = None
-        for idx, s in enumerate(scripts, start=1):
-            parts = s['name'].split(os.sep)
-            if len(parts) > 1:
-                dir_name = os.sep.join(parts[:-1])
-                file_name = parts[-1]
-            else:
-                dir_name = ""
-                file_name = s['name']
-
-            if dir_name != current_dir:
-                current_dir = dir_name
-                display_dir = current_dir if current_dir else "root"
-                print(f"\n{Colors.HEADER}📁 {display_dir}/{Colors.ENDC}")
-
-            indent = "  " if current_dir else ""
-            print(f"{indent}{Colors.OKGREEN}[{idx:2d}]{Colors.ENDC} {Colors.OKCYAN}{file_name:<30}{Colors.ENDC} - {s['desc']}")
-
-        print(f"\n{Colors.WARNING}[ 0]{Colors.ENDC} {Colors.BOLD}Esci{Colors.ENDC}")
+        print_menu(scripts)
 
         if not sys.stdin.isatty():
             print(f"\n{Colors.FAIL}ATTENZIONE: Il terminale attuale non è interattivo.{Colors.ENDC}")

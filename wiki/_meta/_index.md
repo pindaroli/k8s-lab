@@ -1,6 +1,6 @@
 ---
 title: Wiki Index
-updated: 2026-12-28T09:17:12.897952+00:00
+updated: 2026-12-28T09:25:43.679747+00:00
 ---
 
 # Knowledge Base Index
@@ -78,10 +78,6 @@ updated: 2026-12-28T09:17:12.897952+00:00
 ## Cert-Manager
 
 - [[Certificate_Renewal|Workflow: TLS Certificate Management]] — 
-
-## Ci-Cd
-
-- [[homelab-executor-profiles-and-truenas-migration|Piano 2: Migrazione Piattaforma homelab-executor (Multi-Profilo) & Sviluppi Hermes/TrueNAS]] — 
 
 ## Cicd
 
@@ -188,12 +184,6 @@ updated: 2026-12-28T09:17:12.897952+00:00
 ## Go-Launcher
 
 - [[script-harness-integration-pattern|Pattern: Script & Harness Integration (Launcher ./go, Catalogo YAML Unificato e Profili homelab-executor)]] — 
-- [[harness-script-integration-governance|Piano 1: Governance Harness Unificato (Pattern, Wiki, Skill, SSoT)]] — 
-- [[homelab-executor-profiles-and-truenas-migration|Piano 2: Migrazione Piattaforma homelab-executor (Multi-Profilo) & Sviluppi Hermes/TrueNAS]] — 
-
-## Governance
-
-- [[harness-script-integration-governance|Piano 1: Governance Harness Unificato (Pattern, Wiki, Skill, SSoT)]] — 
 
 ## Gpu
 
@@ -210,7 +200,6 @@ updated: 2026-12-28T09:17:12.897952+00:00
 ## Harness
 
 - [[script-harness-integration-pattern|Pattern: Script & Harness Integration (Launcher ./go, Catalogo YAML Unificato e Profili homelab-executor)]] — 
-- [[harness-script-integration-governance|Piano 1: Governance Harness Unificato (Pattern, Wiki, Skill, SSoT)]] — 
 
 ## Headlamp
 
@@ -227,7 +216,6 @@ updated: 2026-12-28T09:17:12.897952+00:00
 - [[LiteLLM|LiteLLM (AI Inference Gateway & Router)]] — 
 - [[hermes-external-monitor-pattern|Hermes External System Monitor (monitoraggio e diagnosi agentica di sistemi esterni)]] — 
 - [[arrstack-mcp-qbt-filter-enrichment|Piano: arrstack-mcp v0.3.0 — Filtri nativi e metadati qBittorrent]] — 
-- [[homelab-executor-profiles-and-truenas-migration|Piano 2: Migrazione Piattaforma homelab-executor (Multi-Profilo) & Sviluppi Hermes/TrueNAS]] — 
 - [[hermes-truenas-diagnostic-architecture|Workflow & Architettura: Raccolta Dati e Diagnosi Agentica TrueNAS su Hermes]] — 
 
 ## Hip
@@ -237,8 +225,6 @@ updated: 2026-12-28T09:17:12.897952+00:00
 ## Homelab-Executor
 
 - [[script-harness-integration-pattern|Pattern: Script & Harness Integration (Launcher ./go, Catalogo YAML Unificato e Profili homelab-executor)]] — 
-- [[harness-script-integration-governance|Piano 1: Governance Harness Unificato (Pattern, Wiki, Skill, SSoT)]] — 
-- [[homelab-executor-profiles-and-truenas-migration|Piano 2: Migrazione Piattaforma homelab-executor (Multi-Profilo) & Sviluppi Hermes/TrueNAS]] — 
 
 ## Infrastructure
 
@@ -304,8 +290,6 @@ updated: 2026-12-28T09:17:12.897952+00:00
 - [[script-to-mcp-tool-schema-pattern|Pattern: Script to MCP Tool Schema & Registration]] — 
 - [[zero-install-executable-package-pattern|Pattern: Zero-Install Executable Package (Packaging per Caricamento On-Demand ed Esecuzione Effimera)]] — 
 - [[arrstack-mcp-qbt-filter-enrichment|Piano: arrstack-mcp v0.3.0 — Filtri nativi e metadati qBittorrent]] — 
-- [[harness-script-integration-governance|Piano 1: Governance Harness Unificato (Pattern, Wiki, Skill, SSoT)]] — 
-- [[homelab-executor-profiles-and-truenas-migration|Piano 2: Migrazione Piattaforma homelab-executor (Multi-Profilo) & Sviluppi Hermes/TrueNAS]] — 
 - [[hermes-truenas-diagnostic-architecture|Workflow & Architettura: Raccolta Dati e Diagnosi Agentica TrueNAS su Hermes]] — 
 
 ## Media
@@ -405,7 +389,6 @@ updated: 2026-12-28T09:17:12.897952+00:00
 - [[script-harness-integration-pattern|Pattern: Script & Harness Integration (Launcher ./go, Catalogo YAML Unificato e Profili homelab-executor)]] — 
 - [[script-to-mcp-tool-schema-pattern|Pattern: Script to MCP Tool Schema & Registration]] — 
 - [[zero-install-executable-package-pattern|Pattern: Zero-Install Executable Package (Packaging per Caricamento On-Demand ed Esecuzione Effimera)]] — 
-- [[harness-script-integration-governance|Piano 1: Governance Harness Unificato (Pattern, Wiki, Skill, SSoT)]] — 
 
 ## Persistence
 
@@ -414,8 +397,6 @@ updated: 2026-12-28T09:17:12.897952+00:00
 ## Plan
 
 - [[arrstack-mcp-qbt-filter-enrichment|Piano: arrstack-mcp v0.3.0 — Filtri nativi e metadati qBittorrent]] — 
-- [[harness-script-integration-governance|Piano 1: Governance Harness Unificato (Pattern, Wiki, Skill, SSoT)]] — 
-- [[homelab-executor-profiles-and-truenas-migration|Piano 2: Migrazione Piattaforma homelab-executor (Multi-Profilo) & Sviluppi Hermes/TrueNAS]] — 
 
 ## Power
 
@@ -497,8 +478,6 @@ updated: 2026-12-28T09:17:12.897952+00:00
 - [[hermes-external-monitor-pattern|Hermes External System Monitor (monitoraggio e diagnosi agentica di sistemi esterni)]] — 
 - [[mcp-secret-projection-pattern|Pattern: MCP Secret Projection & Workload Immutability]] — 
 - [[script-harness-integration-pattern|Pattern: Script & Harness Integration (Launcher ./go, Catalogo YAML Unificato e Profili homelab-executor)]] — 
-- [[harness-script-integration-governance|Piano 1: Governance Harness Unificato (Pattern, Wiki, Skill, SSoT)]] — 
-- [[homelab-executor-profiles-and-truenas-migration|Piano 2: Migrazione Piattaforma homelab-executor (Multi-Profilo) & Sviluppi Hermes/TrueNAS]] — 
 - [[Certificate_Renewal|Workflow: TLS Certificate Management]] — 
 - [[Talos_K8s_Client_Cert_Renewal|Workflow: Rinnovo Certificati Client Talos & Kubernetes]] — 
 - [[hermes-truenas-diagnostic-architecture|Workflow & Architettura: Raccolta Dati e Diagnosi Agentica TrueNAS su Hermes]] — 
@@ -570,7 +549,6 @@ updated: 2026-12-28T09:17:12.897952+00:00
 - [[MCP_Platform|MCP Platform (Model Context Protocol Hub & Inspector)]] — 
 - [[NUT_UPS|NUT UPS Architecture & Monitoring]] — 
 - [[TrueNAS|TrueNAS (Storage & Management)]] — 
-- [[homelab-executor-profiles-and-truenas-migration|Piano 2: Migrazione Piattaforma homelab-executor (Multi-Profilo) & Sviluppi Hermes/TrueNAS]] — 
 - [[truenas-backup-restore|Procedura: Backup e Ripristino della Configurazione di TrueNAS]] — 
 - [[hermes-truenas-diagnostic-architecture|Workflow & Architettura: Raccolta Dati e Diagnosi Agentica TrueNAS su Hermes]] — 
 - [[media-normalization-pipeline|Workflow: Pipeline di Normalizzazione Multimediale e Multi-Versione (FileBot AMC & SongKong)]] — 
@@ -615,4 +593,4 @@ updated: 2026-12-28T09:17:12.897952+00:00
 
 
 ---
-*55 articles indexed*
+*53 articles indexed*

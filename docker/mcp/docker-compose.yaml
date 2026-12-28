@@ -479,26 +479,35 @@ services:
       start_period: 10s
 
   # ============================================================================
-  # 13. HOMELAB EXECUTOR — Container Immutabile CI/CD per scripts/go.py & MCP
+  # 13. HOMELAB EXECUTOR — Container Immutabile Multi-Profilo (profile=ro)
   # ============================================================================
   homelab-executor:
     container_name: homelab-executor
-    image: ghcr.io/pindaroli/homelab-executor@sha256:c6d6e6d8253791f820dabf127bc12a919b169c3dd0f6900ba256dbc5582a12eb
+    image: ghcr.io/pindaroli/homelab-executor@sha256:a8cc4a0cb0052641b9d4fdcb936c9eb40c578207b111315c222634ff9607ca74
     restart: unless-stopped
     read_only: true
     stop_grace_period: 120s
-    ports:
-      - "2222:22"
+    mem_limit: 256m
+    pids_limit: 128
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
+      - CHOWN
+      - FOWNER
+      - DAC_OVERRIDE
+    environment:
+      - EXECUTOR_PROFILE=ro
     expose:
       - "8000"
     tmpfs:
-      - /tmp
-      - /run
-      - /home/executor
-      - /home/executor-ro
+      - /home/executor-ro:uid=1001,gid=1001,mode=0700
+      - /tmp:mode=1777
     volumes:
-      - /opt/mcp-fleet/secrets/host-secrets:/run/host-secrets:ro
-      - /opt/mcp-fleet/secrets/host_keys:/etc/ssh/host_keys:ro
+      - /opt/mcp-fleet/secrets/executor-ro:/run/profile-secrets:ro
     networks:
       - mcp-network
     labels:

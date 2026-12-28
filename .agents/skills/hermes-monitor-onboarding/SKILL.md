@@ -22,7 +22,7 @@ Quando l'utente chiede di monitorare o diagnosticare un nuovo host/servizio este
 2. **Sensore stateless Schema v2 (I2, I3):**
    - Parti da `templates/collect_diag.py.tpl` → `scripts/<sys>/collect_<sys>_diag.py`.
    - Emetti l'envelope `schemas/hermes-monitor/sensor-envelope.schema.json` con sezione `core` per prima, deadline per sezione, `redact()` sui soli segreti e `probe_hashes`.
-   - Esponi il tool in `scripts/mcp_tools.yaml` (`read_only: true`, `http_surface: true`), fai bump `docker/homelab-executor/VERSION` e pinna il nuovo digest GHCR in `docker/mcp/docker-compose.yaml`.
+   - Esponi il tool in `scripts/mcp_tools.yaml` (`read_only: true`, `profiles: ["ro", "mac_local"]`), fai bump `docker/homelab-executor/VERSION` e pinna il nuovo digest GHCR in `docker/mcp/docker-compose.yaml`.
 3. **Regole v2 & Test (I3):**
    - Parti da `templates/rules.py.tpl` → `scripts/hermes/telegram-ro/scripts/<sys>/rules.py` e `templates/tick.py.tpl` → entrypoint piatto `scripts/hermes/telegram-ro/scripts/<sys>_tick.py`.
    - **Non modificare `scripts/common/engine.py`:** la logica di dedupe `epoch` vs `condition`, `warn_streaks`, `signature.txt` rate-limited e flock è già condivisa.

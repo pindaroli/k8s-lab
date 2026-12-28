@@ -15,6 +15,8 @@ in_use_by:
       - "docker/mcp/registry-package/talos-mcp"
       - "secrets-sops/homelab-executor-tokens.enc.yaml"
       - "docker/homelab-executor/entrypoint.sh"
+      - "scripts/mcp/project_executor_secrets.sh"
+      - "docker/mcp/docker-compose.yaml"
 tags:
   - "#pattern"
   - "#mcp"
@@ -152,7 +154,7 @@ Adottato per server MCP che integrano binari o librerie esterne che esigono perc
 
 Adottato per i container Docker Compose eseguiti su `mcp-host` (VM 101) con modello **`1 profilo = 1 container`** (es. `homelab-executor` con `EXECUTOR_PROFILE=ro`, vedere [[script-harness-integration-pattern]]):
 - **Server Esemplari**: `homelab-executor` (`EXECUTOR_PROFILE=ro`, directory `/opt/mcp-fleet/secrets/executor-ro`), eventuali futuri container profilo (`homelab-executor-<profilo>`, directory `/opt/mcp-fleet/secrets/executor-<profilo>`).
-- **Implementazione Dichiarativa** (target in `docker/mcp/docker-compose.yaml`):
+- **Implementazione Dichiarativa** (in `docker/mcp/docker-compose.yaml`):
   ```yaml
   services:
     homelab-executor:
@@ -174,7 +176,6 @@ Adottato per i container Docker Compose eseguiti su `mcp-host` (VM 101) con mode
   1. **Zero Segreti nell'Immagine**: è vietato includere `secrets-sops/`, chiavi Age o chiavi SSH master nel `Dockerfile` / immagine GHCR.
   2. **Isolamento Orizzontale tra Profili**: ogni profilo possiede una directory host dedicata, un `bearer_token` univoco e credenziali target least-privilege separate (mai condivise con altri profili).
   3. **Known Hosts Filtrato**: il file `known_hosts` proiettato contiene esclusivamente gli host autorizzati per il profilo.
-  4. *Nota transitoria*: finché in produzione gira `homelab-executor 1.3`, il mount legacy è `/run/host-secrets`; la convergenza al contratto profile-agnostic `/run/profile-secrets/` è gestita dal Piano 2 ([[homelab-executor-profiles-and-truenas-migration]]).
 
 ---
 
