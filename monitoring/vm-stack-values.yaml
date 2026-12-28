@@ -100,6 +100,8 @@ vmsingle:
     port: "8428"
     retentionPeriod: "30d"
     replicaCount: 1
+    extraArgs:
+      dedup.minScrapeInterval: "30s"
     # Toleration per permettere scheduling su control-plane nodes
     tolerations:
       - key: node-role.kubernetes.io/control-plane
@@ -436,3 +438,24 @@ kubeDns:
 # ============================================================
 kubeProxy:
   enabled: false
+
+# ============================================================
+# EXTRA OBJECTS — IngressRoute Traefik LAN-only per remoteWrite H24 da CT 103
+# ============================================================
+extraObjects:
+  - apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      name: vmsingle-internal
+      namespace: monitoring
+    spec:
+      entryPoints:
+        - websecure
+      routes:
+        - kind: Rule
+          match: "Host(`vmsingle-internal.pindaroli.org`) && Path(`/api/v1/write`) && Method(`POST`) && ClientIP(`10.10.20.12/32`)"
+          services:
+            - name: vmsingle-vm
+              port: 8428
+      tls:
+        secretName: pindaroli-wildcard-tls

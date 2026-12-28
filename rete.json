@@ -67,7 +67,7 @@
       ],
       "hardware": "AMD Ryzen 5 PRO 5650G, ASUS TUF GAMING B550M-PLUS (BIOS 3645), Intel X710-DA2 Dual 10G",
       "os": "TrueNAS SCALE 27.0.1",
-      "memory": "48GB ECC (2x16GB Micron + 2x8GB SK Hynix DDR4 @ 2400 MT/s)",
+      "memory": "32GB ECC (2x16GB Micron DDR4 @ 2400 MT/s; 2x8GB SK Hynix rimossi per test stabilità)",
       "management_ip": "10.10.20.50",
       "default_gateway": "10.10.20.1",
       "dns": "192.168.2.254, 1.1.1.1",
@@ -758,6 +758,42 @@
       ]
     },
     {
+      "id": "monitoring-h24",
+      "label": "Monitoring H24 (LXC 103 pve-fw)",
+      "type": "LXC (Unprivileged)",
+      "status": "active",
+      "host_node": "pve-fw",
+      "vm_id": "103",
+      "hostname": "monitoring",
+      "domain": "pindaroli.org",
+      "model": "Debian 13 Trixie LXC on pve-fw (1 vCPU / 1 GB RAM / 512 MB Swap / 20 GB ZFS local-zfs-nvme)",
+      "management_ip": "10.10.20.12",
+      "default_gateway": "10.10.20.1",
+      "dns": "192.168.2.254",
+      "interfaces": [
+        {
+          "interface": "eth0",
+          "network": "Client (VLAN 20)",
+          "ip": "10.10.20.12",
+          "mac": "bc:24:11:03:56:13",
+          "subnet": "10.10.20.0/24",
+          "vlan_tag": "20",
+          "connected_to": "pve-fw vmbr1 (tag=20)",
+          "notes": "vmauth RO (:8427, Bearer Token) solo da mcp-host (10.10.20.10); scrape cAdvisor (:9180) su TrueNAS e mcp-host; dual-write verso vmsingle-internal (10.10.20.56:443)."
+        },
+        {
+          "interface": "eth1",
+          "network": "Server (VLAN 10)",
+          "ip": "10.10.10.32",
+          "mac": "bc:24:11:6e:c7:6d",
+          "subnet": "10.10.10.0/24",
+          "vlan_tag": "10",
+          "connected_to": "pve-fw vmbr1 (tag=10)",
+          "notes": "Accesso L2 diretto alle API Proxmox (:8006) su pve-fw (10.10.10.31), pve1 (10.10.10.11) e pve2 (10.10.10.21) senza gateway."
+        }
+      ]
+    },
+    {
       "id": "mac-studio",
       "label": "Mac Studio M2 Ultra",
       "hostname": "olindo-macstudio",
@@ -1347,6 +1383,7 @@
         "home",
         "nas",
         "grafana",
+        "vmsingle-internal",
         "ap",
         "prefect",
         "tdarr",

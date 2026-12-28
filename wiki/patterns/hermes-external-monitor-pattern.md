@@ -10,6 +10,8 @@ last_updated: 2026-12-28
 in_use_by:
   - "[[TrueNAS]]"
   - "[[hermes-truenas-agentic-diagnostics]]"
+  - "[[PVE_FW]]"
+  - "[[Monitoring]]"
 tags:
   - "#pattern"
   - "#hermes"

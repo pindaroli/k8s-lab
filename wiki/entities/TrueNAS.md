@@ -1,6 +1,6 @@
 ---
 title: "TrueNAS (Storage & Management)"
-last_updated: "2026-12-27"
+last_updated: "2026-12-28"
 confidence: "High"
 tags:
   - "#storage"
@@ -17,7 +17,7 @@ TrueNAS è il fornitore centrale di storage per l'intera infrastruttura Lab.
 
 ## 1. Dettagli Hardware e Rete
 - **Hostname**: `truenas.pindaroli.org`
-- **Hardware**: Bare Metal dedicato (AMD Ryzen 5 PRO 5650G, ASUS TUF GAMING B550M-PLUS [BIOS `3645`], 48GB ECC [2x16GB Micron + 2x8GB SK Hynix DDR4 @ 2400 MT/s], Intel X710-DA2 Dual 10G).
+- **Hardware**: Bare Metal dedicato (AMD Ryzen 5 PRO 5650G, ASUS TUF GAMING B550M-PLUS [BIOS `3645`], 32GB ECC [2x16GB Micron DDR4 @ 2400 MT/s; 2x8GB SK Hynix rimossi per test stabilità], Intel X710-DA2 Dual 10G).
 - **BIOS Tuning Attuale** *(in validazione — vedi [[2026-12-22-truenas-amd-data-fabric-sync-flood-reboots]])*: `DF Cstates = Disabled`, `Global C-state Control = Disabled`, `Power Down Enable = Disabled`, `VDDCR SOC Voltage = Manual` (`1.02500 V`).
 - **IP & Split 20 Gbps (Fase 6A, `2026-12-21` — `bond0` dismesso)**:
   - **LAN / Client / PBS / `ECO` (`enp1s0f1np1`, MTU 1500)**: `10.10.20.50/24`, gateway `10.10.20.1` ([[OPNsense]]), attestata direttamente su [[PVE_FW]] Intel X710 Porta 3 (`nic3`, PVID 20 + tagged 10). Ospita `vlan10` per la VM PBS (`10.10.10.100`), Docker, Mac Studio SMB e traffico `ECO` H24 con zero failover.
@@ -26,7 +26,7 @@ TrueNAS è il fornitore centrale di storage per l'intera infrastruttura Lab.
   - L'host non ha un indirizzo sulla VLAN 10; la VM PBS è attaccata a `vlan10` (tag 10, senza IP sull'host) e resta `10.10.10.100`.
 - **IP OOB**: `192.168.100.50` (VLAN 99 OOB 2.5G, `enp7s0`, `Wake-on: g` via `POSTINIT` ID `2`; *ex `enp8s0` rinominata su TrueNAS `27.0.1`*)
 - **OS**: TrueNAS SCALE 27.0.1 (Debian-based, kernel `6.18.67-production+truenas`).
-- **RAM & Gestione Memoria (ZFS ARC Tuning)**: Host dotato di 48 GB di RAM (senza swap). Per prevenire la saturazione della memoria da parte dell'ARC e proteggere i 17 container Docker e la VM PBS dall'OOM killer, il parametro `zfs_arc_max` è configurato in modo permanente tramite tunable TrueNAS (`midclt call tunable.create` ID 1) a **24 GiB** (`25769803776` bytes). Questo garantisce permanentemente ~24 GB di RAM disponibile (> 25% MemAvailable) per Docker, PBS e processi host, eliminando alla radice l'allarme di low memory in [[Hermes_Agent]] anche durante picchi di carico (Rif: [[2026-10-25-truenas-zfs-arc-memory-starvation-hermes-warning]]).
+- **RAM & Gestione Memoria (ZFS ARC Tuning)**: Host dotato di **32 GB di RAM ECC** (senza swap; `2x16GB Micron` in configurazione di test stabilità, `2x8GB SK Hynix` rimossi). Per prevenire la saturazione della memoria da parte dell'ARC e proteggere i container Docker e la VM PBS dall'OOM killer, il parametro `zfs_arc_max` è configurato in modo permanente tramite tunable TrueNAS (`midclt call tunable` ID 1) a **14 GiB** (`15032385536` bytes, commento: *"Limit ZFS ARC to 14 GiB for 32 GB RAM test (Docker + PBS)"*). Questo garantisce ~18 GB di RAM per Docker, PBS e processi host (~10 GiB `MemAvailable` a regime), prevenendo l'allarme di low memory in [[Hermes_Agent]] (Rif: [[2026-10-25-truenas-zfs-arc-memory-starvation-hermes-warning]]).
 - **UPS**: Master NUT. Il cavo USB dell'UPS Tecnoware Exa 1000 è attestato fisicamente su TrueNAS (Vendor ID `0665:5161`). Driver `nutdrv_qx`, soglia software 40% (`ignorelb`), `HOSTSYNC: 120`.
 
 ## 2. Pool e Dataset

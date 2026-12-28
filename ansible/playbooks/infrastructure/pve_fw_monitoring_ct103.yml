@@ -1,0 +1,514 @@
+---
+# Playbook idempotente per provisioning e stack monitoring H24 su pve-fw (CT 103)
+# Uso:
+#   ansible-playbook -i pve-fw, -u root ansible/playbooks/infrastructure/pve_fw_monitoring_ct103.yml --tags ct103
+#   ansible-playbook -i pve-fw, -u root ansible/playbooks/infrastructure/pve_fw_monitoring_ct103.yml --tags stack
+#
+# Requisiti:
+#   - Secrets SOPS in secrets-sops/pve-fw-monitoring-ro.enc.yaml (decrittati runtime in localhost)
+#   - NON tocca VM 100 (OPNsense), VM 101 (mcp-host) né CT 102 (antigravity)
+
+- name: Provisioning CT 103 (monitoring) e stack VictoriaMetrics H24 su pve-fw
+  hosts: all
+  gather_facts: false
+  vars:
+    ct_vmid: 103
+    ct_hostname: monitoring
+    ct_template: "local:vztmpl/debian-13-standard_13.6-1_amd64.tar.zst"
+    ct_storage: "local-zfs-nvme"
+    ct_rootfs_gb: 20
+    ct_cores: 1
+    ct_memory_mb: 1024
+    ct_swap_mb: 512
+    ct_net0_ip: "10.10.20.12"
+    ct_net0_gw: "10.10.20.1"
+    ct_net1_ip: "10.10.10.32"
+    ct_ssh_pubkey_path: "{{ lookup('env', 'HOME') }}/.ssh/id_ed25519.pub"
+    vm_version: "v1.159.0"
+    pve_exporter_version: "3.12.0"
+    sops_secret_file: "{{ playbook_dir }}/../../../secrets-sops/pve-fw-monitoring-ro.enc.yaml"
+    cache_dir: "/var/cache/monitoring-ct103"
+    vmsingle_remote_write_k8s: "https://vmsingle-internal.pindaroli.org/api/v1/write"
+    # Regola temporanea per Gate 4 blackout test (di default disabilitata)
+    block_k8s_remote_write: false
+
+  pre_tasks:
+    - name: Carica segreti SOPS in memoria (no_log)
+      ansible.builtin.command:
+        cmd: "sops -d {{ sops_secret_file }}"
+      delegate_to: localhost
+      register: _sops_raw
+      changed_when: false
+      no_log: true
+      tags: [always]
+
+    - name: Estrai variabili segrete da YAML SOPS (no_log)
+      ansible.builtin.set_fact:
+        _mon_secrets: "{{ (_sops_raw.stdout | from_yaml).stringData }}"
+      no_log: true
+      tags: [always]
+
+  tasks:
+    # ==========================================================================
+    # FASE 2: Provisioning CT 103, 103.fw e CA Proxmox
+    # ==========================================================================
+    - name: Verifica se CT 103 esiste già
+      ansible.builtin.command: "pct status {{ ct_vmid }}"
+      register: _ct_status
+      changed_when: false
+      failed_when: false
+      tags: [ct103, firewall]
+
+    - name: Copia chiave pubblica SSH temporanea su pve-fw per CT 103
+      ansible.builtin.copy:
+        src: "{{ ct_ssh_pubkey_path }}"
+        dest: /tmp/ct103_id_ed25519.pub
+        mode: "0644"
+      when: _ct_status.rc != 0
+      tags: [ct103]
+
+    - name: Crea CT 103 (monitoring) se assente
+      ansible.builtin.command: >
+        pct create {{ ct_vmid }} {{ ct_template }}
+        --hostname {{ ct_hostname }}
+        --storage {{ ct_storage }}
+        --rootfs {{ ct_storage }}:{{ ct_rootfs_gb }}
+        --cores {{ ct_cores }}
+        --memory {{ ct_memory_mb }}
+        --swap {{ ct_swap_mb }}
+        --unprivileged 1
+        --features nesting=1
+        --onboot 1
+        --startup order=3
+        --nameserver 192.168.2.254
+        --searchdomain pindaroli.org
+        --net0 name=eth0,bridge=vmbr1,tag=20,ip={{ ct_net0_ip }}/24,gw={{ ct_net0_gw }},firewall=1
+        --net1 name=eth1,bridge=vmbr1,tag=10,ip={{ ct_net1_ip }}/24,firewall=1
+        --ssh-public-keys /tmp/ct103_id_ed25519.pub
+      when: _ct_status.rc != 0
+      tags: [ct103]
+
+    - name: Rimuovi chiave pubblica SSH temporanea su pve-fw
+      ansible.builtin.file:
+        path: /tmp/ct103_id_ed25519.pub
+        state: absent
+      when: _ct_status.rc != 0
+      tags: [ct103]
+
+    - name: Assicura /etc/pve/firewall/103.fw strict (IN DROP, OUT DROP allow-list)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        cat <<'EOF' > /tmp/103.fw.new
+        [OPTIONS]
+        enable: 1
+        dhcp: 0
+        ipfilter: 1
+        macfilter: 1
+        ndp: 0
+        radv: 0
+        policy_in: DROP
+        policy_out: DROP
+
+        [IPSET mgmt-clients]
+        10.10.20.100 # Mac Studio en0
+        10.10.20.101 # Mac Studio en1 Wi-Fi
+        10.10.20.102 # MacBook Air macfreud
+        192.168.100.99 # Mac Studio OOB VLAN 99
+        10.10.90.0/24 # WireGuard VPN OPNsense
+
+        [RULES]
+        # --- INBOUND ---
+        IN ACCEPT -source 10.10.20.10/32 -p tcp -dport 8427 -log nolog # vmauth RO solo da mcp-host (homelab-executor)
+        IN ACCEPT -source +mgmt-clients -p tcp -dport 22 -log nolog # SSH solo Mac e WireGuard
+        IN ACCEPT -source +mgmt-clients -p icmp -log nolog # Ping diagnostico Mac e WireGuard
+
+        # --- OUTBOUND ---
+        OUT ACCEPT -dest 192.168.2.254 -p udp -dport 53 -log nolog # DNS Unbound UDP
+        OUT ACCEPT -dest 192.168.2.254 -p tcp -dport 53 -log nolog # DNS Unbound TCP
+        OUT ACCEPT -dest 10.10.20.50 -p tcp -dport 9180 -log nolog # TrueNAS cAdvisor (via truenas-traefik)
+        OUT ACCEPT -dest 10.10.20.10 -p tcp -dport 9180 -log nolog # mcp-host cAdvisor (via mcp-traefik)
+        {% if block_k8s_remote_write | bool %}
+        OUT DROP -dest 10.10.20.56 -p tcp -dport 443 -log nolog # BLACKOUT TEST TEMPORANEO K8s
+        {% else %}
+        OUT ACCEPT -dest 10.10.20.56 -p tcp -dport 443 -log nolog # Traefik VIP vmsingle-internal
+        {% endif %}
+        OUT ACCEPT -dest 10.10.10.11 -p tcp -dport 8006 -log nolog # Proxmox API pve1 (net1 VLAN 10)
+        OUT ACCEPT -dest 10.10.10.21 -p tcp -dport 8006 -log nolog # Proxmox API pve2 (net1 VLAN 10)
+        OUT ACCEPT -dest 10.10.10.31 -p tcp -dport 8006 -log nolog # Proxmox API pve-fw (net1 VLAN 10)
+        EOF
+        if ! cmp -s /tmp/103.fw.new /etc/pve/firewall/{{ ct_vmid }}.fw 2>/dev/null; then
+          cat /tmp/103.fw.new > /etc/pve/firewall/{{ ct_vmid }}.fw
+          echo CHANGED
+        fi
+        rm -f /tmp/103.fw.new
+      register: _fw_res
+      changed_when: "'CHANGED' in _fw_res.stdout"
+      tags: [ct103, firewall]
+
+    - name: Avvia CT 103 se non attivo
+      ansible.builtin.command: "pct start {{ ct_vmid }}"
+      when: _ct_status.rc != 0 or 'running' not in _ct_status.stdout
+      tags: [ct103]
+
+    - name: Attendi avvio completo di CT 103
+      ansible.builtin.command: "pct exec {{ ct_vmid }} -- test -d /etc/systemd/system"
+      register: _ct_ready
+      retries: 15
+      delay: 2
+      until: _ct_ready.rc == 0
+      changed_when: false
+      tags: [ct103]
+
+    - name: Crea directory /etc/pve-exporter dentro CT 103
+      ansible.builtin.command: "pct exec {{ ct_vmid }} -- mkdir -p -m 0755 /etc/pve-exporter"
+      changed_when: false
+      tags: [ct103]
+
+    - name: Copia CA Proxmox /etc/pve/pve-root-ca.pem dentro CT 103
+      ansible.builtin.command: "pct push {{ ct_vmid }} /etc/pve/pve-root-ca.pem /etc/pve-exporter/pve-root-ca.pem --perms 0644"
+      changed_when: false
+      tags: [ct103]
+
+    - name: Assicura /etc/hosts in CT 103 per verifica TLS SAN su VLAN 10 (pve-fw, pve1, pve2)
+      ansible.builtin.command: >
+        pct exec {{ ct_vmid }} -- bash -c '
+        grep -q "pve-fw.pindaroli.org" /etc/hosts || printf "10.10.10.31 pve-fw.pindaroli.org pve-fw\n10.10.10.11 pve1.pindaroli.org pve1\n10.10.10.21 pve2.pindaroli.org pve2\n" >> /etc/hosts
+        '
+      changed_when: false
+      tags: [ct103]
+
+    # ==========================================================================
+    # FASE 3: Binari VictoriaMetrics + prometheus-pve-exporter + systemd
+    # ==========================================================================
+    - name: Crea directory cache su pve-fw
+      ansible.builtin.file:
+        path: "{{ cache_dir }}"
+        state: directory
+        mode: "0755"
+      tags: [stack]
+
+    - name: Scarica VictoriaMetrics server tarball (pinnato) su pve-fw
+      ansible.builtin.get_url:
+        url: "https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/{{ vm_version }}/victoria-metrics-linux-amd64-{{ vm_version }}.tar.gz"
+        dest: "{{ cache_dir }}/victoria-metrics-linux-amd64-{{ vm_version }}.tar.gz"
+        mode: "0644"
+      tags: [stack]
+
+    - name: Scarica vmutils tarball (vmagent + vmauth, pinnato) su pve-fw
+      ansible.builtin.get_url:
+        url: "https://github.com/VictoriaMetrics/VictoriaMetrics/releases/download/{{ vm_version }}/vmutils-linux-amd64-{{ vm_version }}.tar.gz"
+        dest: "{{ cache_dir }}/vmutils-linux-amd64-{{ vm_version }}.tar.gz"
+        mode: "0644"
+      tags: [stack]
+
+    - name: Estrai binari VictoriaMetrics in cache su pve-fw
+      ansible.builtin.shell: |
+        set -euo pipefail
+        mkdir -p {{ cache_dir }}/bin
+        tar -xzf {{ cache_dir }}/victoria-metrics-linux-amd64-{{ vm_version }}.tar.gz -C {{ cache_dir }}/bin victoria-metrics-prod
+        tar -xzf {{ cache_dir }}/vmutils-linux-amd64-{{ vm_version }}.tar.gz -C {{ cache_dir }}/bin vmagent-prod vmauth-prod
+      args:
+        creates: "{{ cache_dir }}/bin/vmauth-prod"
+      tags: [stack]
+
+    - name: Crea directory e utenti di sistema in CT 103
+      ansible.builtin.shell: |
+        pct exec {{ ct_vmid }} -- bash -c '
+        set -euo pipefail
+        getent group victoriametrics >/dev/null 2>&1 || groupadd --system victoriametrics
+        id -u victoriametrics >/dev/null 2>&1 || useradd --system --gid victoriametrics --no-create-home --shell /usr/sbin/nologin victoriametrics
+        mkdir -p /opt/monitoring/bin /etc/vmagent /etc/vmauth /etc/pve-exporter /var/lib/victoria-metrics /var/lib/vmagent-buffer
+        chown -R victoriametrics:victoriametrics /var/lib/victoria-metrics /var/lib/vmagent-buffer /etc/vmauth /etc/vmagent /etc/pve-exporter
+        chmod 0750 /etc/vmauth /etc/pve-exporter
+        '
+      changed_when: false
+      tags: [stack]
+
+    - name: Copia binari VictoriaMetrics in CT 103
+      ansible.builtin.command: "pct push {{ ct_vmid }} {{ cache_dir }}/bin/{{ item }} /opt/monitoring/bin/{{ item }} --perms 0755"
+      loop:
+        - victoria-metrics-prod
+        - vmagent-prod
+        - vmauth-prod
+      tags: [stack]
+
+    - name: Prepara pacchetto prometheus-pve-exporter in venv su pve-fw (Debian 13 Trixie)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        if [ ! -x /opt/pve-exporter/bin/pve_exporter ]; then
+          rm -rf /opt/pve-exporter
+          python3 -m venv /opt/pve-exporter
+          /opt/pve-exporter/bin/pip install --quiet "prometheus-pve-exporter=={{ pve_exporter_version }}"
+        fi
+        tar -czf {{ cache_dir }}/pve-exporter-venv.tar.gz -C /opt pve-exporter
+      args:
+        creates: "{{ cache_dir }}/pve-exporter-venv.tar.gz"
+      tags: [stack]
+
+    - name: Copia venv /opt/pve-exporter in CT 103
+      ansible.builtin.shell: |
+        set -euo pipefail
+        pct push {{ ct_vmid }} {{ cache_dir }}/pve-exporter-venv.tar.gz /tmp/pve-exporter-venv.tar.gz
+        pct exec {{ ct_vmid }} -- bash -c '
+          set -euo pipefail
+          rm -rf /opt/pve-exporter
+          tar -xzf /tmp/pve-exporter-venv.tar.gz -C /opt
+          rm -f /tmp/pve-exporter-venv.tar.gz
+          /opt/pve-exporter/bin/pve_exporter --help >/dev/null
+        '
+      tags: [stack]
+
+    - name: Renderizza config pve.yml locale (no_log)
+      ansible.builtin.copy:
+        dest: "{{ cache_dir }}/pve.yml"
+        mode: "0600"
+        content: |
+          default:
+            user: "{{ _mon_secrets.pve_api_user }}"
+            token_name: "{{ _mon_secrets.pve_api_token_name }}"
+            token_value: "{{ _mon_secrets.pve_api_token_value }}"
+            verify_ssl: "/etc/pve-exporter/pve-root-ca.pem"
+      no_log: true
+      tags: [stack]
+
+    - name: Copia pve.yml in CT 103 (mode 0640, root:victoriametrics)
+      ansible.builtin.command: "pct push {{ ct_vmid }} {{ cache_dir }}/pve.yml /etc/pve-exporter/pve.yml --perms 0640"
+      no_log: true
+      tags: [stack]
+
+    - name: Elimina copia temporanea pve.yml su pve-fw
+      ansible.builtin.file:
+        path: "{{ cache_dir }}/pve.yml"
+        state: absent
+      tags: [stack]
+
+    - name: Renderizza config vmauth.yml locale (no_log)
+      ansible.builtin.copy:
+        dest: "{{ cache_dir }}/vmauth.yml"
+        mode: "0600"
+        content: |
+          users:
+            - bearer_token: "{{ _mon_secrets.vmauth_ro_bearer_token }}"
+              url_map:
+                - src_paths:
+                    - "/api/v1/query"
+                    - "/api/v1/query_range"
+                    - "/api/v1/labels"
+                    - "/api/v1/series"
+                  url_prefix: "http://127.0.0.1:8428"
+      no_log: true
+      tags: [stack]
+
+    - name: Copia vmauth.yml in CT 103 (mode 0640)
+      ansible.builtin.command: "pct push {{ ct_vmid }} {{ cache_dir }}/vmauth.yml /etc/vmauth/auth.yml --perms 0640"
+      no_log: true
+      tags: [stack]
+
+    - name: Elimina copia temporanea vmauth.yml su pve-fw
+      ansible.builtin.file:
+        path: "{{ cache_dir }}/vmauth.yml"
+        state: absent
+      tags: [stack]
+
+    - name: Renderizza config scrape.yml per vmagent
+      ansible.builtin.copy:
+        dest: "{{ cache_dir }}/scrape.yml"
+        mode: "0644"
+        content: |
+          global:
+            scrape_interval: 30s
+            scrape_timeout: 10s
+            external_labels:
+              source: docker-h24
+              collector: pve-fw-ct103
+
+          scrape_configs:
+            - job_name: cadvisor-truenas
+              metrics_path: /metrics
+              static_configs:
+                - targets: ["10.10.20.50:9180"]
+                  labels:
+                    host: truenas
+                    source: docker-h24
+              relabel_configs:
+                - target_label: host
+                  replacement: truenas
+                - target_label: source
+                  replacement: docker-h24
+
+            - job_name: cadvisor-mcp-host
+              metrics_path: /metrics
+              static_configs:
+                - targets: ["10.10.20.10:9180"]
+                  labels:
+                    host: mcp-host
+                    source: docker-h24
+              relabel_configs:
+                - target_label: host
+                  replacement: mcp-host
+                - target_label: source
+                  replacement: docker-h24
+
+            - job_name: pve-cluster
+              metrics_path: /pve
+              params:
+                module: [default]
+                cluster: ["1"]
+                node: ["0"]
+              static_configs:
+                - targets: ["pve-fw.pindaroli.org"]
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: instance
+                - target_label: __address__
+                  replacement: 127.0.0.1:9221
+
+            - job_name: pve-nodes
+              metrics_path: /pve
+              params:
+                module: [default]
+                cluster: ["0"]
+                node: ["1"]
+              static_configs:
+                - targets:
+                    - "pve-fw.pindaroli.org"
+                    - "pve1.pindaroli.org"
+                    - "pve2.pindaroli.org"
+              relabel_configs:
+                - source_labels: [__address__]
+                  target_label: __param_target
+                - source_labels: [__param_target]
+                  target_label: instance
+                - target_label: __address__
+                  replacement: 127.0.0.1:9221
+
+            - job_name: vmagent-self
+              static_configs:
+                - targets: ["127.0.0.1:8429"]
+
+            - job_name: vmsingle-self
+              static_configs:
+                - targets: ["127.0.0.1:8428"]
+      tags: [stack]
+
+    - name: Copia scrape.yml in CT 103
+      ansible.builtin.command: "pct push {{ ct_vmid }} {{ cache_dir }}/scrape.yml /etc/vmagent/scrape.yml --perms 0644"
+      tags: [stack]
+
+    - name: Crea unità systemd in CT 103 e avvia stack
+      ansible.builtin.copy:
+        dest: "{{ cache_dir }}/setup_units.sh"
+        mode: "0755"
+        content: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          cat <<'UNIT' > /etc/systemd/system/vmsingle.service
+          [Unit]
+          Description=VictoriaMetrics Single-Node (H24 local on CT 103)
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          User=victoriametrics
+          Group=victoriametrics
+          MemoryMax=480M
+          ExecStart=/opt/monitoring/bin/victoria-metrics-prod \
+            -httpListenAddr=127.0.0.1:8428 \
+            -storageDataPath=/var/lib/victoria-metrics \
+            -retentionPeriod=14d \
+            -memory.allowedBytes=320MB \
+            -search.maxQueryDuration=10s \
+            -search.maxSamplesPerQuery=5000000 \
+            -search.maxUniqueTimeseries=10000 \
+            -search.maxConcurrentRequests=4
+          Restart=always
+          RestartSec=5
+
+          [Install]
+          WantedBy=multi-user.target
+          UNIT
+
+          cat <<'UNIT' > /etc/systemd/system/pve-exporter.service
+          [Unit]
+          Description=Prometheus Proxmox VE Exporter (PVEAuditor, CA verified)
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          User=victoriametrics
+          Group=victoriametrics
+          MemoryMax=96M
+          ExecStart=/opt/pve-exporter/bin/pve_exporter \
+            --config.file=/etc/pve-exporter/pve.yml \
+            --web.listen-address=127.0.0.1:9221
+          Restart=always
+          RestartSec=5
+
+          [Install]
+          WantedBy=multi-user.target
+          UNIT
+
+          cat <<'UNIT' > /etc/systemd/system/vmagent.service
+          [Unit]
+          Description=VictoriaMetrics Agent (Dual-Write local + K8s)
+          After=network-online.target vmsingle.service pve-exporter.service
+          Wants=network-online.target vmsingle.service pve-exporter.service
+
+          [Service]
+          User=victoriametrics
+          Group=victoriametrics
+          MemoryMax=192M
+          ExecStart=/opt/monitoring/bin/vmagent-prod \
+            -httpListenAddr=127.0.0.1:8429 \
+            -promscrape.config=/etc/vmagent/scrape.yml \
+            -memory.allowedBytes=128MB \
+            -remoteWrite.tmpDataPath=/var/lib/vmagent-buffer \
+            -remoteWrite.maxDiskUsagePerURL=2GB \
+            -remoteWrite.queues=2 \
+            -remoteWrite.rateLimit=2097152 \
+            -remoteWrite.url=http://127.0.0.1:8428/api/v1/write \
+            -remoteWrite.url={{ vmsingle_remote_write_k8s }}
+          Restart=always
+          RestartSec=5
+
+          [Install]
+          WantedBy=multi-user.target
+          UNIT
+
+          cat <<'UNIT' > /etc/systemd/system/vmauth.service
+          [Unit]
+          Description=VictoriaMetrics Auth Proxy (RO Bearer Token)
+          After=network-online.target vmsingle.service
+          Wants=network-online.target vmsingle.service
+
+          [Service]
+          User=victoriametrics
+          Group=victoriametrics
+          MemoryMax=64M
+          ExecStart=/opt/monitoring/bin/vmauth-prod \
+            -httpListenAddr={{ ct_net0_ip }}:8427 \
+            -auth.config=/etc/vmauth/auth.yml \
+            -memory.allowedBytes=32MB
+          Restart=always
+          RestartSec=5
+
+          [Install]
+          WantedBy=multi-user.target
+          UNIT
+
+          chown -R victoriametrics:victoriametrics /etc/pve-exporter /etc/vmauth /etc/vmagent /var/lib/victoria-metrics /var/lib/vmagent-buffer
+          systemctl daemon-reload
+          systemctl enable --now vmsingle pve-exporter vmagent vmauth
+          systemctl restart vmsingle pve-exporter vmagent vmauth
+      tags: [stack]
+
+    - name: Esegui setup unità systemd in CT 103
+      ansible.builtin.shell: |
+        set -euo pipefail
+        pct push {{ ct_vmid }} {{ cache_dir }}/setup_units.sh /tmp/setup_units.sh --perms 0755
+        pct exec {{ ct_vmid }} -- /tmp/setup_units.sh
+        pct exec {{ ct_vmid }} -- rm -f /tmp/setup_units.sh
+      tags: [stack]

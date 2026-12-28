@@ -1,6 +1,6 @@
 ---
 title: "Monitoring Stack (VictoriaMetrics)"
-last_updated: "2026-05-03"
+last_updated: "2026-12-28"
 confidence: "High"
 tags:
   - "#observability"
@@ -19,9 +19,10 @@ La stack di observability è basata sull'operatore di **VictoriaMetrics**, distr
 - **URL Interno**: `grafana-internal.pindaroli.org` (No-Auth LAN).
 - **Password**: Gestita dal secret Kubernetes `grafana-admin-secret`.
 
-## 2. Scraping Strategy
-Tutti i target interni sono gestiti tramite Custom Resources dell'Operatore:
+## 2. Scraping Strategy & Dual-Write H24
+Tutti i target interni K8s sono gestiti tramite Custom Resources dell'Operatore:
 - **Traefik, CNPG, Velero, Servarr**: Utilizzano `VMServiceScrape`.
+- **Dual-Write H24 (`CT 103` su [[PVE_FW]])**: `vmagent` locale raccoglie H24 (`FULL`/`ECO`/`OFF`) `cAdvisor` dietro Traefik `:9180` (`truenas` `10.10.20.50` e `mcp-host` `10.10.20.10`, `ipAllowList: 10.10.20.12/32`, `source="docker-h24"`) e `prometheus-pve-exporter` (`pve-fw`, `pve1`, `pve2` via VLAN 10 `net1` `10.10.10.32`, token `PVEAuditor`, CA Proxmox). Scrive sia su `vmsingle` locale (`127.0.0.1:8428`, retention `14d`) esposto in sola lettura via `vmauth` (`10.10.20.12:8427`, Bearer Token) per `homelab-executor` (`EXECUTOR_PROFILE=ro`, tool `collect_h24_metrics`), sia su `vmsingle-vm` K8s via `IngressRoute` Helm `extraObjects` **`https://vmsingle-internal.pindaroli.org/api/v1/write`** (DNS Unbound → `10.10.20.56`, `POST` + `ClientIP(10.10.20.12/32)`, `dedup.minScrapeInterval: "30s"`).
 
 ## 3. Maintenance (Helm)
 Per aggiornare la stack:

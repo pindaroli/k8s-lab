@@ -52,10 +52,11 @@ fi
 REMOTE_DIR="/opt/mcp-fleet/secrets/executor-${PROFILE}"
 TOKEN_SOPS="${REPO_ROOT}/secrets-sops/homelab-executor-tokens.enc.yaml"
 SSH_SOPS="${REPO_ROOT}/secrets-sops/truenas-diag-ro.enc.yaml"
+VMAUTH_SOPS="${REPO_ROOT}/secrets-sops/pve-fw-monitoring-ro.enc.yaml"
 LOCAL_KNOWN_HOSTS="${HOME}/.ssh/known_hosts"
 TRUENAS_IP="10.10.20.50"
 
-for req_file in "$TOKEN_SOPS" "$SSH_SOPS"; do
+for req_file in "$TOKEN_SOPS" "$SSH_SOPS" "$VMAUTH_SOPS"; do
     if [[ ! -f "$req_file" ]]; then
         echo "[ERROR] File SOPS mancante: $req_file" >&2
         exit 1
@@ -71,6 +72,13 @@ sops -d --extract '["stringData"]["EXECUTOR_RO_TOKEN"]' "$TOKEN_SOPS" > "$TMPDIR
 chmod 0400 "$TMPDIR_LOCAL/bearer_token"
 if [[ ! -s "$TMPDIR_LOCAL/bearer_token" ]]; then
     echo "[ERROR] EXECUTOR_RO_TOKEN vuoto in $TOKEN_SOPS" >&2
+    exit 1
+fi
+
+sops -d --extract '["stringData"]["vmauth_ro_bearer_token"]' "$VMAUTH_SOPS" > "$TMPDIR_LOCAL/vmauth_ro_token"
+chmod 0400 "$TMPDIR_LOCAL/vmauth_ro_token"
+if [[ ! -s "$TMPDIR_LOCAL/vmauth_ro_token" ]]; then
+    echo "[ERROR] vmauth_ro_bearer_token vuoto in $VMAUTH_SOPS" >&2
     exit 1
 fi
 
@@ -96,6 +104,7 @@ sha_local() {
 }
 
 EXP_TOKEN_SHA="$(sha_local "$TMPDIR_LOCAL/bearer_token")"
+EXP_VMAUTH_SHA="$(sha_local "$TMPDIR_LOCAL/vmauth_ro_token")"
 EXP_KEY_SHA="$(sha_local "$TMPDIR_LOCAL/id_ed25519")"
 EXP_KH_SHA="$(sha_local "$TMPDIR_LOCAL/known_hosts")"
 
@@ -103,11 +112,12 @@ if [[ "$MODE" == "apply" ]]; then
     echo ">>> Proiezione atomica segreti profilo '${PROFILE}' su ${TARGET_HOST}:${REMOTE_DIR}..."
     ssh -o BatchMode=yes "$TARGET_HOST" "install -d -m 0700 '${REMOTE_DIR}'"
 
-    for fname in bearer_token id_ed25519 known_hosts; do
+    for fname in bearer_token vmauth_ro_token id_ed25519 known_hosts; do
         case "$fname" in
-            bearer_token) mode="0400" ;;
-            id_ed25519)   mode="0600" ;;
-            known_hosts)  mode="0644" ;;
+            bearer_token)    mode="0400" ;;
+            vmauth_ro_token) mode="0400" ;;
+            id_ed25519)      mode="0600" ;;
+            known_hosts)     mode="0644" ;;
         esac
         tmp_remote="${REMOTE_DIR}/.${fname}.tmp.$$"
         ssh -o BatchMode=yes "$TARGET_HOST" \
@@ -118,12 +128,13 @@ if [[ "$MODE" == "apply" ]]; then
 fi
 
 # 3. Verifica integrità, permessi e assenza drift/file orfani su mcp-host
-REMOTE_CHECK="$(ssh -o BatchMode=yes "$TARGET_HOST" "REMOTE_DIR='${REMOTE_DIR}' EXP_TOKEN_SHA='${EXP_TOKEN_SHA}' EXP_KEY_SHA='${EXP_KEY_SHA}' EXP_KH_SHA='${EXP_KH_SHA}' python3 - <<'PY'
+REMOTE_CHECK="$(ssh -o BatchMode=yes "$TARGET_HOST" "REMOTE_DIR='${REMOTE_DIR}' EXP_TOKEN_SHA='${EXP_TOKEN_SHA}' EXP_VMAUTH_SHA='${EXP_VMAUTH_SHA}' EXP_KEY_SHA='${EXP_KEY_SHA}' EXP_KH_SHA='${EXP_KH_SHA}' python3 - <<'PY'
 import hashlib, json, os, stat
 
 remote_dir = os.environ['REMOTE_DIR']
 expected = {
     'bearer_token': (os.environ['EXP_TOKEN_SHA'], 0o400),
+    'vmauth_ro_token': (os.environ['EXP_VMAUTH_SHA'], 0o400),
     'id_ed25519': (os.environ['EXP_KEY_SHA'], 0o600),
     'known_hosts': (os.environ['EXP_KH_SHA'], 0o644),
 }

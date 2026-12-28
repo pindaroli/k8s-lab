@@ -467,6 +467,28 @@ tools:
       required: []
 
   # ============================================================================
+  # MONITORING H24 (CT 103 pve-fw — vmauth RO)
+  # ============================================================================
+  - name: "collect_h24_metrics"
+    description: "Raccolta stateless RO delle metriche H24 (Docker TrueNAS/mcp-host via cAdvisor e Proxmox VE via pve-exporter) da vmauth su CT 103 (10.10.20.12:8427) con query fisse pre-validate"
+    type: "python"
+    path: "scripts/monitoring/collect_h24_metrics.py"
+    profiles: ["ro", "mac_local"]
+    read_only: true
+    async_capable: false
+    executionType: "direct"
+    taskOptions:
+      supported: false
+      defaultMode: "sync"
+      asyncTriggerThresholdSeconds: 0
+      maxTtlSeconds: 3600
+    timeout_seconds: 20
+    parameters:
+      type: object
+      properties: {}
+      required: []
+
+  # ============================================================================
   # WIKI & DOCUMENTATION
   # ============================================================================
   - name: "build_wiki_context"

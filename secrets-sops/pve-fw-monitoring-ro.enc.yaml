@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: pve-fw-monitoring-ro
+    namespace: monitoring
+type: Opaque
+stringData:
+    pve_api_user: ENC[AES256_GCM,data:wT2lZ788Ah26NGBfbZc=,iv:Ayu2+ZEBfon8uiyFHx+w1gaFF86vsKz8hgFVnfxeaaU=,tag:IASWbCcWkDlRkofQNXZlsA==,type:str]
+    pve_api_token_name: ENC[AES256_GCM,data:13cG6G+P1dk=,iv:gwBEMwXd6rX+ZG1RtDeDNF0Hme4RCxdftB4BOn66o9Q=,tag:/oF74+fuywaFE+hs8iatFg==,type:str]
+    pve_api_token_id: ENC[AES256_GCM,data:IDGMfObKy6369xdogo+Hsg5wQV8pxAQ=,iv:cup5amy43bfkXqdPlbsghAx2evUdK9aQua7vhQZ3uWw=,tag:XdVV/WB6NyLS/eqR5m/o6Q==,type:str]
+    pve_api_token_value: ENC[AES256_GCM,data:m6oG9h5NBpuDbyFHAvPotpauPP2gw1/T7WUiyHb8vHputvkO,iv:BgBdQoc7SuYWsOjUENQbKdw90bFhzH3pvZdsP4IXcnc=,tag:QxeJpoOxwNCrJfa3jAjDWg==,type:str]
+    vmauth_ro_bearer_token: ENC[AES256_GCM,data:mC1e0J8m5NVUSpAhPpkkOedM2knYCmTg4vbY21X8jEye9dZqgMpIEJmPhwtTWYRM8L/PxJW06X3CjCnQbeqKYA==,iv:32bR0nzwIz0yD4OsryDsS5jqdyzo7ftfrO9nRRqIIVE=,tag:mYqeAvOGBAcnfhok/jjymA==,type:str]
+sops:
+    age:
+        - recipient: age1x5pmv4jqhp99mzt089nrm4wn8cd6y4vlt88n8mq0xe30wngasuaqxl4ytl
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBLTU9BdFJiM01yaVIxMld0
+            c2MyNWVoUVZmOUQva2FQWWNhVHdoNE03amhZCngvSjh3SVBXVnBOdWpXVm5JK0NB
+            eGlaSHZNSHc3dU9SSUMzNTIzMTRzVFkKLS0tIFFjUHA3L0djZ2hPR0xMczNGbXJZ
+            UTRkQkVSZWFoYXB4YUdkYnk0QmtTaWcK7lAbyndUmIyJ9UqWAO7sYQ31NvY67Cws
+            ZLBGIafcYPq812VJ+hFUeCuBeIzbXZMLSjrse1ywR03FVlcmDXPoNQ==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-12-28T15:29:38Z"
+    mac: ENC[AES256_GCM,data:4+TKwdS7d2l1jw40yMSaIGNDEjlxZMQxoyCEC4ZEgNznMpEjB8kaRTX3uRY8MFcDBhteBTs3l7XwEFdBksvmkVJjMfWzfXt2yM//nwyUpUqz/fksBzatSrEdyRex9TCOBgNk4joKyQ2/1EumtgCyyYnWAoJccuy9kruV8R+o/W4=,iv:o2CB/PjedMffRsrU1ey5D+cGPlgN+5tQzzmk+B/rPIs=,tag:7/3WAtPgAut9OhJzWIFKNQ==,type:str]
+    encrypted_regex: ^(data|stringData|password|secret|token|key|apiKey|client.*)$
+    version: 3.12.2
