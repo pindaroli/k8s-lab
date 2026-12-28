@@ -43,6 +43,11 @@ if [ -d "${PROFILE_SECRETS_DIR}" ]; then
         install -o executor-ro -g executor-ro -m 0600 "${PROFILE_SECRETS_DIR}/ssh_config" "${RUNTIME_HOME}/.ssh/config"
         echo "  -> Installed custom profile ssh_config (0600)"
     fi
+
+    if [ -f "${PROFILE_SECRETS_DIR}/vmauth_ro_token" ]; then
+        install -o executor-ro -g executor-ro -m 0400 "${PROFILE_SECRETS_DIR}/vmauth_ro_token" "${RUNTIME_HOME}/.vmauth_ro_token"
+        echo "  -> Installed vmauth_ro_token -> .vmauth_ro_token (0400)"
+    fi
 else
     echo "[WARN] Profile secrets directory ${PROFILE_SECRETS_DIR} does not exist. HTTP requests will fail closed (401)."
 fi

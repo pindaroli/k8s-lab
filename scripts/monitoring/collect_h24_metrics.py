@@ -24,7 +24,8 @@ from pathlib import Path
 
 VMAUTH_URL = os.environ.get("H24_VMAUTH_URL", "http://10.10.20.12:8427").rstrip("/")
 TOKEN_PATHS = [
-    Path(os.environ.get("H24_VMAUTH_TOKEN_FILE", "/run/profile-secrets/vmauth_ro_token")),
+    Path(os.environ.get("H24_VMAUTH_TOKEN_FILE", "/home/executor-ro/.vmauth_ro_token")),
+    Path("/run/profile-secrets/vmauth_ro_token"),
     Path("/opt/mcp-fleet/secrets/executor-ro/vmauth_ro_token"),
 ]
 TIMEOUT_SEC = float(os.environ.get("H24_QUERY_TIMEOUT", "6"))
@@ -63,8 +64,11 @@ def _load_token() -> str:
     if env_tok:
         return env_tok
     for p in TOKEN_PATHS:
-        if p.is_file():
-            return p.read_text(encoding="utf-8").strip()
+        try:
+            if p.is_file():
+                return p.read_text(encoding="utf-8").strip()
+        except OSError:
+            continue
     return ""
 
 
