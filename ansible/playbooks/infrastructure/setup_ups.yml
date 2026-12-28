@@ -1,18 +1,43 @@
 ---
-- name: 🔌 SETUP UPS NUT MASTER ON TRUENAS (USB Host) 🔌
+# ==============================================================================
+# 🔌 SETUP UPS NUT DISTRIBUITO: TRUENAS MASTER & PROXMOX COMPUTE CLIENT
+# ==============================================================================
+# Topologia attuale (rete.json / ansible/inventory.ini):
+# - TrueNAS SCALE Bare Metal (10.10.20.50): NUT Master (USB 0665:5161)
+# - PVE1 (10.10.10.11): NUT Client -> spegne VM 1300 (talos-cp-01)
+# - PVE2 (10.10.10.21): NUT Client -> spegne VM 2300 (talos-cp-02),
+#   VM 2301 (talos-cp-03), VM 2400 (olilab-worker)
+# - pve-fw (10.10.10.31 / [proxmox_fw]): H24 (OPNsense + mcp-host), ESCLUSO
+#   da questo rollout automatico di spegnimento compute.
+#
+# Segreti (SOPS):
+# - Richiede secrets-sops/nut-ups-secrets.enc.yaml con chiave:
+#     stringData:
+#       UPS_MON_PASSWORD: "<password>"
+# ==============================================================================
+
+- name: "🔌 SETUP UPS NUT MASTER ON TRUENAS (USB Host)"
   hosts: truenas
   remote_user: olindo
   gather_facts: no
   become: yes
 
-  vars_files:
-    - ../vars/secrets.yml
-
   vars:
-    ups_mon_pwd: "{{ vault_ups_mon_password | default('upsmon_local_secure_pwd_123') }}"
-    ups_admin_pwd: "{{ vault_ups_admin_password | default('ups_admin_secure_pwd_789') }}"
+    nut_sops_file: "{{ playbook_dir }}/../../../secrets-sops/nut-ups-secrets.enc.yaml"
 
   tasks:
+    - name: "Carica credenziali NUT UPS da SOPS"
+      set_fact:
+        ups_mon_pwd: "{{ (lookup('pipe', 'sops -d ' + nut_sops_file) | from_yaml).stringData.UPS_MON_PASSWORD }}"
+      no_log: true
+
+    - name: "Verifica che UPS_MON_PASSWORD sia valorizzata"
+      assert:
+        that:
+          - ups_mon_pwd is defined
+          - ups_mon_pwd | length > 0
+        fail_msg: "UPS_MON_PASSWORD mancante in {{ nut_sops_file }}."
+
     - name: "TrueNAS: Configure UPS in Master mode via midclt (USB Tecnoware Exa 1000)"
       command: >
         midclt call ups.update '{
@@ -32,6 +57,7 @@
           "hostsync": 120,
           "powerdown": false
         }'
+      no_log: true
       register: truenas_ups_config
       changed_when: true
 
@@ -44,75 +70,34 @@
       changed_when: true
 
 
-- name: 🧹 BONIFICA COMPONENTI SERVER NUT SU PVE1 🧹
-  hosts: 10.10.10.11
-  remote_user: root
-  gather_facts: no
-  become: yes
-
-  tasks:
-    - name: "PVE1: Stop & disable nut-server and nut-driver services"
-      systemd:
-        name: "{{ item }}"
-        state: stopped
-        enabled: no
-      loop:
-        - nut-server
-        - nut-driver@ups
-        - nut-driver-enumerator.path
-        - nut-driver-enumerator.service
-      ignore_errors: yes
-
-    - name: "PVE1: Remove obsolete USB udev rule (0665:5161 is on TrueNAS)"
-      file:
-        path: /etc/udev/rules.d/99-nut-ups.rules
-        state: absent
-
-    - name: "PVE1: Reload udev rules"
-      command: udevadm control --reload-rules
-      changed_when: false
-
-    - name: "PVE1: Cleanup stale server PID files"
-      file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - /run/nut/upsd.pid
-        - /run/nut/usbhid-ups-ups.pid
-        - /run/nut/nutdrv_qx-ups.pid
-      ignore_errors: yes
-
-    - name: "PVE1: Neutralize legacy server config files"
-      file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - /etc/nut/ups.conf
-        - /etc/nut/upsd.conf
-        - /etc/nut/upsd.users
-
-    - name: "PVE1: Purge obsolete nut-server package"
-      apt:
-        name: nut-server
-        state: absent
-        purge: yes
-      ignore_errors: yes
-
-
-- name: 🔌 SETUP DISTRIBUITO NUT CLIENT SU TUTTO IL CLUSTER PROXMOX (PVE1, PVE2, PVE3) 🔌
+- name: "🔌 SETUP DISTRIBUITO NUT CLIENT SU PROXMOX COMPUTE (PVE1, PVE2)"
   hosts: proxmox
   remote_user: root
   gather_facts: no
   become: yes
 
-  vars_files:
-    - "../../vars/common_secrets.yml"
-    - "../../vars/system_secrets.yml"
-
   vars:
-    ups_mon_pwd: "{{ vault_ups_mon_password | default('upsmon_local_secure_pwd_123') }}"
+    nut_sops_file: "{{ playbook_dir }}/../../../secrets-sops/nut-ups-secrets.enc.yaml"
+    local_vmids: >-
+      {{
+        ([talos_vmid] if talos_vmid is defined else [])
+        + ([talos_cp03_vmid] if talos_cp03_vmid is defined else [])
+        + ([2400] if inventory_hostname == '10.10.10.21' else [])
+      }}
 
   tasks:
+    - name: "Carica credenziali NUT UPS da SOPS"
+      set_fact:
+        ups_mon_pwd: "{{ (lookup('pipe', 'sops -d ' + nut_sops_file) | from_yaml).stringData.UPS_MON_PASSWORD }}"
+      no_log: true
+
+    - name: "Verifica che UPS_MON_PASSWORD sia valorizzata"
+      assert:
+        that:
+          - ups_mon_pwd is defined
+          - ups_mon_pwd | length > 0
+        fail_msg: "UPS_MON_PASSWORD mancante in {{ nut_sops_file }}."
+
     - name: "Proxmox: Ensure NUT client package is installed"
       apt:
         name:
@@ -144,6 +129,7 @@
         owner: root
         group: nut
         mode: '0640'
+      no_log: true
 
     - name: "Proxmox: Deploy atomic local /etc/nut/shutdown_sequence.sh"
       copy:
@@ -152,19 +138,38 @@
           # Script di spegnimento locale attivato da NUT Client (Master: TrueNAS 10.10.20.50)
           echo "[$(date)] Blackout / LOWBATT rilevato da TrueNAS! Avvio spegnimento locale..."
 
-          {% if talos_vmid is defined %}
-          echo "[$(date)] Spegnimento pulito Talos VM {{ talos_vmid }}..."
-          qm shutdown {{ talos_vmid }} || true
-          TIMEOUT=45; COUNT=0
-          while qm status {{ talos_vmid }} 2>/dev/null | grep -q "status: running"; do
-              sleep 2; COUNT=$((COUNT+2))
-              if [ $COUNT -ge $TIMEOUT ]; then
-                  echo "[$(date)] Timeout superato, forzatura stop..."
-                  qm stop {{ talos_vmid }} || true
-                  break
-              fi
-          done
-          {% endif %}
+          VMIDS=({{ local_vmids | join(' ') }})
+          if [ "${#VMIDS[@]}" -gt 0 ]; then
+              for VMID in "${VMIDS[@]}"; do
+                  if qm status "$VMID" 2>/dev/null | grep -q "status: running"; then
+                      echo "[$(date)] Invio qm shutdown per VM $VMID..."
+                      qm shutdown "$VMID" || true
+                  fi
+              done
+
+              TIMEOUT=45; COUNT=0
+              while true; do
+                  STILL_RUNNING=0
+                  for VMID in "${VMIDS[@]}"; do
+                      if qm status "$VMID" 2>/dev/null | grep -q "status: running"; then
+                          STILL_RUNNING=1
+                      fi
+                  done
+                  if [ "$STILL_RUNNING" -eq 0 ]; then
+                      break
+                  fi
+                  sleep 2; COUNT=$((COUNT+2))
+                  if [ "$COUNT" -ge "$TIMEOUT" ]; then
+                      for VMID in "${VMIDS[@]}"; do
+                          if qm status "$VMID" 2>/dev/null | grep -q "status: running"; then
+                              echo "[$(date)] Timeout superato, forzatura stop VM $VMID..."
+                              qm stop "$VMID" || true
+                          fi
+                      done
+                      break
+                  fi
+              done
+          fi
 
           echo "[$(date)] Spegnimento del nodo host {{ inventory_hostname }}..."
           poweroff
