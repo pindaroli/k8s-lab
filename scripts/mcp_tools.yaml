@@ -18,6 +18,7 @@ tools:
     description: "Diagnostica dello stato operativo attuale del homelab (FULL, ECO, OFF o INCONGRUENTE): verifica pve-fw, OPNsense, Switch Extreme, TrueNAS, PVE, K8s, OrbStack e DNS Unbound"
     type: "bash"
     path: "scripts/infrastructure/lab_mode_status.sh"
+    profiles: ["mac_local"]
     read_only: true
     async_capable: false
     executionType: "direct"
@@ -36,6 +37,7 @@ tools:
     description: "Diagnostica approfondita del homelab: verifica nodi Proxmox VE, TrueNAS SCALE, nodi Talos K8s e interfacce di rete via API/SSH"
     type: "python"
     path: "scripts/infrastructure/check_lab.py"
+    profiles: ["mac_local"]
     read_only: true
     async_capable: false
     executionType: "direct"
@@ -54,6 +56,7 @@ tools:
     description: "Porta l'homelab a pieno regime (FULL): verifica pve-fw/OPNsense, avvia TrueNAS con failback da OrbStack, accende Switch Extreme via presa smart locale (tuya-mcp), avvia Proxmox VE e cluster Kubernetes Talos"
     type: "bash"
     path: "scripts/infrastructure/lab_mode_full.sh"
+    profiles: ["mac_local"]
     read_only: false
     async_capable: true
     executionType: "task"
@@ -72,6 +75,7 @@ tools:
     description: "Porta l'homelab in risparmio energetico (ECO): verifica pve-fw/OPNsense, mantiene TrueNAS attivo con failback da OrbStack, spegne Proxmox/K8s e Switch Extreme (salvando config EXOS e verificando failover bond0 su pve-fw)"
     type: "bash"
     path: "scripts/infrastructure/lab_mode_eco.sh"
+    profiles: ["mac_local"]
     read_only: false
     async_capable: true
     executionType: "task"
@@ -90,6 +94,7 @@ tools:
     description: "Esegue lo spegnimento totale del rack homelab (OFF): mantiene pve-fw/OPNsense H24, spegne K8s/PVE/TrueNAS, attiva il failover su Mac OrbStack e spegne Switch Extreme (salvando config EXOS)"
     type: "bash"
     path: "scripts/infrastructure/lab_mode_off.sh"
+    profiles: ["mac_local"]
     read_only: false
     async_capable: true
     executionType: "task"
@@ -104,60 +109,6 @@ tools:
       properties: {}
       required: []
 
-  - name: "get_pve3_gpu_status"
-    description: "Mostra lo stato operativo, la modalità DPM e il clock attivo della GPU AMD Radeon 890M su PVE3"
-    type: "bash"
-    path: "scripts/infrastructure/pve3-gpu-mode.sh"
-    read_only: true
-    async_capable: false
-    executionType: "direct"
-    taskOptions:
-      supported: false
-      defaultMode: "sync"
-      asyncTriggerThresholdSeconds: 0
-      maxTtlSeconds: 3600
-    timeout_seconds: 30
-    parameters:
-      type: object
-      properties: {}
-      required: []
-
-  - name: "set_pve3_gpu_eco"
-    description: "Imposta la GPU AMD Radeon 890M di PVE3 in modalità ECO (auto-scaling dinamico delle frequenze via Ansible)"
-    type: "bash"
-    path: "scripts/infrastructure/pve3-gpu-eco.sh"
-    read_only: false
-    async_capable: false
-    executionType: "direct"
-    taskOptions:
-      supported: false
-      defaultMode: "sync"
-      asyncTriggerThresholdSeconds: 0
-      maxTtlSeconds: 3600
-    timeout_seconds: 30
-    parameters:
-      type: object
-      properties: {}
-      required: []
-
-  - name: "set_pve3_gpu_turbo"
-    description: "Imposta la GPU AMD Radeon 890M di PVE3 in modalità TURBO (prestazioni massime fisse a 2900MHz via Ansible)"
-    type: "bash"
-    path: "scripts/infrastructure/pve3-gpu-turbo.sh"
-    read_only: false
-    async_capable: false
-    executionType: "direct"
-    taskOptions:
-      supported: false
-      defaultMode: "sync"
-      asyncTriggerThresholdSeconds: 0
-      maxTtlSeconds: 3600
-    timeout_seconds: 30
-    parameters:
-      type: object
-      properties: {}
-      required: []
-
   # ============================================================================
   # NETWORK & DNS
   # ============================================================================
@@ -165,6 +116,7 @@ tools:
     description: "Valida la coerenza formale di rete.json: integrità CIDR, indirizzi IP, MAC address univoci e record DNS autoritativi"
     type: "python"
     path: "scripts/network/validate_network.py"
+    profiles: ["mac_local"]
     read_only: true
     async_capable: false
     executionType: "direct"
@@ -183,6 +135,7 @@ tools:
     description: "Invia un Magic Packet Wake-on-LAN (WoL) su porta 9 a uno dei nodi fisici dell'homelab o a tutti"
     type: "python"
     path: "scripts/network/wake_node.py"
+    profiles: ["mac_local"]
     read_only: false
     async_capable: false
     executionType: "direct"
@@ -197,7 +150,7 @@ tools:
       properties:
         node:
           type: string
-          enum: ["pve1", "pve2", "pve3", "truenas", "all"]
+          enum: ["pve1", "pve2", "truenas", "all"]
           description: "Nome del nodo fisico da accendere via WoL"
         dry_run:
           type: boolean
@@ -216,6 +169,7 @@ tools:
     description: "Switchover atomico e tri-stato (full, eco, off) degli Host Overrides DNS Unbound su OPNsense per home-internal e servizi"
     type: "python"
     path: "scripts/network/switch_failover_dns.py"
+    profiles: ["mac_local"]
     read_only: false
     async_capable: false
     executionType: "direct"
@@ -250,6 +204,7 @@ tools:
     description: "Esegue il test di risoluzione DNS di tutti gli host registrati in rete.json contro il resolver OPNsense Unbound"
     type: "bash"
     path: "scripts/network/test_dns.sh"
+    profiles: ["mac_local"]
     read_only: true
     async_capable: false
     executionType: "direct"
@@ -268,26 +223,8 @@ tools:
     description: "Health check e diagnostica OPNsense Kea DHCP: verifica raggiungibilità API, subnet attive, reservation statiche e congruenza ARP"
     type: "bash"
     path: "scripts/network/test_dhcp.sh"
+    profiles: ["mac_local"]
     read_only: true
-    async_capable: false
-    executionType: "direct"
-    taskOptions:
-      supported: false
-      defaultMode: "sync"
-      asyncTriggerThresholdSeconds: 0
-      maxTtlSeconds: 3600
-    timeout_seconds: 60
-    parameters:
-      type: object
-      properties: {}
-      required: []
-
-  - name: "exos_bounce_sfp_port10"
-    description: "Controllo e ripristino idempotente SerDes SFP+ sulla porta 10 dello switch Extreme EXOS tramite Ansible Playbook"
-    type: "ansible"
-    path: "ansible/playbooks/infrastructure/exos_port10_boot_recovery.yml"
-    inventory: "ansible/inventory.ini"
-    read_only: false
     async_capable: false
     executionType: "direct"
     taskOptions:
@@ -308,6 +245,7 @@ tools:
     description: "Analisi diagnostica approfondita del cluster Kubernetes Talos: nodi, etcd, PVC, pods in crash e bilanciamento carichi"
     type: "python"
     path: "scripts/kubernetes/check_k8s.py"
+    profiles: ["mac_local"]
     read_only: true
     async_capable: false
     executionType: "direct"
@@ -326,6 +264,7 @@ tools:
     description: "Controlla la disponibilità di versioni aggiornate per i grafici Helm e immagini container K8s tramite Nova"
     type: "bash"
     path: "scripts/kubernetes/check_nova_updates.sh"
+    profiles: ["mac_local"]
     read_only: true
     async_capable: true
     executionType: "task"
@@ -344,6 +283,7 @@ tools:
     description: "Verifica gli aggiornamenti delle immagini dei container Docker su TrueNAS, mcp-host e OrbStack tramite registry OCI V2"
     type: "bash"
     path: "scripts/docker/check_docker_updates.sh"
+    profiles: ["mac_local"]
     read_only: true
     async_capable: true
     executionType: "task"
@@ -360,6 +300,11 @@ tools:
           type: string
           description: "Stack da controllare: all, truenas, mcp-host, orbstack"
       required: []
+    cli_mapping:
+      args:
+        - flag: "--target"
+          bind: "target"
+          type: "option"
 
   # ============================================================================
   # STORAGE & DISKS
@@ -368,8 +313,8 @@ tools:
     description: "Raccoglie telemetria diagnostica read-only di TrueNAS (reset_reasons, boot_id, sensori, ZFS, EDAC, servizi, UPS, declared_mode) in modalità stateless"
     type: "python"
     path: "scripts/truenas/collect_truenas_diag.py"
+    profiles: ["ro", "mac_local"]
     read_only: true
-    http_surface: true
     async_capable: false
     executionType: "direct"
     taskOptions:
@@ -393,6 +338,7 @@ tools:
     description: "Analisi di allocazione, frammentazione e salute SMART dei dischi membri dello Special VDEV (mirror-2) nel pool oliraid"
     type: "python"
     path: "scripts/storage/analyze_special_frag.py"
+    profiles: ["mac_local"]
     read_only: true
     async_capable: false
     executionType: "direct"
@@ -408,10 +354,11 @@ tools:
       required: []
 
   - name: "audit_proxmox_smart_disks"
-    description: "Playbook Ansible per audit dello stato SMART hardware dei dischi fisici (NVMe/SSD/HDD) sui tre nodi Proxmox VE"
+    description: "Playbook Ansible per audit dello stato SMART hardware dei dischi fisici (NVMe/SSD/HDD) sui nodi Proxmox VE"
     type: "ansible"
     path: "ansible/playbooks/infrastructure/proxmox_smart_audit.yml"
     inventory: "ansible/inventory.ini"
+    profiles: ["mac_local"]
     read_only: true
     async_capable: true
     executionType: "task"
@@ -426,7 +373,7 @@ tools:
       properties:
         target_node:
           type: string
-          enum: ["pve1", "pve2", "pve3", "all"]
+          enum: ["pve1", "pve2", "all"]
           description: "Nodo o gruppo Proxmox da sottoporre ad audit"
           default: "all"
       required: ["target_node"]
@@ -440,6 +387,7 @@ tools:
     description: "Verifica che tutti i file sensibili e secrets-sops contengano regolarmente i metadati di cifratura SOPS"
     type: "bash"
     path: "scripts/security/check-sops-encrypted.sh"
+    profiles: ["mac_local"]
     read_only: true
     async_capable: false
     executionType: "direct"
@@ -458,6 +406,7 @@ tools:
     description: "Ispezione e diagnostica della validità e scadenza dei certificati SSL/TLS, secret K8s e sincronizzazione Traefik"
     type: "bash"
     path: "scripts/security/check_certificate.sh"
+    profiles: ["mac_local"]
     read_only: true
     async_capable: false
     executionType: "direct"
@@ -479,6 +428,7 @@ tools:
     description: "Riconciliazione dichiarativa e sincronizzazione delle impostazioni FlareSolverr e tag degli indexer su Prowlarr"
     type: "python"
     path: "scripts/servarr/sync_prowlarr_flaresolverr.py"
+    profiles: ["mac_local"]
     read_only: false
     async_capable: false
     executionType: "direct"
@@ -501,6 +451,7 @@ tools:
     description: "Audit della libreria multimediale film su TrueNAS via wrapper SSH: rilevamento duplicati, versioni multi-file o anomalie di naming"
     type: "bash"
     path: "scripts/servarr/audit_movie_duplicates.sh"
+    profiles: ["mac_local"]
     read_only: true
     async_capable: true
     executionType: "task"
@@ -522,6 +473,7 @@ tools:
     description: "Compila e rigenera wiki/wiki_context.md aggregando entità, architettura di rete, storage e piani attivi per i modelli LLM"
     type: "python"
     path: "scripts/wiki/build_wiki_context.py"
+    profiles: ["mac_local"]
     read_only: false
     async_capable: false
     executionType: "direct"

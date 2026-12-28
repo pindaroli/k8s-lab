@@ -32,3 +32,10 @@ repos:
         entry: python3 scripts/wiki/sync_federation.py --check
         pass_filenames: false
         files: ^(federation\.json|scripts/wiki/sync_federation\.py|wiki/_meta/federated_index\.md|docker/mcp/docker-compose\.yaml|docker/mcp/in-house/.*/UPSTREAM_REF)$
+      - id: validate-mcp-tools
+        name: Validate scripts/mcp_tools.yaml against schema & invariants
+        language: python
+        additional_dependencies: [pyyaml, jsonschema]
+        entry: python3 scripts/mcp/validate_mcp_tools.py
+        pass_filenames: false
+        files: ^(scripts/mcp_tools\.yaml|schemas/mcp-tools\.schema\.json)$

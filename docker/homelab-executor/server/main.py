@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """
-Homelab Executor Server
-Exposes homelab automation tools via:
+Homelab Executor Server (Multi-Profile, 1 profile = 1 container)
+Exposes profile-filtered homelab automation tools via:
 1. FastMCP (Streamable HTTP transport at /mcp, stateless_http=True)
 2. FastAPI REST API (/api/tools, /api/run/{tool_name}, and unauthenticated /health)
-3. OpenSSH Server (interactive CLI via go.py, outside this HTTP server)
 """
 
 import asyncio
@@ -17,11 +16,23 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-import yaml
 from fastapi import Body, FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from mcp.server.fastmcp import FastMCP
 from starlette.types import ASGIApp, Receive, Scope, Send
+
+try:
+    from server.catalog import (
+        build_tool_command,
+        load_tools_catalog as load_profile_tools,
+        validate_profile_name,
+    )
+except ImportError:
+    from catalog import (  # type: ignore[no-redef]
+        build_tool_command,
+        load_tools_catalog as load_profile_tools,
+        validate_profile_name,
+    )
 
 # Setup logging
 logging.basicConfig(
@@ -32,8 +43,8 @@ logging.basicConfig(
 logger = logging.getLogger("homelab-executor")
 
 # Configuration & Paths
-APP_VERSION = os.getenv("APP_VERSION", "1.0.0")
-HTTP_SURFACE = os.getenv("EXECUTOR_HTTP_SURFACE", "readonly").strip().lower()
+APP_VERSION = os.getenv("APP_VERSION", "2.0.0")
+EXECUTOR_PROFILE = validate_profile_name(os.getenv("EXECUTOR_PROFILE", "ro"))
 SERIALIZED_TOOLS = {"truenas_sync_flood_diag"}
 
 # Determine base repository directory (/app in container, repo root for local dev)
@@ -41,8 +52,7 @@ CONTAINER_APP_DIR = Path("/app")
 if CONTAINER_APP_DIR.exists() and (CONTAINER_APP_DIR / "scripts").exists():
     BASE_DIR = CONTAINER_APP_DIR
 else:
-    # Local fallback
-    BASE_DIR = Path(__file__).resolve().parent.parent.parent
+    BASE_DIR = Path(__file__).resolve().parents[3]
 
 MCP_TOOLS_FILE = BASE_DIR / "scripts" / "mcp_tools.yaml"
 
@@ -54,23 +64,31 @@ is_draining: bool = False
 loaded_tools: Dict[str, Dict[str, Any]] = {}
 
 
-def load_ro_token() -> str:
-    """Load the bearer token for HTTP surfaces (env takes precedence over staged file)."""
-    token = os.getenv("EXECUTOR_RO_TOKEN", "").strip()
-    if token:
-        return token
-    token_file = Path(os.getenv("EXECUTOR_RO_TOKEN_FILE", "/home/executor-ro/.executor_ro_token"))
-    try:
-        if token_file.is_file():
-            return token_file.read_text(encoding="utf-8").strip()
-    except OSError as exc:
-        logger.error("Unable to read token file %s: %s", token_file, exc)
+def load_executor_token() -> str:
+    """Load profile bearer token (env takes precedence over staged file; supports legacy RO fallback)."""
+    for env_key in ("EXECUTOR_TOKEN", "EXECUTOR_RO_TOKEN"):
+        token = os.getenv(env_key, "").strip()
+        if token:
+            return token
+
+    candidates = [
+        Path(os.getenv("EXECUTOR_TOKEN_FILE", "/home/executor-ro/.executor_token")),
+        Path(os.getenv("EXECUTOR_RO_TOKEN_FILE", "/home/executor-ro/.executor_ro_token")),
+    ]
+    for token_file in candidates:
+        try:
+            if token_file.is_file():
+                val = token_file.read_text(encoding="utf-8").strip()
+                if val:
+                    return val
+        except OSError as exc:
+            logger.error("Unable to read token file %s: %s", token_file, exc)
     return ""
 
 
 def verify_bearer_token(provided: Optional[str]) -> bool:
     """Constant-time bearer token check (fail-closed if no token is configured)."""
-    expected = load_ro_token()
+    expected = load_executor_token()
     if not expected or not provided:
         return False
     return hmac.compare_digest(provided, expected)
@@ -109,64 +127,6 @@ if hasattr(mcp.settings, "transport_security") and mcp.settings.transport_securi
     mcp.settings.transport_security.allowed_hosts = ["*"]
 
 
-def build_tool_command(tool_def: Dict[str, Any], params: Dict[str, Any]) -> List[str]:
-    """Build subprocess argv list from a tool definition and input parameters."""
-    tool_type = tool_def.get("type", "bash")
-    rel_path = tool_def.get("path", "")
-    script_path = BASE_DIR / rel_path
-
-    if tool_type == "python":
-        cmd = ["python3", str(script_path)]
-    elif tool_type == "bash":
-        cmd = ["/bin/bash", str(script_path)]
-    elif tool_type == "ansible":
-        cmd = ["ansible-playbook", str(script_path)]
-    else:
-        cmd = [str(script_path)]
-
-    cli_mapping = tool_def.get("cli_mapping", {})
-    ansible_mapping = tool_def.get("ansible_mapping", {})
-
-    if cli_mapping and "args" in cli_mapping:
-        for arg in cli_mapping.get("args", []):
-            arg_type = arg.get("type")
-            flag = arg.get("flag", "")
-            bind = arg.get("bind")
-
-            if arg_type == "positional":
-                pos_val = flag
-                for k, v in params.items():
-                    pos_val = pos_val.replace(f"{{{{ {k} }}}}", str(v)).replace(f"{{{{{k}}}}}", str(v))
-                if pos_val and "{{" not in pos_val:
-                    cmd.append(pos_val)
-                elif bind and bind in params:
-                    cmd.append(str(params[bind]))
-
-            elif arg_type == "option":
-                val = params.get(bind) if bind else None
-                if val is not None and val != "":
-                    cmd.extend([flag, str(val)])
-
-            elif arg_type in ("flag", "boolean_flag"):
-                val = params.get(bind) if bind else None
-                if bool(val) is True:
-                    cmd.append(flag)
-
-    elif ansible_mapping:
-        limit = ansible_mapping.get("limit")
-        if limit:
-            for k, v in params.items():
-                limit = limit.replace(f"{{{{ {k} }}}}", str(v)).replace(f"{{{{{k}}}}}", str(v))
-            if limit and limit != "all" and "{{" not in limit:
-                cmd.extend(["-l", str(limit)])
-
-    else:
-        if params.get("dry_run") is True:
-            cmd.append("--dry-run")
-
-    return cmd
-
-
 async def _run_tool_subprocess(tool_name: str, tool_def: Dict[str, Any], params: Dict[str, Any]) -> Dict[str, Any]:
     """Execute an automation tool subprocess with timeout and draining checks."""
     global active_jobs
@@ -183,17 +143,19 @@ async def _run_tool_subprocess(tool_name: str, tool_def: Dict[str, Any], params:
             "duration_seconds": 0.0,
         }
 
-    cmd = build_tool_command(tool_def, params)
+    cmd = build_tool_command(tool_def, params, BASE_DIR)
 
     env = os.environ.copy()
     env["PYTHONPATH"] = str(BASE_DIR)
-    env["SOPS_AGE_KEY_FILE"] = os.getenv(
-        "SOPS_AGE_KEY_FILE", "/home/executor/.config/sops/age/keys.txt"
-    )
-    env["ANSIBLE_CONFIG"] = str(BASE_DIR / "ansible" / "ansible.cfg")
     env["PYTHONUNBUFFERED"] = "1"
-    # Do not pass the HTTP bearer token into child scripts
-    env.pop("EXECUTOR_RO_TOKEN", None)
+    # Strip HTTP bearer tokens and token paths from child processes
+    for secret_env in (
+        "EXECUTOR_TOKEN",
+        "EXECUTOR_RO_TOKEN",
+        "EXECUTOR_TOKEN_FILE",
+        "EXECUTOR_RO_TOKEN_FILE",
+    ):
+        env.pop(secret_env, None)
 
     timeout = tool_def.get("timeout_seconds", 60)
     start_time = time.time()
@@ -295,7 +257,7 @@ def register_mcp_tool(tool_def: Dict[str, Any]) -> None:
     props = params_schema.get("properties", {})
     required = params_schema.get("required", [])
 
-    sig_params = []
+    sig_params: List[str] = []
     for p_name, p_spec in props.items():
         t = p_spec.get("type", "string")
         if t == "string":
@@ -339,40 +301,19 @@ def register_mcp_tool(tool_def: Dict[str, Any]) -> None:
 
 
 def load_tools_catalog() -> None:
-    """Loads and registers tools from scripts/mcp_tools.yaml according to HTTP_SURFACE."""
+    """Loads and registers tools from scripts/mcp_tools.yaml for EXECUTOR_PROFILE (fail-fast)."""
     loaded_tools.clear()
-    if not MCP_TOOLS_FILE.exists():
-        logger.error("mcp_tools.yaml not found at: %s", MCP_TOOLS_FILE)
-        return
-
-    with open(MCP_TOOLS_FILE, "r", encoding="utf-8") as f:
-        data = yaml.safe_load(f)
-
-    tools = data.get("tools", [])
-    skipped_surface = 0
+    tools = load_profile_tools(MCP_TOOLS_FILE, EXECUTOR_PROFILE)
     for tool_def in tools:
-        name = tool_def.get("name")
-        if not name:
-            continue
-        # Security Guardrail: Never expose update_homelab_executor via remote MCP or REST
-        if name == "update_homelab_executor":
-            continue
-        if HTTP_SURFACE == "readonly" and not (
-            bool(tool_def.get("read_only", False)) is True
-            and bool(tool_def.get("http_surface", False)) is True
-        ):
-            skipped_surface += 1
-            continue
-
+        name = tool_def["name"]
         loaded_tools[name] = tool_def
         register_mcp_tool(tool_def)
 
     logger.info(
-        "Loaded %d tools from %s (surface=%s, skipped_non_http_ro=%d)",
+        "Loaded %d tools from %s (profile=%s)",
         len(loaded_tools),
         MCP_TOOLS_FILE,
-        HTTP_SURFACE,
-        skipped_surface,
+        EXECUTOR_PROFILE,
     )
 
 
@@ -386,11 +327,11 @@ mcp_http_app = mcp.streamable_http_app()
 async def app_lifespan(app: FastAPI):
     global is_draining
     logger.info(
-        "Homelab Executor starting up (Version: %s, surface: %s, tools: %d, ro_token_configured: %s)...",
+        "Homelab Executor starting up (Version: %s, profile: %s, tools: %d, token_configured: %s)...",
         APP_VERSION,
-        HTTP_SURFACE,
+        EXECUTOR_PROFILE,
         len(loaded_tools),
-        bool(load_ro_token()),
+        bool(load_executor_token()),
     )
     async with mcp.session_manager.run():
         yield
@@ -407,7 +348,7 @@ async def app_lifespan(app: FastAPI):
 app = FastAPI(
     title="Homelab Executor Service",
     version=APP_VERSION,
-    description="Remote execution gateway for homelab maintenance scripts and Ansible playbooks",
+    description="Remote execution gateway for homelab automation scripts",
     lifespan=app_lifespan,
 )
 
@@ -425,7 +366,7 @@ async def health():
         content={
             "status": status,
             "version": APP_VERSION,
-            "surface": HTTP_SURFACE,
+            "profile": EXECUTOR_PROFILE,
             "draining": is_draining,
             "active_jobs": active_jobs,
         },
@@ -434,9 +375,10 @@ async def health():
 
 @app.get("/api/tools")
 async def list_tools():
-    """List all automation tools exposed on this HTTP surface."""
+    """List all automation tools exposed on this profile."""
     return {
         "count": len(loaded_tools),
+        "profile": EXECUTOR_PROFILE,
         "tools": [
             {
                 "name": name,

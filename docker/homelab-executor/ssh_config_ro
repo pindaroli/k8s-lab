@@ -1,4 +1,15 @@
 # OpenSSH Client Configuration for executor-ro (read-only HTTP sensor identity)
+Host *
+    BatchMode yes
+    StrictHostKeyChecking yes
+    UserKnownHostsFile ~/.ssh/known_hosts
+    IdentitiesOnly yes
+    ConnectTimeout 10
+    ServerAliveInterval 30
+    ServerAliveCountMax 3
+    ForwardAgent no
+    ForwardX11 no
+
 Host 10.10.20.50
     User diag-ro
     IdentityFile ~/.ssh/id_ed25519

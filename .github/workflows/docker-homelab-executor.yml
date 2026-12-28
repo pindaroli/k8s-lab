@@ -6,8 +6,6 @@ on:
       - main
     paths:
       - 'scripts/**'
-      - 'ansible/**'
-      - 'secrets-sops/**'
       - 'schemas/mcp-tools.schema.json'
       - 'rete.json'
       - 'storage.json'
@@ -19,16 +17,64 @@ on:
       - '!**/tests/**'
       - 'docker/homelab-executor/requirements.txt'
       - 'scripts/**/requirements.txt'
+      - 'scripts/unit-test/test_mcp_tools_harness.py'
+      - 'scripts/hermes/telegram-ro/tests/test_sensor_v2.py'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'scripts/**'
+      - 'schemas/mcp-tools.schema.json'
+      - 'rete.json'
+      - 'storage.json'
+      - 'docker/homelab-executor/**'
+      - '.github/workflows/docker-homelab-executor.yml'
+      - '!**/*.md'
+      - '!**/*.txt'
+      - '!**/docs/**'
+      - '!**/tests/**'
+      - 'docker/homelab-executor/requirements.txt'
+      - 'scripts/**/requirements.txt'
+      - 'scripts/unit-test/test_mcp_tools_harness.py'
+      - 'scripts/hermes/telegram-ro/tests/test_sensor_v2.py'
   workflow_dispatch:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
+  validate:
+    name: Validate mcp_tools.yaml & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Validation Dependencies
+        run: pip install --no-cache-dir pyyaml jsonschema
+
+      - name: Validate scripts/mcp_tools.yaml
+        run: python3 scripts/mcp/validate_mcp_tools.py
+
+      - name: Run MCP Tools Harness Unit Tests
+        run: python3 -m unittest -v scripts/unit-test/test_mcp_tools_harness.py
+
+      - name: Run Sensor v2 Unit Tests
+        run: python3 -m unittest -v scripts/hermes/telegram-ro/tests/test_sensor_v2.py
+
   build-and-push:
     name: Build & Push homelab-executor to GHCR
+    needs: validate
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4

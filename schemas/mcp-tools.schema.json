@@ -39,6 +39,7 @@
           "description",
           "type",
           "path",
+          "profiles",
           "read_only",
           "async_capable",
           "executionType",
@@ -64,12 +65,18 @@
           "inventory": {
             "type": "string"
           },
+          "profiles": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9_-]+$"
+            },
+            "description": "Profili homelab-executor autorizzati a esporre il tool (es. ro, mac_local, ops)"
+          },
           "read_only": {
             "type": "boolean"
-          },
-          "http_surface": {
-            "type": "boolean",
-            "description": "Espone il tool sulle superfici HTTP/MCP dell'executor (richiede read_only: true)"
           },
           "async_capable": {
             "type": "boolean"

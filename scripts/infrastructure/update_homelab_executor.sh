@@ -3,7 +3,7 @@ set -euo pipefail
 
 # ==============================================================================
 # Script: update_homelab_executor.sh
-# Purpose: Safe rollout of homelab-executor container on TrueNAS SCALE
+# Purpose: Safe rollout of homelab-executor container on mcp-host (VM 101)
 # Security Constraint: Executable EXCLUSIVELY from Mac Studio CLI
 # ==============================================================================
 
@@ -45,19 +45,26 @@ echo "[INFO] Syncing docker-compose.yaml and dynamic.yaml to mcp-host..."
 scp -o BatchMode=yes "${REPO_ROOT}/docker/mcp/docker-compose.yaml" "${MCP_USER}@${MCP_HOST}:${REMOTE_MCP_DIR}/docker-compose.yaml"
 scp -o BatchMode=yes "${REPO_ROOT}/docker/mcp/dynamic.yaml" "${MCP_USER}@${MCP_HOST}:${REMOTE_MCP_DIR}/dynamic.yaml"
 
-# 3. Pre-flight Drain Check
-RUNNING_CONTAINER=$(ssh -o BatchMode=yes "${MCP_USER}@${MCP_HOST}" "docker ps -q -f name=homelab-executor")
+# 3. Pre-flight Drain Check via /health (.active_jobs == 0)
+RUNNING_CONTAINER=$(ssh -o BatchMode=yes "${MCP_USER}@${MCP_HOST}" "docker ps -q -f name=^homelab-executor$")
 
 if [[ -n "$RUNNING_CONTAINER" ]] && [[ "$FORCE" != "true" ]]; then
-    echo "[INFO] homelab-executor is currently active. Checking for running automation jobs..."
+    echo "[INFO] homelab-executor is currently active. Polling /health for active_jobs == 0..."
     DRAIN_TIMEOUT=180
     START_TIME=$(date +%s)
 
     while true; do
-        ACTIVE_PIDS=$(ssh -o BatchMode=yes "${MCP_USER}@${MCP_HOST}" "docker exec homelab-executor pgrep -af 'ansible-playbook|python3.*go\.py|sops' 2>/dev/null" || true)
+        HEALTH_POLL=$(ssh -o BatchMode=yes "${MCP_USER}@${MCP_HOST}" "docker exec homelab-executor curl -fs --max-time 3 http://127.0.0.1:8000/health 2>/dev/null" || true)
 
-        if [[ -z "$ACTIVE_PIDS" ]]; then
-            echo "[INFO] No active automation tasks running. Proceeding with rollout."
+        if [[ -z "$HEALTH_POLL" ]]; then
+            echo "[WARN] Unable to reach /health inside homelab-executor; proceeding after wait check..."
+            break
+        fi
+
+        ACTIVE_JOBS=$(echo "$HEALTH_POLL" | jq -r '.active_jobs // 0' 2>/dev/null || echo "0")
+
+        if [[ "$ACTIVE_JOBS" == "0" ]]; then
+            echo "[INFO] No active jobs running (active_jobs=0). Proceeding with rollout."
             break
         fi
 
@@ -65,21 +72,20 @@ if [[ -n "$RUNNING_CONTAINER" ]] && [[ "$FORCE" != "true" ]]; then
         ELAPSED=$(( CURRENT_TIME - START_TIME ))
 
         if [[ $ELAPSED -ge $DRAIN_TIMEOUT ]]; then
-            echo "[ERROR] Drain timeout ($DRAIN_TIMEOUT s) reached. Active tasks still present:"
-            echo "$ACTIVE_PIDS"
+            echo "[ERROR] Drain timeout ($DRAIN_TIMEOUT s) reached. active_jobs=${ACTIVE_JOBS}."
             echo "Aborting rollout. Use --force to proceed regardless."
             exit 1
         fi
 
-        echo "[INFO] Active tasks detected (${ELAPSED}/${DRAIN_TIMEOUT} s elapsed). Waiting..."
+        echo "[INFO] active_jobs=${ACTIVE_JOBS} (${ELAPSED}/${DRAIN_TIMEOUT} s elapsed). Waiting..."
         sleep 5
     done
 elif [[ "$FORCE" == "true" ]]; then
     echo "[WARN] --force flag enabled. Skipping pre-flight drain check."
 fi
 
-# 4. Pull Latest Container Image
-echo "[INFO] Pulling latest ghcr.io/pindaroli/homelab-executor image on mcp-host..."
+# 4. Pull Container Image (pinned digest or tag in docker-compose.yaml)
+echo "[INFO] Pulling homelab-executor image on mcp-host..."
 ssh -o BatchMode=yes "${MCP_USER}@${MCP_HOST}" "cd ${REMOTE_MCP_DIR} && docker compose pull homelab-executor"
 
 # 5. Rollout with nohup
@@ -97,13 +103,14 @@ for i in {1..30}; do
         HEALTH_RESP=$(ssh -o BatchMode=yes "${MCP_USER}@${MCP_HOST}" "docker exec homelab-executor curl -fs http://127.0.0.1:8000/health 2>/dev/null" || true)
     fi
 
-    if [[ -n "$HEALTH_RESP" ]] && echo "$HEALTH_RESP" | grep -q '"status":"healthy"'; then
+    if [[ -n "$HEALTH_RESP" ]] && echo "$HEALTH_RESP" | jq -e '.status == "healthy" and .profile != null' >/dev/null 2>&1; then
         VERSION=$(echo "$HEALTH_RESP" | jq -r '.version // "unknown"')
+        PROFILE=$(echo "$HEALTH_RESP" | jq -r '.profile // "unknown"')
         echo "========================================================"
         echo "✅ Homelab Executor successfully updated and healthy!"
         echo "   Version: ${VERSION}"
-        echo "   HTTP Health: http://${TRUENAS_HOST}:8100/executor/health"
-        echo "   SSH Gateway: ssh -p 2222 executor@${TRUENAS_HOST}"
+        echo "   Profile: ${PROFILE}"
+        echo "   HTTP Health: http://${MCP_HOST}:8100/executor/health"
         echo "========================================================"
         READY=true
         break
@@ -115,6 +122,6 @@ done
 
 if [[ "$READY" != "true" ]]; then
     echo "[ERROR] Health check failed after 90 seconds. Dumping container logs:"
-    ssh -o BatchMode=yes "${TRUENAS_USER}@${TRUENAS_HOST}" "sudo docker logs --tail 40 homelab-executor"
+    ssh -o BatchMode=yes "${MCP_USER}@${MCP_HOST}" "docker logs --tail 40 homelab-executor"
     exit 1
 fi
