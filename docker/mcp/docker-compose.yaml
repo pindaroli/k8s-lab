@@ -103,6 +103,7 @@ services:
       - "--entrypoints.mcp.transport.respondingTimeouts.writeTimeout=0s"
       - "--entrypoints.mcp.transport.respondingTimeouts.idleTimeout=3600s"
       - "--entrypoints.mcp-antigravity.address=:8101"
+      - "--entrypoints.cadvisor.address=:9180"
       - "--entrypoints.mcp-antigravity.transport.respondingTimeouts.readTimeout=0s"
       - "--entrypoints.mcp-antigravity.transport.respondingTimeouts.writeTimeout=0s"
       - "--entrypoints.mcp-antigravity.transport.respondingTimeouts.idleTimeout=3600s"
@@ -125,6 +126,7 @@ services:
       - "443:443"
       - "8100:8100"
       - "8101:8101"
+      - "9180:9180"
     networks:
       - mcp-network
       - mcp-socket-proxy
@@ -669,3 +671,32 @@ services:
       timeout: 10s
       retries: 3
       start_period: 45s
+
+  # ============================================================================
+  # 19. CADVISOR — Metriche container Docker H24 (esposto solo su :9180 -> CT 103)
+  # ============================================================================
+  cadvisor:
+    container_name: cadvisor
+    image: ghcr.io/google/cadvisor:v0.62.0
+    restart: unless-stopped
+    mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - "--docker_only=true"
+      - "--housekeeping_interval=30s"
+      - "--store_container_labels=false"
+      - "--disable_metrics=advtcp,cpu_topology,cpuset,hugetlb,memory_numa,process,referenced_memory,resctrl,sched,tcp,udp,disk,diskIO"
+    volumes:
+      - /:/rootfs:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /var/run:/var/run:ro
+    networks:
+      - mcp-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
