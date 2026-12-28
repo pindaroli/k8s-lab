@@ -21,13 +21,13 @@ spec:
       s3Credentials:
         accessKeyId:
           key: ACCESS_KEY_ID
-          name: garage-creds
+          name: truenas-s3-creds
         secretAccessKey:
           key: SECRET_ACCESS_KEY
-          name: garage-creds
+          name: truenas-s3-creds
         region:
           key: REGION
-          name: garage-creds
+          name: truenas-s3-creds
     retentionPolicy: 30d
   bootstrap:
     initdb:

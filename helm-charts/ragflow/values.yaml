@@ -176,8 +176,8 @@ ragflow:
       access_key: ''
       addressing_style: path
       bucket: ragflow-docs
-      endpoint_url: http://10.10.10.50:3900
-      region: garage
+      endpoint_url: http://10.10.50.50:3900
+      region: us-east-1
       secret_key: ''
       signature_version: v4
 redis:

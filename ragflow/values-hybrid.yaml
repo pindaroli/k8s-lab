@@ -40,7 +40,7 @@ ragflow:
       secret_key: "<SOPS_ENCRYPTED>"
       endpoint_url: "http://10.10.50.50:3900"
       bucket: "ragflow-docs"
-      region: "garage"
+      region: "us-east-1"
       signature_version: "v4"
       addressing_style: "path"
 

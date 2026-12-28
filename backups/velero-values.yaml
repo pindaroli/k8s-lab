@@ -4,14 +4,14 @@ configuration:
       provider: aws
       bucket: velero
       config:
-        region: garage
+        region: us-east-1
         s3ForcePathStyle: true
-        s3Url: http://10.10.20.50:3900
+        s3Url: http://10.10.50.50:3900
   volumeSnapshotLocation:
     - name: default
       provider: aws
       config:
-        region: minio
+        region: us-east-1
 
 credentials:
   useSecret: true
