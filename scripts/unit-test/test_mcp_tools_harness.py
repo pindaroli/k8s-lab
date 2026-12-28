@@ -63,13 +63,13 @@ class TestRealCatalog(unittest.TestCase):
         errors = validate_catalog(REAL_CATALOG, REAL_SCHEMA, REPO_ROOT)
         self.assertEqual(errors, [], f"Unexpected validation errors: {errors}")
 
-    def test_real_catalog_has_21_tools(self) -> None:
+    def test_real_catalog_has_22_tools(self) -> None:
         data = load_raw_catalog(REAL_CATALOG)
-        self.assertEqual(len(data["tools"]), 21)
+        self.assertEqual(len(data["tools"]), 22)
 
-    def test_ro_profile_exposes_only_truenas_diag(self) -> None:
+    def test_ro_profile_exposes_only_expected_tools(self) -> None:
         tools = load_tools_catalog(REAL_CATALOG, "ro")
-        self.assertEqual([t["name"] for t in tools], ["truenas_sync_flood_diag"])
+        self.assertEqual([t["name"] for t in tools], ["truenas_sync_flood_diag", "collect_h24_metrics"])
 
     def test_mac_local_profile_rejected_in_container_loader(self) -> None:
         with self.assertRaises(CatalogValidationError):
