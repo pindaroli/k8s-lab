@@ -24,7 +24,8 @@ DEFAULT_RECIPIENT = "o.pindaro@gmail.com"
 BASELINE_TS = dt.datetime.fromisoformat("2026-12-27T17:09:37+01:00")
 BASELINE_NOTE = (
     "2026-12-27 17:09 CET (riavvio post-blocco ~9m22s senza reset reason; "
-    "2x16GB Micron A2/B2, VSOC 1.025V, Power Down Disabled, BIOS 3645)"
+    "VSOC 1.025V, Power Down Disabled, BIOS 3645; "
+    "48GB ECC: 2x16GB Micron A2/B2 + 2x8GB SK Hynix A1/B1 reinseriti 2026-12-29)"
 )
 
 

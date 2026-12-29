@@ -4,6 +4,11 @@ http:
       insecureSkipVerify: true
 
   middlewares:
+    cadvisor-allowlist:
+      ipAllowList:
+        sourceRange:
+          - "10.10.20.12/32"
+
     cloudflare-ipallowlist:
       ipAllowList:
         sourceRange:
@@ -38,6 +43,22 @@ http:
         burst: 50
 
   routers:
+    cadvisor-metrics:
+      rule: "Path(`/metrics`)"
+      entryPoints:
+        - cadvisor
+      middlewares:
+        - cadvisor-allowlist
+      service: cadvisor-svc
+
+    node-exporter-metrics:
+      rule: "Path(`/node-metrics`)"
+      entryPoints:
+        - cadvisor
+      middlewares:
+        - cadvisor-allowlist
+      service: node-exporter-svc
+
     # --------------------------------------------------------------------------
     # Servizi Esterni (ECO Mode Failover via Active_Traefik_VIP 10.10.20.50)
     # --------------------------------------------------------------------------
@@ -133,11 +154,21 @@ http:
         certResolver: cloudflare
 
   services:
+    cadvisor-svc:
+      loadBalancer:
+        servers:
+          - url: "http://cadvisor:8080"
+
+    node-exporter-svc:
+      loadBalancer:
+        servers:
+          - url: "http://172.16.8.1:9100"
+
     homepage-truenas-svc:
       loadBalancer:
         serversTransport: insecure-transport
         servers:
-          - url: "http://10.10.20.50:3000"
+          - url: "https://10.10.20.56"
 
     dozzle-svc:
       loadBalancer:

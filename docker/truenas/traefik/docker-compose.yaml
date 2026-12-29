@@ -25,6 +25,7 @@ services:
       - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
       - "--entrypoints.web.http.redirections.entrypoint.permanent=true"
       - "--entrypoints.websecure.address=:443"
+      - "--entrypoints.cadvisor.address=:9180"
       - "--entrypoints.websecure.transport.respondingTimeouts.idleTimeout=60s"
       - "--providers.file.filename=/etc/traefik/dynamic.yaml"
       - "--providers.file.watch=true"
@@ -43,9 +44,61 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "9180:9180"
     healthcheck:
       test: ["CMD", "traefik", "healthcheck", "--ping"]
       interval: 15s
       timeout: 3s
       retries: 3
       start_period: 5s
+
+  cadvisor:
+    image: ghcr.io/google/cadvisor:v0.62.0
+    container_name: cadvisor
+    restart: unless-stopped
+    mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - "--docker_only=true"
+      - "--housekeeping_interval=30s"
+      - "--store_container_labels=false"
+      - "--disable_metrics=advtcp,cpu_topology,cpuset,hugetlb,memory_numa,process,referenced_memory,resctrl,sched,tcp,udp,disk,diskIO"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /mnt/.ix-apps/docker:/var/lib/docker:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  node-exporter:
+    image: quay.io/prometheus/node-exporter:v1.13.1@sha256:011e2d12c5bff759b90804bda642664775d7b4b127bf5148539bb82d3f590bb7
+    container_name: node-exporter
+    restart: unless-stopped
+    depends_on:
+      - traefik
+    network_mode: host
+    pid: host
+    read_only: true
+    user: "65534:65534"
+    mem_limit: 128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    command:
+      - "--web.listen-address=172.16.8.1:9100"
+      - "--web.telemetry-path=/node-metrics"
+      - "--path.rootfs=/host"
+      - "--path.procfs=/host/proc"
+      - "--path.sysfs=/host/sys"
+      - "--collector.zfs"
+      - "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+|var/lib/containerd/.+|mnt/\\.ix-apps/.+|boot/efi)($|/)"
+      - "--collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|erofs|sysfs|tracefs)$"
+      - "--collector.netdev.device-exclude=^(veth.*|br-.*|docker0|lo|vnet.*|tap.*)$"
+    volumes:
+      - /:/host:ro,rslave

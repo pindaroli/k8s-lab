@@ -125,9 +125,15 @@ def get_transit_dns_ip():
     try:
         with open(rete_path, 'r') as f:
             data = json.load(f)
+        vlan20 = next((v for v in data.get('VLAN', []) if v.get('id') == '20'), None)
+        if vlan20 and vlan20.get('dhcp', {}).get('dns'):
+            return vlan20['dhcp']['dns']
+        wg_dns = data.get('opnsense', {}).get('wireguard', {}).get('dns')
+        if wg_dns:
+            return wg_dns
         switch_node = next((n for n in data.get('nodi', []) if n.get('id') in ['extreme', 'switch10g'] and n.get('status') != 'dismesso'), None)
-        if switch_node:
+        if switch_node and switch_node.get('dns_server'):
             return switch_node.get('dns_server')
-    except Exception as e:
+    except Exception:
         pass
     return "192.168.2.254" # Fallback statico sicuro

@@ -10,10 +10,11 @@ import json
 import sys
 import time
 import os
+import socket
 
 # Aggiungi scripts/ al path per poter importare utils.common
 _base = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-sys.path.insert(0, os.path.join(_base, "scripts"))
+sys.path.insert(0, _base)
 import utils.common as common
 from utils.common import (
     Colors, PROJECT_ROOT, log_ok, log_warn, log_err,
@@ -24,16 +25,26 @@ from utils.common import (
 SSH_USER = "root"
 
 # Configurazione Asset
-PVE_NODES = {"pve1": "10.10.10.11", "pve2": "10.10.10.21", "pve-fw": "10.10.10.31"}
+PVE_NODES = {"pve1": "10.10.10.11", "pve2": "10.10.10.21", "pve-fw": "192.168.100.2"}
 TALOS_IPS = {"CP 01": "10.10.20.141", "CP 02": "10.10.20.142", "CP 03": "10.10.20.143"}
 GATEWAYS = {
     "OPNsense OOB / API (VLAN 99)": get_opnsense_oob_ip(),
     "OPNsense Transit / DNS": get_transit_dns_ip(),
-    "L3 Switch VLAN 10 (Server)": "10.10.10.1",
-    "L3 Switch VLAN 20 (Client)": "10.10.20.1",
-    "MetalLB Traefik VIP": "10.10.20.56",
-    "MetalLB Postgres VIP": "10.10.20.57"
+    "OPNsense GW VLAN 10 (Server)": "10.10.10.1",
+    "OPNsense GW VLAN 20 (Client)": "10.10.20.1",
 }
+METALLB_VIPS = {
+    "MetalLB Traefik VIP": ("10.10.20.56", 443),
+    "MetalLB Postgres VIP": ("10.10.20.57", 5432),
+    "MetalLB Tdarr VIP": ("10.10.20.61", 8265),
+}
+
+def check_tcp(host, port, timeout=2):
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
 
 def run_ssh_json(host, cmd_str):
     # Esegue un comando ssh e ritorna un dizionario JSON (timeout breve per non bloccarsi)
@@ -117,7 +128,7 @@ def main():
                 elif ping_ok and not api_online:
                     log_err(f"Nodo '{name}' ({ip}): DEGRADED (Ping OK, ma servizio Cluster/API OFFLINE)")
                 else:
-                    log_err(f"Nodo '{name}' ({ip}): OFFLINE (Irreaggiungibile via Rete)")
+                    log_err(f"Nodo '{name}' ({ip}): OFFLINE (Irraggiungibile via Rete)")
 
         # 3. Check Core Storage & Services (Bare Metal)
         print_section("CORE STORAGE & SERVICES")
@@ -139,11 +150,9 @@ def main():
         pbs_ip = "10.10.10.100"
         pbs_port = 8007
         if check_ping(pbs_ip):
-            import socket
-            try:
-                with socket.create_connection((pbs_ip, pbs_port), timeout=2):
-                    log_ok(f"Proxmox Backup Server ({pbs_ip}:{pbs_port}): ONLINE (Ping & API)")
-            except OSError:
+            if check_tcp(pbs_ip, pbs_port):
+                log_ok(f"Proxmox Backup Server ({pbs_ip}:{pbs_port}): ONLINE (Ping & API)")
+            else:
                 log_warn(f"Proxmox Backup Server ({pbs_ip}): Ping OK ma porta {pbs_port} non raggiungibile")
         else:
             log_warn(f"Proxmox Backup Server ({pbs_ip}:{pbs_port}): OFFLINE")
@@ -163,6 +172,12 @@ def main():
                 log_ok(f"{gw_name:<28} ({gw_ip:<14}): REACHABLE")
             else:
                 log_warn(f"{gw_name:<28} ({gw_ip:<14}): UNREACHABLE")
+        for vip_name, (vip_ip, vip_port) in METALLB_VIPS.items():
+            target = f"{vip_ip}:{vip_port}"
+            if check_tcp(vip_ip, vip_port):
+                log_ok(f"{vip_name:<28} ({target:<19}): REACHABLE (TCP)")
+            else:
+                log_warn(f"{vip_name:<28} ({target:<19}): UNREACHABLE (TCP)")
     finally:
         # Ripristina CWD
         os.chdir(original_cwd)
@@ -178,6 +193,9 @@ def main():
 
     print(f" Diagnostica completata in {elapsed}s | Stato Globale: {status_str}")
     print(f"{Colors.HEADER}======================================================================{Colors.ENDC}\n")
+
+    if common.errors_count > 0:
+        sys.exit(1)
 
 if __name__ == "__main__":
     main()

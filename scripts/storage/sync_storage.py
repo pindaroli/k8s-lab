@@ -9,7 +9,7 @@ import os
 
 # Aggiungi scripts/ al path per poter importare utils.common
 _base = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-sys.path.insert(0, os.path.join(_base, "scripts"))
+sys.path.insert(0, _base)
 from utils.common import PROJECT_ROOT, run_cmd
 
 STORAGE_JSON_PATH = os.path.join(PROJECT_ROOT, "storage.json")

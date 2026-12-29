@@ -67,7 +67,7 @@
       ],
       "hardware": "AMD Ryzen 5 PRO 5650G, ASUS TUF GAMING B550M-PLUS (BIOS 3645), Intel X710-DA2 Dual 10G",
       "os": "TrueNAS SCALE 27.0.1",
-      "memory": "32GB ECC (2x16GB Micron DDR4 @ 2400 MT/s; 2x8GB SK Hynix rimossi per test stabilità)",
+      "memory": "48GB ECC (2x16GB Micron DDR4 @ 2400 MT/s in A2/B2 + 2x8GB SK Hynix DDR4 @ 2400 MT/s in A1/B1; reinseriti 2026-12-29)",
       "management_ip": "10.10.20.50",
       "default_gateway": "10.10.20.1",
       "dns": "192.168.2.254, 1.1.1.1",

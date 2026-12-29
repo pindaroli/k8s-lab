@@ -13,7 +13,7 @@ from datetime import datetime
 
 # Aggiungi scripts/ al path per poter importare utils.common
 _base = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
-sys.path.insert(0, os.path.join(_base, "scripts"))
+sys.path.insert(0, _base)
 import utils.common as common
 from utils.common import (
     Colors, PROJECT_ROOT, log_ok, log_warn, log_err,
