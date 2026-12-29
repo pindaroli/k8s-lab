@@ -312,6 +312,57 @@ class TestRulesEngineV2B2(unittest.TestCase):
                 prev_sig = cur
         self.assertEqual(changes, 4)
 
+    def test_hourly_backup_first_error_is_warn_then_escalates_on_persistence(self) -> None:
+        rep_err = [{"kind": "replication", "id": 3, "name": "stripe-backup", "enabled": True, "state": "ERROR", "last_run_ts": "2026-12-29T02:00:00+01:00", "error": "snapshot mismatch"}]
+        rep_ok = [{"kind": "replication", "id": 3, "name": "stripe-backup", "enabled": True, "state": "FINISHED", "last_run_ts": "2026-12-29T03:00:00+01:00", "error": None}]
+        steps = [
+            (make_v2_env(tasks=rep_err, collected_at="2026-12-29T02:09:00+01:00"), "2026-12-29T02:09:00+01:00"),
+            (make_v2_env(tasks=rep_err, collected_at="2026-12-29T02:39:00+01:00"), "2026-12-29T02:39:00+01:00"),
+            (make_v2_env(tasks=rep_ok, collected_at="2026-12-29T03:09:00+01:00"), "2026-12-29T03:09:00+01:00"),
+        ]
+        outs, st, sdir = self._run_ticks(steps, {"last_boot_id": "boot-aaa"})
+        # Tick 1: WARN only (no immediate Telegram alert)
+        self.assertEqual(outs[0].strip(), "")
+        # Tick 2: persistent (>=2 ticks) -> CRITICAL immediate alert
+        self.assertIn("[CRITICAL]", outs[1])
+        self.assertIn("persistente (2 tick)", outs[1])
+        self.assertIn("Backup task replication #3", outs[1])
+        # Tick 3: recovered -> silent, consecutive_ticks reset to 0, 24h history retained
+        self.assertEqual(outs[2].strip(), "")
+        self.assertEqual(st["backup_error_state"]["backup:replication:3"]["consecutive_ticks"], 0)
+        self.assertEqual(len(st["backup_error_state"]["backup:replication:3"]["error_events_24h"]), 1)
+        # Verify tick 1 WARN was persisted in history
+        hist_lines = (sdir / "history-2026-12.jsonl").read_text(encoding="utf-8").splitlines()
+        rec0 = json.loads(hist_lines[0])
+        self.assertEqual(rec0["anomalies"][0]["severity"], "WARN")
+        self.assertEqual(rec0["anomalies"][0]["key"], "backup:replication:3")
+
+    def test_hourly_backup_flapping_24h_escalates_critical(self) -> None:
+        rep_err1 = [{"kind": "replication", "id": 3, "name": "stripe-backup", "enabled": True, "state": "ERROR", "last_run_ts": "2026-12-29T02:00:00+01:00", "error": "err1"}]
+        rep_ok = [{"kind": "replication", "id": 3, "name": "stripe-backup", "enabled": True, "state": "FINISHED", "last_run_ts": "2026-12-29T03:00:00+01:00", "error": None}]
+        rep_err2 = [{"kind": "replication", "id": 3, "name": "stripe-backup", "enabled": True, "state": "ERROR", "last_run_ts": "2026-12-29T04:00:00+01:00", "error": "err2"}]
+        steps = [
+            (make_v2_env(tasks=rep_err1, collected_at="2026-12-29T02:09:00+01:00"), "2026-12-29T02:09:00+01:00"),
+            (make_v2_env(tasks=rep_ok, collected_at="2026-12-29T03:09:00+01:00"), "2026-12-29T03:09:00+01:00"),
+            (make_v2_env(tasks=rep_err2, collected_at="2026-12-29T04:09:00+01:00"), "2026-12-29T04:09:00+01:00"),
+        ]
+        outs, st, _ = self._run_ticks(steps, {"last_boot_id": "boot-aaa"})
+        self.assertEqual(outs[0].strip(), "")
+        self.assertEqual(outs[1].strip(), "")
+        # Tick 3: 2nd distinct episode within 24h -> CRITICAL immediately despite consecutive_ticks == 1
+        self.assertIn("[CRITICAL]", outs[2])
+        self.assertIn("flapping (2 episodi/24h)", outs[2])
+        self.assertIn("backup:replication:3", st["sent_anomaly_keys"])
+
+    def test_non_hourly_backup_first_error_is_immediate_critical(self) -> None:
+        rsync_err = [{"kind": "rsync", "id": 1, "name": "hermes-pull", "enabled": True, "state": "FAILED", "error": "ssh fail"}]
+        outs, _, _ = self._run_ticks(
+            [(make_v2_env(tasks=rsync_err, collected_at="2026-12-29T05:09:00+01:00"), "2026-12-29T05:09:00+01:00")],
+            {"last_boot_id": "boot-aaa"},
+        )
+        self.assertIn("[CRITICAL]", outs[0])
+        self.assertIn("Backup task rsync #1", outs[0])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

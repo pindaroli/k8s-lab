@@ -22,6 +22,13 @@ RESTART_LOOP_WINDOW_SEC = 3600
 RESTART_LOOP_MIN_DELTA = 3
 ROOT_FS_WARN_PCT = 85
 
+# High-frequency backup tasks (hourly with automatic retry):
+# 1st error tick -> WARN (history + digest); >=2 consecutive ticks OR >=2 episodes in 24h -> CRITICAL.
+HOURLY_BACKUP_KINDS: frozenset[str] = frozenset({"replication", "snapshot"})
+BACKUP_HOURLY_PERSIST_TICKS = 2
+BACKUP_FLAP_WINDOW_SEC = 86400
+BACKUP_FLAP_MIN_EVENTS = 2
+
 # Keys whose scope is "condition" (cleared from sent_anomaly_keys once healthy)
 CONDITION_KEY_PREFIXES = (
     "zpool:",
@@ -150,25 +157,97 @@ def evaluate_anomalies(env: dict[str, Any], raw_rec: dict[str, Any], state: dict
             "msg": f"UPS non in linea (OL): status={ups_status}, carica={(raw_rec.get('ups') or {}).get('battery.charge')}%",
         })
 
-    # 3. Backup tasks (R5-1A: enabled only, scope=condition)
+    # 3. Backup tasks (R5-1A: enabled only, scope=condition;
+    # hourly kinds degrade 1st isolated tick to WARN, escalating on persistence >=2 ticks or >=2 episodes/24h)
     sections = env.get("sections") or {}
     bt_data = (sections.get("backup_tasks") or {}).get("data") or {}
+    now_ts_bt = _parse_ts_epoch(env, raw_rec)
+    bt_cutoff = now_ts_bt - BACKUP_FLAP_WINDOW_SEC
+    raw_bt_state = state.get("backup_error_state")
+    bt_state: dict[str, dict[str, Any]] = dict(raw_bt_state) if isinstance(raw_bt_state, dict) else {}
+    active_failed_keys: set[str] = set()
+
     for task in bt_data.get("tasks") or []:
         if not isinstance(task, dict) or not task.get("enabled"):
             continue
         t_state = str(task.get("state") or "").upper()
-        if t_state in ("FAILED", "ERROR"):
-            kind = task.get("kind") or "task"
-            tid = task.get("id")
-            name = task.get("name") or f"{kind}-{tid}"
-            err = task.get("error") or ""
+        if t_state not in ("FAILED", "ERROR"):
+            continue
+        kind = str(task.get("kind") or "task").lower()
+        tid = task.get("id")
+        name = task.get("name") or f"{kind}-{tid}"
+        err = task.get("error") or ""
+        last_run_ts = task.get("last_run_ts")
+        bkey = f"backup:{kind}:{tid}"
+        active_failed_keys.add(bkey)
+
+        if kind in HOURLY_BACKUP_KINDS:
+            entry = bt_state.get(bkey) if isinstance(bt_state.get(bkey), dict) else {}
+            prev_consec = int(entry.get("consecutive_ticks") or 0)
+            prev_run_ts = entry.get("last_err_run_ts")
+            events = [
+                float(t) for t in (entry.get("error_events_24h") or [])
+                if isinstance(t, (int, float)) and float(t) >= bt_cutoff
+            ]
+            if prev_consec == 0 or (last_run_ts and last_run_ts != prev_run_ts):
+                events.append(now_ts_bt)
+            consec = prev_consec + 1
+            bt_state[bkey] = {
+                "consecutive_ticks": consec,
+                "last_err_run_ts": last_run_ts,
+                "error_events_24h": events[-24:],
+            }
+
+            is_persistent = consec >= BACKUP_HOURLY_PERSIST_TICKS
+            is_flapping = len(events) >= BACKUP_FLAP_MIN_EVENTS
+            if is_persistent or is_flapping:
+                reason = (
+                    f"persistente ({consec} tick)"
+                    if is_persistent
+                    else f"flapping ({len(events)} episodi/24h)"
+                )
+                anomalies.append({
+                    "key": bkey,
+                    "severity": "CRITICAL",
+                    "scope": "condition",
+                    "notify_immediate": True,
+                    "msg": f"Backup task {kind} #{tid} (`{name}`) in stato {t_state} [{reason}]: {err[:140]}",
+                })
+            else:
+                anomalies.append({
+                    "key": bkey,
+                    "severity": "WARN",
+                    "scope": "condition",
+                    "notify_immediate": False,
+                    "msg": f"Backup task {kind} #{tid} (`{name}`) in stato {t_state} [1° tick, monitorato]: {err[:140]}",
+                })
+        else:
             anomalies.append({
-                "key": f"backup:{kind}:{tid}",
+                "key": bkey,
                 "severity": "CRITICAL",
                 "scope": "condition",
                 "notify_immediate": True,
                 "msg": f"Backup task {kind} #{tid} (`{name}`) in stato {t_state}: {err[:140]}",
             })
+
+    # Reset consecutive counter for recovered tasks while preserving 24h flapping window
+    cleaned_bt_state: dict[str, dict[str, Any]] = {}
+    for bkey, entry in bt_state.items():
+        if not isinstance(entry, dict):
+            continue
+        events = [
+            float(t) for t in (entry.get("error_events_24h") or [])
+            if isinstance(t, (int, float)) and float(t) >= bt_cutoff
+        ]
+        if bkey in active_failed_keys:
+            cleaned_bt_state[bkey] = entry
+        elif events:
+            cleaned_bt_state[bkey] = {
+                "consecutive_ticks": 0,
+                "last_err_run_ts": entry.get("last_err_run_ts"),
+                "error_events_24h": events[-24:],
+            }
+    state["backup_error_state"] = cleaned_bt_state
 
     # 4. Docker containers (R5-3A + RT3 cumulative restart delta in 1h)
     dc_data = (sections.get("docker_containers") or {}).get("data") or {}
