@@ -15,6 +15,7 @@ import mcp.types as types
 
 from .client.ragflow import RAGFlowMCPServer
 from .client.local_sqlite import LocalSQLiteRAGFlowClient
+from .client.postgres_pgvector import PostgresPGVectorRAGFlowClient
 from .common.exceptions import (
     RAGFlowAPIError, RAGFlowConnectionError, ConfigurationError,
     ValidationError, DatasetNotFoundError,
@@ -60,7 +61,7 @@ def load_config() -> Dict[str, Any]:
 
 
 def get_ragflow_client():
-    """Lazy singleton. Supports RAGFLOW_BACKEND_MODE=local (SQLite) or live (HTTP)."""
+    """Lazy singleton. Supports RAGFLOW_BACKEND_MODE=postgres (pgvector), local (SQLite), or live (HTTP)."""
     global _ragflow_client
     if _ragflow_client is None:
         try:
@@ -69,6 +70,20 @@ def get_ragflow_client():
                 "RAGFLOW_BACKEND_MODE",
                 config.get("RAGFLOW_BACKEND_MODE", "live"),
             ).strip().lower()
+
+            if backend_mode == "postgres":
+                dsn = os.getenv("RAGFLOW_PG_DSN", config.get("RAGFLOW_PG_DSN", ""))
+                embed_url = os.getenv("RAGFLOW_EMBED_URL", config.get("RAGFLOW_EMBED_URL", ""))
+                embed_model = os.getenv("RAGFLOW_EMBED_MODEL", config.get("RAGFLOW_EMBED_MODEL", "bge-m3"))
+                embed_timeout = float(os.getenv("RAGFLOW_EMBED_TIMEOUT", config.get("RAGFLOW_EMBED_TIMEOUT", "2.5")))
+                _ragflow_client = PostgresPGVectorRAGFlowClient(
+                    dsn=dsn,
+                    embed_url=embed_url,
+                    embed_model=embed_model,
+                    embed_timeout=embed_timeout,
+                )
+                logger.info("RAGFlow postgres pgvector client initialized")
+                return _ragflow_client
 
             if backend_mode == "local":
                 db_path = os.getenv("RAGFLOW_SQLITE_PATH", config.get("RAGFLOW_SQLITE_PATH", "/data/ragflow.db"))

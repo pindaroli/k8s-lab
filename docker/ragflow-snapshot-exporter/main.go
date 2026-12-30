@@ -43,7 +43,8 @@ func buildPostgresDSN() (string, error) {
 }
 
 func main() {
-	dryRun := flag.Bool("dry-run", false, "Build and verify SQLite snapshot locally without SSH push")
+	dryRun := flag.Bool("dry-run", false, "Build and verify snapshot locally without SSH push (sqlite mode only)")
+	targetMode := flag.String("target-mode", envOrDefault("TARGET_MODE", "sqlite"), "Target snapshot backend: sqlite or postgres")
 	outputPath := flag.String("output", envOrDefault("OUTPUT_PATH", "/tmp/ragflow.db"), "Output path for generated SQLite snapshot")
 	flag.Parse()
 
@@ -93,6 +94,21 @@ func main() {
 			log.Fatalf("per-dataset chunk count mismatch for %s: infinity=%d postgres=%d", ds.Name, len(chunks), ds.ChunkNum)
 		}
 		allChunks = append(allChunks, chunks...)
+	}
+
+	if *targetMode == "postgres" {
+		targetDSN := os.Getenv("TARGET_PG_DSN")
+		if targetDSN == "" {
+			log.Fatalf("TARGET_PG_DSN is required when --target-mode=postgres")
+		}
+		log.Printf("Writing atomic pgvector+tsvector snapshot to target Postgres...")
+		stats, err := writePostgresSnapshot(ctx, targetDSN, pg, allChunks, ragflowVersion, infinityVersion, embedModel)
+		if err != nil {
+			log.Fatalf("write postgres snapshot failed: %v", err)
+		}
+		log.Printf("Parity gate PASSED (postgres): datasets=%d documents=%d chunks=%d vec=%d elapsed=%s",
+			stats.DatasetCount, stats.DocumentCount, stats.ChunkCount, stats.VecCount, time.Since(start).Round(time.Millisecond))
+		return
 	}
 
 	log.Printf("Building SQLite snapshot at %s...", *outputPath)
