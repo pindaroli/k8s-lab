@@ -54,6 +54,10 @@ spec:
   backup:
     {{- toYaml . | nindent 4 }}
   {{- end }}
+  {{- with .Values.cluster.plugins }}
+  plugins:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   bootstrap:
     {{- toYaml .Values.cluster.bootstrap | nindent 4 }}
   {{- with .Values.cluster.managed }}
@@ -86,6 +90,20 @@ spec:
   selector:
     cnpg.io/cluster: {{ .Values.cluster.name }}
     cnpg.io/instanceRole: primary
+{{- end }}
+{{- range .Values.objectStores }}
+---
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  {{- if .retentionPolicy }}
+  retentionPolicy: {{ .retentionPolicy | quote }}
+  {{- end }}
+  configuration:
+    {{- toYaml .configuration | nindent 4 }}
 {{- end }}
 {{- range .Values.databases }}
 ---

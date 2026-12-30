@@ -27,22 +27,13 @@ cluster:
       wal_sender_timeout: "5s"
   monitoring:
     enablePodMonitor: false
-  backup:
-    barmanObjectStore:
-      destinationPath: s3://postgres-wal/
-      endpointURL: http://10.10.20.50:3900
-      s3Credentials:
-        accessKeyId:
-          key: ACCESS_KEY_ID
-          name: truenas-s3-creds
-        secretAccessKey:
-          key: SECRET_ACCESS_KEY
-          name: truenas-s3-creds
-        region:
-          key: REGION
-          name: truenas-s3-creds
-    retentionPolicy: 30d
-    target: prefer-standby
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      enabled: true
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: truenas-s3-store
+        serverName: postgres-main
   bootstrap:
     initdb:
       database: app
@@ -115,6 +106,23 @@ staticPersistentVolumes:
     claimRef:
       namespace: cnpg-system
       name: postgres-main-10-wal
+
+objectStores:
+  - name: truenas-s3-store
+    retentionPolicy: "30d"
+    configuration:
+      destinationPath: s3://postgres-wal/
+      endpointURL: http://10.10.20.50:3900
+      s3Credentials:
+        accessKeyId:
+          key: ACCESS_KEY_ID
+          name: truenas-s3-creds
+        secretAccessKey:
+          key: SECRET_ACCESS_KEY
+          name: truenas-s3-creds
+        region:
+          key: REGION
+          name: truenas-s3-creds
 
 databases:
   - name: bifrost
