@@ -761,7 +761,7 @@
       "id": "monitoring-h24",
       "label": "Monitoring H24 (LXC 103 pve-fw)",
       "type": "LXC (Unprivileged)",
-      "status": "active",
+      "status": "standby",
       "host_node": "pve-fw",
       "vm_id": "103",
       "hostname": "monitoring",
@@ -779,7 +779,7 @@
           "subnet": "10.10.20.0/24",
           "vlan_tag": "20",
           "connected_to": "pve-fw vmbr1 (tag=20)",
-          "notes": "vmauth RO (:8427, Bearer Token) solo da mcp-host (10.10.20.10); scrape cAdvisor (:9180) su TrueNAS e mcp-host; dual-write verso vmsingle-internal (10.10.20.56:443)."
+          "notes": "In standby (stopped, onboot=0) dal 2026-12-30 post-cutover Fase 2 di k8s-elastic-h24-part1-pve-fw. VIP 10.10.20.12 (:8427 vmauth, :6000 Vector v2, :5514 syslog) ora servito H24 da MetalLB su talos-fw (monitoring-h24). Rootfs preservato per rollback fino a Fase 5."
         },
         {
           "interface": "eth1",
@@ -789,7 +789,7 @@
           "subnet": "10.10.10.0/24",
           "vlan_tag": "10",
           "connected_to": "pve-fw vmbr1 (tag=10)",
-          "notes": "Accesso L2 diretto alle API Proxmox (:8006) su pve-fw (10.10.10.31), pve1 (10.10.10.11) e pve2 (10.10.10.21) senza gateway."
+          "notes": "In standby (stopped, onboot=0) dal 2026-12-30. VIP 10.10.10.32 (:5514/udp syslog) ora servito H24 da MetalLB su talos-fw (ens19)."
         }
       ]
     },
@@ -899,11 +899,11 @@
       "aliases": [],
       "version": "Proxmox VE 9.3.1",
       "OS": "Debian 13 (Trixie)",
-      "hardware": "Intel Core i3-12100 (4C/8T), MSI PRO H610M-E DDR4, 16GB DDR4",
+      "hardware": "Intel Core i3-12100 (4C/8T), MSI PRO H610M-E DDR4, 32GB DDR4 (2x16GB Crucial CT16G4DFD824A.M16FE @ 2400 MT/s)",
       "nic_card": "Intel Ethernet Controller X710 for 10GbE SFP+ (quad port 8086:1572) - driver i40e",
       "management_ip": "192.168.100.2",
       "webui_port": 8006,
-      "notes": "Nodo Proxmox VE nel cluster HomeLab (con pve1 e pve2, quorum_votes=3 su 5 totali -> quorate da solo in ECO/OFF). Ospita VM 100 OPNsense 26.7, VM 101 mcp-host e CT 102 antigravity. OOB isolata su vmbr0/nic0; Corosync dual-ring knet: link0 primario VLAN 99 OOB (192.168.100.2) + link1 backup VLAN 10 10G (vmbr1.10 10.10.10.31/24). nic2 -> pve2 P1, nic3 -> TrueNAS backup, nic4 -> pve1 nic2 backup.",
+      "notes": "Nodo Proxmox VE nel cluster HomeLab (con pve1 e pve2, quorum_votes=3 su 5 totali -> quorate da solo in ECO/OFF). Ospita VM 100 OPNsense 26.7, VM 101 mcp-host, VM 104 talos-fw (Control Plane H24 K8s), CT 102 antigravity (standby) e CT 103 monitoring (standby). OOB isolata su vmbr0/nic0; Corosync dual-ring knet: link0 primario VLAN 99 OOB (192.168.100.2) + link1 backup VLAN 10 10G (vmbr1.10 10.10.10.31/24). nic2 -> pve2 P1, nic3 -> TrueNAS backup, nic4 -> pve1 nic2 backup.",
       "ports": [
         {
           "id": "nic0",
@@ -1091,7 +1091,7 @@
       "hardware": "64GB RAM, 2TB NVMe, Minisforum DRFXL (BIOS 1.09, PCIE1 forced Gen3, Above 4G Enabled, ASPM Disabled)",
       "nic_card": "Intel Ethernet Converged Network Adapter X710-DA4 (quad port 8086:1572, rev 02, NVM 9.59 0x80010710) - PCI 01:00.0..01:00.3 - driver i40e",
       "management_ip": "10.10.10.21",
-      "notes": "Hub 10G software vmbr1 (VLAN-aware 10,20, MTU 1500 + vmbr1.10 10.10.10.21/24, NO VLAN 100) + bridge storage dedicato vmbr50 (MTU 9000, enp1s0f2np2 + enp1s0f3np3 per 10.10.50.0/24). link-down-on-close=on persistito + pve2-drop-10g-links.service. Ospita talos-cp-02 (VM 2300), talos-cp-03 (VM 2301) e olilab-worker (VM 2400). Corosync dual-ring knet: link0 VLAN 99 OOB (192.168.100.21) + link1 VLAN 10 10G (10.10.10.21).",
+      "notes": "Hub 10G software vmbr1 (VLAN-aware 10,20, MTU 1500 + vmbr1.10 10.10.10.21/24, NO VLAN 100) + bridge storage dedicato vmbr50 (MTU 9000, enp1s0f2np2 + enp1s0f3np3 per 10.10.50.0/24). link-down-on-close=on persistito + pve2-drop-10g-links.service. Ospita talos-pve2 (VM 2300, Worker tier=full), talos-cp-03 (VM 2301, standby onboot=0) e olilab-worker (VM 2400). Corosync dual-ring knet: link0 VLAN 99 OOB (192.168.100.21) + link1 VLAN 10 10G (10.10.10.21).",
       "ports": [
         {
           "id": "P1",
@@ -1281,41 +1281,62 @@
       "notes": "External exit node. Secrets (UUID/Keys) stored in Ansible Vault."
     },
     {
-      "id": "talos-cp-01",
-      "label": "Talos Control Plane 01",
+      "id": "talos-fw",
+      "label": "Talos Control Plane H24 (pve-fw)",
+      "type": "VM",
+      "host_node": "pve-fw",
+      "vm_id": "104",
+      "ip": "10.10.20.140",
+      "aliases": [
+        "k0"
+      ],
+      "vip": "10.10.20.55",
+      "role": "Kubernetes Control Plane + H24 Infrastructure (tier=h24:NoSchedule)",
+      "os": "Talos Linux 1.13.5",
+      "resources": "4 vCPU host (cpuunits 1024) / 16 GB RAM (balloon=0)",
+      "network": "VLAN 20 (vmbr1 tag=20, ens18) + Server VLAN (vmbr1 tag=10, ens19: 10.10.10.140/24 no gw)",
+      "host_node_sticky": true,
+      "notes": "Unico Control Plane / etcd leader H24 (2026-12-30). Zero mount NFS. Ospita postgres-main-10 (Primary), Traefik (.56), Cert-Manager, OAuth2-Proxy, Homepage, monitoring-h24 (.12 / 10.10.10.32), VictoriaLogs 30d (local-sata-bulk 20GiB cap). Disks: scsi0 35G NVMe (OS/etcd), scsi1 60G NVMe (/var/mnt/postgres), scsi2 15G NVMe (/var/mnt/postgres-wal), scsi3 120G SATA (/var/mnt/sata-bulk)."
+    },
+    {
+      "id": "talos-pve1",
+      "label": "Talos Worker PVE1 (tier=full)",
       "type": "VM",
       "host_node": "pve1",
       "vm_id": "1300",
       "ip": "10.10.20.141",
       "mac": "bc:24:11:81:6a:19",
       "aliases": [
-        "k1"
+        "k1",
+        "talos-cp-01"
       ],
-      "vip": "10.10.20.55",
-      "role": "Kubernetes Control Plane",
-      "os": "Talos Linux 1.12.0",
-      "network": "VLAN 20 (vmbr1 tag=20, eth0) + Storage (vmbr50 MTU 9000, eth1)",
+      "role": "Kubernetes Worker (tier=full)",
+      "os": "Talos Linux 1.13.5",
+      "resources": "8 vCPU / 28 GB RAM",
+      "network": "VLAN 20 (vmbr1 tag=20, ens18) + Storage (vmbr50 MTU 9000, ens19)",
       "host_node_sticky": true,
+      "notes": "Riconvertito da Control Plane talos-cp-01 a Worker puro il 2026-12-30 (scsi1 /var/mnt/postgres preservato). Ospita standby postgres-main-11.",
       "storage_ip": "10.10.50.141",
       "storage_mac": "bc:24:11:c6:c8:87"
     },
     {
-      "id": "talos-cp-02",
-      "label": "Talos Control Plane 02",
+      "id": "talos-pve2",
+      "label": "Talos Worker PVE2 (tier=full)",
       "type": "VM",
       "host_node": "pve2",
       "vm_id": "2300",
       "ip": "10.10.20.142",
       "mac": "bc:24:11:77:40:fc",
       "aliases": [
-        "k2"
+        "k2",
+        "talos-cp-02"
       ],
-      "vip": "10.10.20.55",
-      "role": "Kubernetes Control Plane",
-      "os": "Talos Linux 1.12.0",
-      "network": "VLAN 20 (vmbr1 tag=20, eth0) + Storage (vmbr50 MTU 9000, eth1)",
+      "role": "Kubernetes Worker (tier=full)",
+      "os": "Talos Linux 1.13.5",
+      "resources": "8 vCPU / 56 GB RAM",
+      "network": "VLAN 20 (vmbr1 tag=20, ens18) + Storage (vmbr50 MTU 9000, ens19)",
       "host_node_sticky": true,
-      "notes": "Provides Local Storage for the 'postgres-main' cluster (CloudNativePG).",
+      "notes": "Riconvertito da Control Plane talos-cp-02 a Worker puro il 2026-12-30 (scsi1 /var/mnt/postgres preservato). Ospita standby postgres-main-12 e ragflow-infinity (pv-ragflow-infinity).",
       "storage_ip": "10.10.50.142",
       "storage_mac": "bc:24:11:68:ec:33"
     },
@@ -1339,8 +1360,9 @@
     },
     {
       "id": "talos-cp-03",
-      "label": "Talos Control Plane 03",
+      "label": "Talos Control Plane 03 (standby)",
       "type": "VM",
+      "status": "standby",
       "host_node": "pve2",
       "vm_id": "2301",
       "ip": "10.10.20.143",
@@ -1349,12 +1371,12 @@
         "k3"
       ],
       "vip": "10.10.20.55",
-      "role": "Kubernetes Control Plane (pure CP / etcd only)",
+      "role": "Kubernetes Control Plane (pure CP / etcd only - STANDBY)",
       "os": "Talos Linux 1.13.5",
-      "network": "VLAN 20 (vmbr1 tag=20, eth0) + Storage (vmbr50 MTU 9000, eth1)",
+      "network": "VLAN 20 (vmbr1 tag=20, ens18) + Storage (vmbr50 MTU 9000, ens19)",
       "host_node_sticky": true,
       "resources": "2 vCPU / 4 GB RAM (cpuunits 2048)",
-      "notes": "Control Plane puro con taint node-role.kubernetes.io/control-plane:NoSchedule. Migrato da pve3 (VM 3200) a pve2 (VM 2301, local-lvm-2tb) il 2026-12-20.",
+      "notes": "In standby (stopped, onboot=0, rimosso da etcd e K8s) dal 2026-12-30 durante Fase 1A di k8s-elastic-h24-part1-pve-fw. Disco preservato come paracadute rollback fino a Fase 5 (Parte 2).",
       "storage_ip": "10.10.50.143",
       "storage_mac": "bc:24:11:8e:7e:d5"
     },

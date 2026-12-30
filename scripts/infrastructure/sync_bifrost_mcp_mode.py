@@ -37,16 +37,16 @@ MCP_MODE_MATRIX: dict[str, list[str]] = {
         "gemini_deepsearch",
         "google_contacts",
         "executor_ro",
+        "kubernetes",
+        "talos",
+        "victorialogs_k8s",
+        "ragflow",
     ],
     "truenas": [
         "truenas",
         "arrstack",
     ],
-    "k8s": [
-        "kubernetes",
-        "talos",
-        "ragflow",
-    ],
+    "k8s": [],
 }
 
 ENABLED_GROUPS_BY_MODE: dict[str, set[str]] = {

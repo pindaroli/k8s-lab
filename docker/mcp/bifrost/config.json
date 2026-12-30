@@ -4,16 +4,26 @@
   "disable_onboarding": true,
   "config_store": {
     "enabled": true,
-    "type": "sqlite",
+    "type": "postgres",
     "config": {
-      "path": "/app/data/config.db"
+      "host": "10.10.20.57",
+      "port": "5432",
+      "user": "bifrost",
+      "password": "env.BIFROST_PG_PASSWORD",
+      "db_name": "bifrost",
+      "ssl_mode": "require"
     }
   },
   "logs_store": {
     "enabled": true,
-    "type": "sqlite",
+    "type": "postgres",
     "config": {
-      "path": "/app/logs/logs.db"
+      "host": "10.10.20.57",
+      "port": "5432",
+      "user": "bifrost",
+      "password": "env.BIFROST_PG_PASSWORD",
+      "db_name": "bifrost_logs",
+      "ssl_mode": "require"
     }
   },
   "client": {
@@ -254,7 +264,7 @@
       {
         "client_id": "victorialogs_k8s",
         "name": "victorialogs_k8s",
-        "description": "VictoriaLogs K8s cluster and centralized H24 logs (read-only LogSQL, FULL mode)",
+        "description": "VictoriaLogs centralized H24 logs (read-only LogSQL; available H24 in FULL, ECO, and OFF lab modes)",
         "connection_type": "http",
         "connection_string": "http://mcp-traefik:8100/vl-k8s/mcp",
         "auth_type": "none",

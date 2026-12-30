@@ -19,6 +19,16 @@ fullnameOverride: "vm"
 # ============================================================
 victoria-metrics-operator:
   enabled: true
+  nodeSelector:
+    kubernetes.io/hostname: talos-fw
+  tolerations:
+    - key: tier
+      operator: Equal
+      value: h24
+      effect: NoSchedule
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
   crds:
     plain: true
     cleanup:
@@ -102,11 +112,9 @@ vmsingle:
     replicaCount: 1
     extraArgs:
       dedup.minScrapeInterval: "30s"
-    # Toleration per permettere scheduling su control-plane nodes
-    tolerations:
-      - key: node-role.kubernetes.io/control-plane
-        operator: Exists
-        effect: NoSchedule
+    nodeSelector:
+      tier: full
+    tolerations: []
     storage:
       accessModes:
         - ReadWriteOnce
@@ -153,10 +161,9 @@ vmagent:
       limits:
         cpu: 500m
         memory: 512Mi
-    tolerations:
-      - key: node-role.kubernetes.io/control-plane
-        operator: Exists
-        effect: NoSchedule
+    nodeSelector:
+      tier: full
+    tolerations: []
 
 # ============================================================
 # VMALERT — motore di valutazione delle regole di alerting
@@ -176,10 +183,9 @@ vmalert:
       limits:
         cpu: 200m
         memory: 256Mi
-    tolerations:
-      - key: node-role.kubernetes.io/control-plane
-        operator: Exists
-        effect: NoSchedule
+    nodeSelector:
+      tier: full
+    tolerations: []
 
 # ============================================================
 # ALERTMANAGER — routing degli alert verso Telegram
@@ -195,12 +201,13 @@ alertmanager:
     image:
       tag: v0.28.1
     routePrefix: /
-    tolerations:
-      - key: node-role.kubernetes.io/control-plane
-        operator: Exists
-        effect: NoSchedule
+    secrets:
+      - alertmanager-telegram-secret
+    nodeSelector:
+      tier: full
+    tolerations: []
   useManagedConfig: false
-  # Configurazione Telegram (Fase 4): Notifiche attive
+  # Configurazione Telegram: token proiettato da Secret SOPS alertmanager-telegram-secret
   config:
     route:
       receiver: "telegram-homelab"
@@ -211,18 +218,10 @@ alertmanager:
     receivers:
       - name: "telegram-homelab"
         telegram_configs:
-          - bot_token: "6548622283:AAHUfcvGWfj8LBdd_V4420uctNCKk3-D_Xs"
+          - bot_token_file: /etc/alertmanager/secrets/alertmanager-telegram-secret/token
             chat_id: 554585346
             send_resolved: true
             message: '{{ template "telegram.default.message" . }}'
-      #     - bot_token: <TOKEN_DA_VAULT>
-      #       chat_id: <CHAT_ID_DA_VAULT>
-      #       send_resolved: true
-      #       message: |
-      #         🚨 *{{ .CommonLabels.alertname }}*
-      #         Severity: {{ .CommonLabels.severity }}
-      #         Namespace: {{ .CommonLabels.namespace }}
-      #         {{ range .Alerts }}{{ .Annotations.summary }}{{ end }}
 
 # ============================================================
 # GRAFANA — frontend dashboard
@@ -262,10 +261,9 @@ grafana:
     enabled: true
     storageClassName: csi-nfs-stripe-arr-conf
     size: 5Gi
-  tolerations:
-    - key: node-role.kubernetes.io/control-plane
-      operator: Exists
-      effect: NoSchedule
+  nodeSelector:
+    tier: full
+  tolerations: []
   resources:
     requests:
       cpu: 50m
@@ -291,6 +289,10 @@ prometheus-node-exporter:
     - --collector.filesystem.ignored-mount-points=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
     - --collector.filesystem.ignored-fs-types=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|erofs|sysfs|tracefs)$
   tolerations:
+    - key: tier
+      operator: Equal
+      value: h24
+      effect: NoSchedule
     - key: node-role.kubernetes.io/control-plane
       operator: Exists
       effect: NoSchedule
@@ -302,7 +304,13 @@ prometheus-node-exporter:
 # ============================================================
 kube-state-metrics:
   enabled: true
+  nodeSelector:
+    kubernetes.io/hostname: talos-fw
   tolerations:
+    - key: tier
+      operator: Equal
+      value: h24
+      effect: NoSchedule
     - key: node-role.kubernetes.io/control-plane
       operator: Exists
       effect: NoSchedule
@@ -362,9 +370,7 @@ kubeApiServer:
 kubeControllerManager:
   enabled: true
   endpoints:
-    - 10.10.20.141  # talos-cp-01
-    - 10.10.20.142  # talos-cp-02
-    - 10.10.20.143  # talos-cp-03
+    - 10.10.20.140  # talos-fw (single CP H24)
   service:
     enabled: true
     port: 10257
@@ -389,9 +395,7 @@ kubeControllerManager:
 kubeScheduler:
   enabled: true
   endpoints:
-    - 10.10.20.141  # talos-cp-01
-    - 10.10.20.142  # talos-cp-02
-    - 10.10.20.143  # talos-cp-03
+    - 10.10.20.140  # talos-fw (single CP H24)
   service:
     enabled: true
     port: 10259

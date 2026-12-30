@@ -34,7 +34,7 @@ ACTIVE_TRAEFIK_VIP_ALIAS_UUID = "017b37fd-9e4d-4337-b725-dc4e8bcc781a"
 
 TARGETS = {
     "full": {
-        "label": "FULL LAB (Kubernetes Compute + TrueNAS Storage)",
+        "label": "FULL LAB (Kubernetes H24 + Compute + TrueNAS Storage)",
         "active_traefik_vip": "10.10.20.56",
         "hosts": {
             "home-internal": "10.10.20.56",
@@ -44,23 +44,23 @@ TARGETS = {
         },
     },
     "eco": {
-        "label": "ECO LAB (TrueNAS SCALE Storage Only - K8s Dark)",
-        "active_traefik_vip": "10.10.20.50",
+        "label": "ECO LAB (TrueNAS Storage + K8s H24 on talos-fw)",
+        "active_traefik_vip": "10.10.20.56",
         "hosts": {
-            "home-internal": "10.10.20.50",
-            "jellyfin": "10.10.20.50",
-            "jellyfin-internal": "10.10.20.50",
+            "home-internal": "10.10.20.56",
+            "jellyfin": "10.10.20.56",
+            "jellyfin-internal": "10.10.20.56",
             "dozzle": "10.10.20.50",
         },
     },
     "off": {
-        "label": "OFF / RACK DARK (Mac Studio OrbStack Failover)",
-        "active_traefik_vip": "10.10.20.100",
+        "label": "OFF / RACK DARK (K8s H24 on talos-fw — zero OrbStack failover)",
+        "active_traefik_vip": "10.10.20.56",
         "hosts": {
-            "home-internal": "10.10.20.100",
-            "jellyfin": "10.10.20.100",
-            "jellyfin-internal": "10.10.20.100",
-            "dozzle": "10.10.20.100",
+            "home-internal": "10.10.20.56",
+            "jellyfin": "10.10.20.56",
+            "jellyfin-internal": "10.10.20.56",
+            "dozzle": "10.10.20.50",
         },
     },
 }

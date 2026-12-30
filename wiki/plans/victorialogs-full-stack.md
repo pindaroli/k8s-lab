@@ -4,7 +4,7 @@ type: plan
 status: active
 certified_for_ai: true
 created_at: "2026-12-29"
-last_updated: "2026-12-29"
+last_updated: "2026-12-30"
 tags:
   - "#plan"
   - "#monitoring"
@@ -197,7 +197,13 @@ L'osservabilità del homelab copre oggi le metriche H24 via VictoriaMetrics (`vm
 
 ---
 
-## 5. Fase 2 (Post-Upgrade `pve-fw` a 32 GB RAM — Opt-In)
+## 5. Fase 2 (Post-Upgrade `pve-fw` a 32 GB RAM — SUPERATA il 2026-12-30)
+
+> [!NOTE]
+> **Sezione Superata da `[[k8s-elastic-h24-part1-pve-fw]]` (`2026-12-30`)**
+> Con la migrazione dell'unico `VictoriaLogs 30d` (hard cap `20GiB`, PVC `25Gi` su `local-sata-bulk`) e del `vector-hub` (`monitoring-h24`) direttamente su `VM 104` (`talos-fw`) H24 in `OFF`/`ECO`/`FULL`, la topologia dual-write locale su `CT 103` e la seconda istanza MCP `victorialogs-h24` non sono più necessarie e `CT 103` è in `standby` (`onboot=0`). `victorialogs-k8s` (`victorialogs_k8s` in Bifrost gruppo `h24`) è ora interrogabile H24 in tutte le modalità.
+
+*Contenuto storico originale conservato per audit:*
 
 *Da eseguire **solo dopo** l'upgrade fisico della RAM di `pve-fw` da 16 GB a 32 GB.*
 

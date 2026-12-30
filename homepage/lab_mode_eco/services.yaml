@@ -1,33 +1,66 @@
-- "Failover Services (TrueNAS)":
+- "Core H24 (talos-fw)":
+    - Traefik Dashboard:
+        href: https://traefik-dash.pindaroli.org
+        description: Traefik reverse proxy dashboard (H24)
+        icon: traefik.png
+        siteMonitor: http://traefik-metrics.traefik.svc.cluster.local:9100/metrics
+    - VictoriaLogs:
+        href: https://vlogs-internal.pindaroli.org/select/vmui/
+        description: Centralized Logs K8s & H24 (local-sata-bulk)
+        icon: victorialogs.png
+        siteMonitor: http://vlogs.monitoring.svc.cluster.local:9428/health
+
+- "AI & Automation":
+    - Hermes Agent:
+        href: https://hermes-internal.pindaroli.org
+        description: LLM-based Kubernetes & Infra Agent (mcp-host VM 101)
+        icon: hermes.png
+        siteMonitor: http://10.10.20.10:9119/api/health
+    - Bifrost:
+        href: http://10.10.20.10:4000/
+        description: Go AI & MCP Gateway H24 (mcp-host VM 101)
+        icon: mdi-bridge
+        siteMonitor: http://10.10.20.10:4000/health
+    - Strata (Mac Studio):
+        href: http://10.10.20.100:8080
+        description: Strata Web UI — Qwen3.8-Flash-Next Q2_0 (Metal 64GB)
+        icon: mdi-brain
+        siteMonitor: http://10.10.20.100:8080/
+    - Antigravity (pve-fw):
+        href: https://antigravity.google.com
+        description: Antigravity Headless Remote Control — standby (LXC 102)
+        icon: sh-google-antigravity
+
+- "ECO Services (TrueNAS)":
     - Jellyfin:
-        href: http://10.10.20.50:8096
-        description: Media Server (Jellyfin 12 - TrueNAS Failover)
+        href: https://jellyfin-internal.pindaroli.org
+        description: Media Server (Jellyfin — TrueNAS ECO)
         icon: jellyfin.png
-        siteMonitor: http://10.10.20.50:8096/health
+        siteMonitor: http://jellyfin-external-svc.arr.svc.cluster.local:8096/health
     - MinimServer:
-        href: http://10.10.20.50:9790
-        description: Audio DLNA/UPnP library server
+        href: https://minimserver-internal.pindaroli.org
+        description: Audio DLNA/UPnP library server (Internal)
         icon: minimserver.png
-        siteMonitor: http://10.10.20.50:9790
+        siteMonitor: http://minimserver-external-svc.arr.svc.cluster.local:9790
     - qBittorrent:
-        href: http://10.10.20.50:8080
-        description: BitTorrent Downloader (TrueNAS Failover)
+        href: https://qbittorrent-internal.pindaroli.org
+        description: BitTorrent Downloader (TrueNAS ECO)
         icon: qbittorrent.png
-        siteMonitor: http://10.10.20.50:8080
+        siteMonitor: http://servarr-qbittorrent-web.arr.svc.cluster.local:8080
     - Prowlarr:
-        href: http://10.10.20.50:9696
-        description: Indexer Management (SQLite Failover)
+        href: https://prowlarr-internal.pindaroli.org
+        description: Indexer Management (TrueNAS ECO)
         icon: prowlarr.png
-        siteMonitor: http://10.10.20.50:9696/ping
+        siteMonitor: http://servarr-prowlarr.arr.svc.cluster.local:9696/ping
     - Bitmagnet:
         href: http://10.10.20.50:3333/webui/torrents
-        description: DHT Crawler & Torrent Indexer
+        description: DHT Crawler & Torrent Indexer (TrueNAS)
         icon: bitmagnet.png
         siteMonitor: http://10.10.20.50:3333/webui
 
 - "Infrastructure Hosts":
     - TrueNAS:
-        href: https://10.10.20.50:8443
+        href: https://nas-internal.pindaroli.org
         description: TrueNAS SCALE Bare Metal (Storage Engine)
         icon: https://www.svgrepo.com/show/331613/truenas.svg
         siteMonitor: https://10.10.20.50:8443
@@ -54,10 +87,10 @@
 
 - "Network Infrastructure":
     - OPNsense:
-        href: https://192.168.2.254
+        href: https://firewall-internal.pindaroli.org
         description: OPNsense Core Firewall & Router
         icon: opnsense.png
-        siteMonitor: https://192.168.2.254
+        siteMonitor: https://192.168.100.1
     - Switch Letto:
         href: http://192.168.2.2
         description: Switch 2.5G Bed Room (GT-ST024M)
@@ -94,24 +127,3 @@
               label: Corrente
               format: float
               suffix: " A"
-
-- "AI & Automation":
-    - Hermes Agent:
-        href: https://hermes-internal.pindaroli.org
-        description: LLM-based Kubernetes & Infra Agent (mcp-host VM 101)
-        icon: hermes.png
-        siteMonitor: http://10.10.20.10:9119/api/health
-    - Bifrost:
-        href: http://10.10.20.10:4000/
-        description: Go AI & MCP Gateway H24 (mcp-host VM 101)
-        icon: mdi-bridge
-        siteMonitor: http://10.10.20.10:4000/health
-    - Strata (Mac Studio):
-        href: http://10.10.20.100:8080
-        description: Strata Web UI — Qwen3.8-Flash-Next Q2_0 (Metal 64GB)
-        icon: mdi-brain
-        siteMonitor: http://10.10.20.100:8080/
-    - Antigravity (pve-fw):
-        href: https://antigravity.google.com
-        description: Antigravity Headless Remote Control — pve-fw-antigravity (LXC 102)
-        icon: sh-google-antigravity

@@ -1,0 +1,38 @@
+cluster:
+  name: postgres-main
+  instances: 2
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.1-system-trixie
+  storage:
+    size: 100Gi
+    storageClass: local-postgres
+  walStorage:
+    size: 10Gi
+    storageClass: local-postgres
+  minSyncReplicas: 0
+  maxSyncReplicas: 0
+  postgresql:
+    parameters: {}
+  monitoring:
+    enablePodMonitor: false
+  backup: {}
+  bootstrap:
+    initdb:
+      database: app
+      owner: app
+  managed:
+    roles: []
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    tolerations: []
+
+externalService:
+  enabled: true
+  name: postgres-main-external
+  annotations:
+    metallb.universe.tf/allow-shared-ip: "postgres-main"
+  loadBalancerIP: ""
+  port: 5432
+
+staticPersistentVolumes: []
+databases: []

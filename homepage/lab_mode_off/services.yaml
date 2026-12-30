@@ -1,5 +1,17 @@
 ---
-- AI & Agenti:
+- "Core H24 (talos-fw)":
+    - Traefik Dashboard:
+        href: https://traefik-dash.pindaroli.org
+        description: Traefik reverse proxy dashboard (H24)
+        icon: traefik.png
+        siteMonitor: http://traefik-metrics.traefik.svc.cluster.local:9100/metrics
+    - VictoriaLogs:
+        href: https://vlogs-internal.pindaroli.org/select/vmui/
+        description: Centralized Logs K8s & H24 (local-sata-bulk)
+        icon: victorialogs.png
+        siteMonitor: http://vlogs.monitoring.svc.cluster.local:9428/health
+
+- "AI & Agenti":
     - Hermes Agent:
         icon: hermes.png
         href: https://hermes-internal.pindaroli.org
@@ -18,30 +30,21 @@
     - Antigravity (pve-fw):
         icon: sh-google-antigravity
         href: https://antigravity.google.com
-        description: "Antigravity Headless Remote Control — pve-fw-antigravity (LXC 102)"
+        description: "Antigravity Headless Remote Control — standby (LXC 102)"
 
-- Infrastruttura & Routing:
-    - Dozzle:
-        icon: dozzle.png
-        href: http://dozzle.pindaroli.org:8888
-        description: "Realtime Container Log Viewer"
-        ping: http://dozzle:8080/healthcheck
-    - Traefik Console:
-        icon: traefik.png
-        href: http://10.10.20.100:8180/dashboard/
-        description: "Local Umbrella Gateway Console"
-        ping: http://traefik:8080/ping
+- "Infrastructure":
     - OPNsense:
         icon: opnsense.png
-        href: https://192.168.2.254
-        description: "Perimeter Router, Firewall & DNS Unbound"
+        href: https://firewall-internal.pindaroli.org
+        description: "OPNsense firewall & DNS Unbound (Internal)"
+        siteMonitor: https://192.168.100.1
     - PVE-FW:
         icon: proxmox.png
         href: https://192.168.100.2:8006
         description: "Proxmox VE Firewall Host (pve-fw OOB)"
         siteMonitor: https://192.168.100.2:8006
 
-- Network Infrastructure:
+- "Network Infrastructure":
     - Switch Letto:
         icon: mdi-switch
         href: http://192.168.2.2

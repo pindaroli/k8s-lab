@@ -6,7 +6,7 @@ type: pattern
 status: active
 certified_for_ai: true
 created_at: 2026-09-05
-last_updated: 2026-12-28
+last_updated: 2026-12-30
 in_use_by:
   - project: "k8s-lab"
     paths:
@@ -14,6 +14,11 @@ in_use_by:
       - "mcp-gateway/mcp-gateway-values.yaml"
       - "docker/mcp/registry-package/talos-mcp"
       - "secrets-sops/homelab-executor-tokens.enc.yaml"
+      - "secrets-sops/bifrost-secrets.enc.yaml"
+      - "secrets-sops/ragflow-ro-db-secrets.enc.yaml"
+      - "helm-charts/monitoring-h24"
+      - "helm-charts/postgres-cluster"
+      - "monitoring/vm-stack-values.yaml"
       - "docker/homelab-executor/entrypoint.sh"
       - "scripts/mcp/project_executor_secrets.sh"
       - "docker/mcp/docker-compose.yaml"

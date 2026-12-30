@@ -2,26 +2,28 @@
 image:
   tag: v3.8.3
 
-# High Availability Configuration
+# High Availability Configuration — pinned H24 to talos-fw (tier=h24)
 deployment:
-  kind: DaemonSet
+  kind: Deployment
+  replicas: 1
 
-# Pod Anti-Affinity for Node Distribution
-affinity:
-  podAntiAffinity:
-    preferredDuringSchedulingIgnoredDuringExecution:
-    - weight: 100
-      podAffinityTerm:
-        labelSelector:
-          matchExpressions:
-          - key: app.kubernetes.io/name
-            operator: In
-            values:
-            - traefik
-        topologyKey: kubernetes.io/hostname
+nodeSelector:
+  kubernetes.io/hostname: talos-fw
+
+tolerations:
+  - key: tier
+    operator: Equal
+    value: h24
+    effect: NoSchedule
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
 
 service:
+  annotations:
+    metallb.universe.tf/address-pool: h24-vip-pool
   spec:
+    loadBalancerIP: 10.10.20.56
     externalTrafficPolicy: Local
 
 # Configure Network Ports and EntryPoints

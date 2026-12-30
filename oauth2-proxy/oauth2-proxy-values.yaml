@@ -1,0 +1,16 @@
+nodeSelector:
+  kubernetes.io/hostname: talos-fw
+
+tolerations:
+  - key: tier
+    operator: Equal
+    value: h24
+    effect: NoSchedule
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
+
+allowedEmails:
+  - o.pindaro@gmail.com
+existingSecret: oauth2-proxy
+tlsSecretName: pindaroli-wildcard-tls

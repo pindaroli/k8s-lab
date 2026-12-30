@@ -36,6 +36,16 @@ spec:
         app.kubernetes.io/name: homepage-local
     spec:
       serviceAccountName: homepage-local
+      nodeSelector:
+        kubernetes.io/hostname: talos-fw
+      tolerations:
+        - key: tier
+          operator: Equal
+          value: h24
+          effect: NoSchedule
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
       automountServiceAccountToken: true
       dnsPolicy: ClusterFirst
       enableServiceLinks: true

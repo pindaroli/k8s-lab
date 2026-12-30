@@ -1,0 +1,106 @@
+{{- range .Values.staticPersistentVolumes }}
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ .name }}
+  labels:
+    {{- toYaml .labels | nindent 4 }}
+spec:
+  capacity:
+    storage: {{ .capacity }}
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: {{ .reclaimPolicy | default "Retain" }}
+  storageClassName: {{ .storageClassName }}
+  local:
+    path: {{ .localPath }}
+  {{- with .claimRef }}
+  claimRef:
+    namespace: {{ .namespace }}
+    name: {{ .name }}
+  {{- end }}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - {{ .hostname }}
+---
+{{- end }}
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ .Values.cluster.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  instances: {{ .Values.cluster.instances }}
+  imageName: {{ .Values.cluster.imageName }}
+  minSyncReplicas: {{ .Values.cluster.minSyncReplicas }}
+  maxSyncReplicas: {{ .Values.cluster.maxSyncReplicas }}
+  storage:
+    {{- toYaml .Values.cluster.storage | nindent 4 }}
+  walStorage:
+    {{- toYaml .Values.cluster.walStorage | nindent 4 }}
+  {{- with .Values.cluster.postgresql }}
+  postgresql:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  monitoring:
+    {{- toYaml .Values.cluster.monitoring | nindent 4 }}
+  {{- with .Values.cluster.backup }}
+  backup:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  bootstrap:
+    {{- toYaml .Values.cluster.bootstrap | nindent 4 }}
+  {{- with .Values.cluster.managed }}
+  managed:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  affinity:
+    {{- toYaml .Values.cluster.affinity | nindent 4 }}
+---
+{{- if .Values.externalService.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.externalService.name }}
+  namespace: {{ .Release.Namespace }}
+  {{- with .Values.externalService.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: LoadBalancer
+  {{- if .Values.externalService.loadBalancerIP }}
+  loadBalancerIP: {{ .Values.externalService.loadBalancerIP }}
+  {{- end }}
+  ports:
+    - name: postgres
+      port: {{ .Values.externalService.port }}
+      targetPort: {{ .Values.externalService.port }}
+      protocol: TCP
+  selector:
+    cnpg.io/cluster: {{ .Values.cluster.name }}
+    cnpg.io/instanceRole: primary
+{{- end }}
+{{- range .Values.databases }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: {{ .metadataName | default .name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  name: {{ .name }}
+  owner: {{ .owner }}
+  cluster:
+    name: {{ $.Values.cluster.name }}
+  {{- with .extensions }}
+  extensions:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- end }}

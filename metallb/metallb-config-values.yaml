@@ -1,0 +1,84 @@
+# Phase 2.1 multi-pool MetalLB configuration (zero overlapping CIDRs)
+ipAddressPools:
+  - name: h24-vip-pool
+    addresses:
+      - 10.10.20.56/32
+      - 10.10.20.57/32
+    autoAssign: false
+    avoidBuggyIPs: false
+  - name: workload-vip-pool
+    addresses:
+      - 10.10.20.58-10.10.20.60
+    autoAssign: true
+    avoidBuggyIPs: false
+  - name: monitoring-h24-v20-pool
+    addresses:
+      - 10.10.20.12/32
+    autoAssign: false
+    avoidBuggyIPs: false
+  - name: monitoring-h24-v10-pool
+    addresses:
+      - 10.10.10.32/32
+    autoAssign: false
+    avoidBuggyIPs: false
+  - name: tdarr-api-pool
+    addresses:
+      - 10.10.20.61/32
+    autoAssign: false
+    avoidBuggyIPs: false
+
+l2Advertisements:
+  - name: h24-vip-adv
+    ipAddressPools:
+      - h24-vip-pool
+    interfaces:
+      - ens18
+    nodeSelectors:
+      - matchExpressions:
+          - key: kubernetes.io/hostname
+            operator: In
+            values:
+              - talos-fw
+  - name: workload-vip-adv
+    ipAddressPools:
+      - workload-vip-pool
+    interfaces:
+      - ens18
+    nodeSelectors:
+      - matchExpressions:
+          - key: kubernetes.io/hostname
+            operator: In
+            values:
+              - talos-fw
+  - name: monitoring-h24-v20-adv
+    ipAddressPools:
+      - monitoring-h24-v20-pool
+    interfaces:
+      - ens18
+    nodeSelectors:
+      - matchExpressions:
+          - key: kubernetes.io/hostname
+            operator: In
+            values:
+              - talos-fw
+  - name: monitoring-h24-v10-adv
+    ipAddressPools:
+      - monitoring-h24-v10-pool
+    interfaces:
+      - ens19
+    nodeSelectors:
+      - matchExpressions:
+          - key: kubernetes.io/hostname
+            operator: In
+            values:
+              - talos-fw
+  - name: tdarr-api-adv
+    ipAddressPools:
+      - tdarr-api-pool
+    nodeSelectors:
+      - matchExpressions:
+          - key: kubernetes.io/hostname
+            operator: In
+            values:
+              - talos-pve1
+              - talos-pve2

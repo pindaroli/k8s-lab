@@ -1,0 +1,36 @@
+{{- range .Values.ipAddressPools }}
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  addresses:
+    {{- toYaml .addresses | nindent 4 }}
+  {{- if hasKey . "autoAssign" }}
+  autoAssign: {{ .autoAssign }}
+  {{- end }}
+  {{- if hasKey . "avoidBuggyIPs" }}
+  avoidBuggyIPs: {{ .avoidBuggyIPs }}
+  {{- end }}
+---
+{{- end }}
+{{- range .Values.l2Advertisements }}
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  ipAddressPools:
+    {{- toYaml .ipAddressPools | nindent 4 }}
+  {{- with .interfaces }}
+  interfaces:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- with .nodeSelectors }}
+  nodeSelectors:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+---
+{{- end }}

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Homelab a pieno regime: TrueNAS (con failback da OrbStack), Proxmox VE e K8s tutti attivi
+# Homelab a pieno regime: Core H24, TrueNAS, Proxmox VE e worker K8s tutti attivi
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -40,12 +40,12 @@ on_error() {
 trap 'on_error $LINENO' ERR
 
 echo "🚀 Avvio convergenza: ${PROCEDURE_NAME}..."
-echo "➡️  Stato Target: FULL LAB (TrueNAS + Failback da OrbStack + Proxmox VE + Kubernetes Talos ONLINE)"
+echo "➡️  Stato Target: FULL LAB (Core H24 + TrueNAS + Proxmox VE + worker Talos ONLINE)"
 echo "📄 Log di sessione: $LOG_FILE"
 echo ""
 
 if is_root_procedure; then
-    send_telegram "🚀 <b>Avvio ${PROCEDURE_NAME}</b>%0AConvergenza verso Full Homelab: Core Network -> TrueNAS -> Failback OrbStack -> PVE1/2 -> Talos Cluster..." "Homelab Mode"
+    send_telegram "🚀 <b>Avvio ${PROCEDURE_NAME}</b>%0AConvergenza verso Full Homelab: Core Network -> TrueNAS -> PVE1/2 -> Worker Talos -> DNS/Bifrost/Homepage FULL..." "Homelab Mode"
 fi
 
 # PRE-FLIGHT: CORE NETWORK OOB & FIREWALL H24 (pve-fw + OPNsense)
@@ -53,29 +53,29 @@ echo "▶️  [Pre-Flight] Esecuzione: ensure_core_network_on..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_core_network_on.yml
 
 # FASE 1: HARD GATE STORAGE TRUENAS BARE METAL
-echo "▶️  [Fase 1/4] Esecuzione: ensure_storage_on..."
+echo "▶️  [Fase 1/3] Esecuzione: ensure_storage_on..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_storage_on.yml
 
-# FASE 2: FAILBACK SERVIZI E DNS DA MAC STUDIO (ORBSTACK) A TRUENAS (10.10.20.50)
-echo "▶️  [Fase 2/4] Esecuzione: orbstack_failover.yml (deactivate target eco per boot senza 502)..."
-ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/orbstack_failover.yml -e failover_action=deactivate -e target_mode=eco
-
-# FASE 3: GATE LAYER COMPUTE (PROXMOX VE + TALOS KUBERNETES)
-echo "▶️  [Fase 3/4] Esecuzione: ensure_compute_on..."
+# FASE 2: GATE LAYER COMPUTE (PROXMOX VE + WORKER TALOS tier=full)
+echo "▶️  [Fase 2/3] Esecuzione: ensure_compute_on..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_compute_on.yml
 
-# FASE 4: SWITCH DNS FULL
-echo "🌐 [Fase 4/4] Commutazione backend Traefik e DNS Unbound -> FULL (K8s Ingress 10.10.20.56)..."
-ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/orbstack_failover.yml -e failover_action=set_backend -e target_mode=full
+# FASE 3: ALLINEAMENTO DNS FULL (VIP H24 10.10.20.56)
+echo "🌐 [Fase 3/3] Allineamento DNS Unbound -> FULL (K8s Ingress 10.10.20.56)..."
+python3 "${SCRIPT_DIR}/../network/switch_failover_dns.py" --target full
 
 # SYNC BIFROST MCP GATEWAY -> FULL
 echo "🔌 [Bifrost MCP] Sincronizzazione server MCP attivi -> FULL..."
 python3 "${SCRIPT_DIR}/sync_bifrost_mcp_mode.py" --mode full
 
+# SYNC HOMEPAGE K8S H24 -> FULL
+echo "🏠 [Homepage] Sincronizzazione dashboard homepage-local -> FULL..."
+"${SCRIPT_DIR}/sync_homepage_mode.sh" --mode full
+
 # NOTIFICA FINALE RIASSUNTIVA DI SUCCESSO
 if is_root_procedure; then
     send_telegram "🎉 <b>${PROCEDURE_NAME} Completato!</b>%0AIntero Homelab pienamente operativo: pve-fw/OPNsense, TrueNAS, Proxmox VE (pve2 Hub 10G) e Kubernetes online al 100%." "Homelab Mode"
-    stop_table="<tr><td><b>Modalità:</b></td><td>FULL LAB (100% Gates Superati)</td></tr><tr><td><b>Core Firewall (pve-fw):</b></td><td>ONLINE (192.168.100.2 + OPNsense 192.168.100.1 + VM 101 MCP/Bifrost/Hermes 10.10.20.10)</td></tr><tr><td><b>Rete 10G Core:</b></td><td>pve2 Hub 10G (X710-DA4 NVM 9.59) + failover active-backup su pve-fw</td></tr><tr><td><b>Storage TrueNAS:</b></td><td>ONLINE (Pool stripe &amp; oliraid sani, DNS -&gt; 10.10.20.50)</td></tr><tr><td><b>Failover OrbStack:</b></td><td>STANDBY (Container locali spenti)</td></tr><tr><td><b>Hypervisor PVE:</b></td><td>ONLINE (pve1, pve2; pve-fw H24)</td></tr><tr><td><b>Talos Cluster:</b></td><td>READY &amp; UNCORDONATI (cp-01, cp-02, cp-03)</td></tr><tr><td><b>Ingress VIP:</b></td><td>ONLINE (https://10.10.20.56)</td></tr>"
+    stop_table="<tr><td><b>Modalità:</b></td><td>FULL LAB (100% Gates Superati)</td></tr><tr><td><b>Core H24 (pve-fw):</b></td><td>ONLINE (OPNsense, VM 101 MCP/Bifrost/Hermes, talos-fw K8s/CNPG/Traefik/VLogs/VM-H24)</td></tr><tr><td><b>Rete 10G Core:</b></td><td>pve2 Hub 10G (X710-DA4 NVM 9.59) + failover active-backup su pve-fw</td></tr><tr><td><b>Storage TrueNAS:</b></td><td>ONLINE (Pool stripe &amp; oliraid sani, DNS -&gt; 10.10.20.50)</td></tr><tr><td><b>Hypervisor PVE:</b></td><td>ONLINE (pve1, pve2; pve-fw H24)</td></tr><tr><td><b>Talos Cluster:</b></td><td>READY &amp; UNCORDONATI (talos-fw, talos-pve1, talos-pve2)</td></tr><tr><td><b>Ingress VIP:</b></td><td>ONLINE (https://10.10.20.56)</td></tr>"
     stop_html="$(build_html_email_template "🎉" "Completato: ${PROCEDURE_NAME}" "Homelab Mode Orchestration" "SUCCESSO" "#10b981" "$stop_table")"
     send_summary_email "$DEFAULT_EMAIL_RECIPIENT" "✅ [SUCCESS] ${PROCEDURE_NAME}" "$stop_html" "${PROCEDURE_NAME} completato con successo"
     complete_procedure_scope

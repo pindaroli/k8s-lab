@@ -1,0 +1,538 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: monitoring-h24-config
+  namespace: {{ .Release.Namespace }}
+data:
+  scrape.yml: |-
+    global:
+      scrape_interval: 30s
+      scrape_timeout: 10s
+      external_labels:
+        source: docker-h24
+        collector: talos-fw-h24
+
+    scrape_configs:
+      - job_name: cadvisor-truenas
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["10.10.20.50:9180"]
+            labels:
+              host: truenas
+              source: docker-h24
+        relabel_configs:
+          - target_label: host
+            replacement: truenas
+          - target_label: source
+            replacement: docker-h24
+
+      - job_name: node-exporter-truenas
+        metrics_path: /node-metrics
+        static_configs:
+          - targets: ["10.10.20.50:9180"]
+            labels:
+              host: truenas
+              source: docker-h24
+        relabel_configs:
+          - target_label: host
+            replacement: truenas
+          - target_label: source
+            replacement: docker-h24
+
+      - job_name: cadvisor-mcp-host
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["10.10.20.10:9180"]
+            labels:
+              host: mcp-host
+              source: docker-h24
+        relabel_configs:
+          - target_label: host
+            replacement: mcp-host
+          - target_label: source
+            replacement: docker-h24
+
+      - job_name: pve-cluster
+        metrics_path: /pve
+        params:
+          module: [default]
+          cluster: ["1"]
+          node: ["0"]
+        static_configs:
+          - targets: ["pve-fw.pindaroli.org"]
+        relabel_configs:
+          - source_labels: [__address__]
+            target_label: __param_target
+          - source_labels: [__param_target]
+            target_label: instance
+          - target_label: __address__
+            replacement: 127.0.0.1:9221
+
+      - job_name: pve-nodes
+        metrics_path: /pve
+        params:
+          module: [default]
+          cluster: ["0"]
+          node: ["1"]
+        static_configs:
+          - targets:
+              - "pve-fw.pindaroli.org"
+              - "pve1.pindaroli.org"
+              - "pve2.pindaroli.org"
+        relabel_configs:
+          - source_labels: [__address__]
+            target_label: __param_target
+          - source_labels: [__param_target]
+            target_label: instance
+          - target_label: __address__
+            replacement: 127.0.0.1:9221
+
+      - job_name: vmagent-self
+        static_configs:
+          - targets: ["127.0.0.1:8429"]
+
+      - job_name: vmsingle-self
+        static_configs:
+          - targets: ["127.0.0.1:8428"]
+
+  vector.yaml: |-
+    data_dir: /vector-data-dir
+
+    api:
+      enabled: true
+      address: 0.0.0.0:8686
+
+    sources:
+      spokes_vector:
+        type: vector
+        address: "0.0.0.0:6000"
+        version: "2"
+
+      syslog_udp:
+        type: syslog
+        address: "0.0.0.0:5514"
+        mode: udp
+
+    transforms:
+      classify_syslog:
+        type: remap
+        inputs:
+          - syslog_udp
+        source: |
+          src_ip = string(.source_ip) ?? ""
+          hn = downcase(string(.hostname) ?? "")
+          app = downcase(string(.appname) ?? "system")
+          if src_ip == "10.10.20.1" || contains(hn, "opnsense") || contains(hn, "firewall") {
+            .source = "opnsense"
+            .host = "opnsense"
+          } else if src_ip == "10.10.20.50" || contains(hn, "truenas") {
+            .source = "truenas-host"
+            .host = "truenas"
+          } else if src_ip == "10.10.10.31" || contains(hn, "pve-fw") {
+            .source = "proxmox"
+            .host = "pve-fw"
+          } else if src_ip == "10.10.10.11" || contains(hn, "pve1") {
+            .source = "proxmox"
+            .host = "pve1"
+          } else if src_ip == "10.10.10.21" || contains(hn, "pve2") {
+            .source = "proxmox"
+            .host = "pve2"
+          } else {
+            .source = "syslog"
+            .host = if hn != "" { hn } else { src_ip }
+          }
+          .service = app
+          .message = string(.message) ?? ""
+          if .source == "opnsense" && .service == "devd" {
+            if (string(.severity) ?? "") == "debug" || contains(.message, "device=cd0") {
+              abort
+            }
+          }
+          .timestamp = if is_timestamp(.timestamp) {
+            format_timestamp!(.timestamp, format: "%+")
+          } else {
+            format_timestamp!(now(), format: "%+")
+          }
+
+      route_syslog:
+        type: route
+        inputs:
+          - classify_syslog
+        reroute_unmatched: true
+        route:
+          opnsense_filterlog: '.source == "opnsense" && .service == "filterlog"'
+
+      opnsense_filterlog_parse:
+        type: remap
+        inputs:
+          - route_syslog.opnsense_filterlog
+        source: |
+          msg_str = string(.message) ?? ""
+          parts = split(msg_str, ",")
+          if length(parts) >= 9 {
+            .iface = string(parts[4]) ?? ""
+            .reason = string(parts[5]) ?? ""
+            .action = string(parts[6]) ?? ""
+            .direction = string(parts[7]) ?? ""
+            ipver = string(parts[8]) ?? ""
+            if ipver == "4" && length(parts) >= 20 {
+              .proto = downcase(string(parts[16]) ?? "")
+              .src_ip = string(parts[18]) ?? ""
+              .dst_ip = string(parts[19]) ?? ""
+              if length(parts) >= 22 {
+                .src_port = string(parts[20]) ?? ""
+                .dst_port = string(parts[21]) ?? ""
+              }
+            } else if ipver == "6" && length(parts) >= 17 {
+              .proto = downcase(string(parts[12]) ?? "")
+              .src_ip = string(parts[15]) ?? ""
+              .dst_ip = string(parts[16]) ?? ""
+              if length(parts) >= 19 {
+                .src_port = string(parts[17]) ?? ""
+                .dst_port = string(parts[18]) ?? ""
+              }
+            }
+          }
+          dst = string(.dst_ip) ?? ""
+          src = string(.src_ip) ?? ""
+          proto = string(.proto) ?? ""
+          dp = string(.dst_port) ?? ""
+          sp = string(.src_port) ?? ""
+          is_noise = false
+          if dst != "" {
+            if (ip_cidr_contains("224.0.0.0/4", dst) ?? false) ||
+               dst == "255.255.255.255" ||
+               (ip_cidr_contains("ff00::/8", dst) ?? false) ||
+               (ip_cidr_contains("fe80::/10", dst) ?? false) {
+              is_noise = true
+            }
+          }
+          if src != "" && (ip_cidr_contains("fe80::/10", src) ?? false) {
+            is_noise = true
+          }
+          if proto == "igmp" || dp == "137" || dp == "138" || dp == "546" || dp == "547" || sp == "546" || sp == "547" {
+            is_noise = true
+          }
+          if is_noise {
+            abort
+          }
+
+      route_filterlog:
+        type: route
+        inputs:
+          - opnsense_filterlog_parse
+        reroute_unmatched: true
+        route:
+          wan_inbound_block: '.iface == "vtnet1" && .action == "block" && .direction == "in"'
+
+      wan_block_throttle:
+        type: throttle
+        inputs:
+          - route_filterlog.wan_inbound_block
+        threshold: 60
+        window_secs: 60
+        key_field: "src_ip"
+
+      normalize_all:
+        type: remap
+        inputs:
+          - spokes_vector
+          - route_syslog._unmatched
+          - route_filterlog._unmatched
+          - wan_block_throttle
+        source: |
+          .source = string(.source) ?? "unknown"
+          .host = string(.host) ?? "unknown"
+          .service = string(.service) ?? "system"
+          .message = string(.message) ?? ""
+          .timestamp = if is_timestamp(.timestamp) {
+            format_timestamp!(.timestamp, format: "%+")
+          } else {
+            string(.timestamp) ?? format_timestamp!(now(), format: "%+")
+          }
+
+    sinks:
+      vlogs_k8s:
+        type: http
+        inputs:
+          - normalize_all
+        uri: {{ .Values.vlogsUrl | quote }}
+        compression: gzip
+        encoding:
+          codec: json
+        framing:
+          method: newline_delimited
+        batch:
+          max_bytes: 1048576
+          timeout_secs: 2
+        request:
+          rate_limit_num: 50
+          rate_limit_duration_secs: 1
+          headers:
+            VL-Time-Field: "timestamp"
+            VL-Msg-Field: "message"
+            VL-Stream-Fields: "source,host,service"
+        buffer:
+          type: disk
+          max_size: 1073741824
+          when_full: drop_newest
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: monitoring-h24-data
+  namespace: {{ .Release.Namespace }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: {{ .Values.storage.storageClassName }}
+  resources:
+    requests:
+      storage: {{ .Values.storage.size }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: monitoring-h24
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: monitoring-h24
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: monitoring-h24
+  template:
+    metadata:
+      labels:
+        app: monitoring-h24
+    spec:
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.hostAliases }}
+      hostAliases:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: vmsingle-h24
+          image: {{ .Values.images.vmsingle }}
+          args:
+            - "-httpListenAddr=0.0.0.0:8428"
+            - "-storageDataPath=/storage"
+            - "-retentionPeriod={{ .Values.retentionPeriod }}"
+            - "-memory.allowedBytes=320MB"
+            - "-search.maxQueryDuration=10s"
+            - "-search.maxSamplesPerQuery=5000000"
+            - "-search.maxUniqueTimeseries=10000"
+            - "-search.maxConcurrentRequests=4"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 480Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8428
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /storage
+              subPath: vmsingle-h24
+
+        - name: vmauth-h24
+          image: {{ .Values.images.vmauth }}
+          args:
+            - "-httpListenAddr=0.0.0.0:8427"
+            - "-auth.config=/etc/vmauth/auth.yml"
+            - "-memory.allowedBytes=32MB"
+          ports:
+            - name: vmauth
+              containerPort: 8427
+              protocol: TCP
+          resources:
+            requests:
+              cpu: 10m
+              memory: 24Mi
+            limits:
+              cpu: 200m
+              memory: 64Mi
+          volumeMounts:
+            - name: secrets
+              mountPath: /etc/vmauth/auth.yml
+              subPath: auth.yml
+              readOnly: true
+
+        - name: pve-exporter-h24
+          image: {{ .Values.images.pveExporter }}
+          args:
+            - "--config.file=/etc/pve-exporter/pve.yml"
+            - "--web.listen-address=127.0.0.1:9221"
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: secrets
+              mountPath: /etc/pve-exporter/pve.yml
+              subPath: pve.yml
+              readOnly: true
+            - name: secrets
+              mountPath: /etc/pve-exporter/pve-root-ca.pem
+              subPath: pve-root-ca.pem
+              readOnly: true
+
+        - name: vmagent-h24
+          image: {{ .Values.images.vmagent }}
+          args:
+            - "-httpListenAddr=127.0.0.1:8429"
+            - "-promscrape.config=/etc/vmagent/scrape.yml"
+            - "-memory.allowedBytes=128MB"
+            - "-remoteWrite.tmpDataPath=/buffer"
+            - "-remoteWrite.maxDiskUsagePerURL=2GB"
+            - "-remoteWrite.queues=2"
+            - "-remoteWrite.rateLimit=2097152"
+            - "-remoteWrite.url=http://127.0.0.1:8428/api/v1/write"
+            - "-remoteWrite.url={{ .Values.vmsingleFullUrl }}"
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 300m
+              memory: 192Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/vmagent/scrape.yml
+              subPath: scrape.yml
+              readOnly: true
+            - name: data
+              mountPath: /buffer
+              subPath: vmagent-buffer
+
+        - name: vector-hub
+          image: {{ .Values.images.vector }}
+          args:
+            - "--config"
+            - "/etc/vector/vector.yaml"
+          env:
+            - name: VECTOR_THREADS
+              value: "1"
+          ports:
+            - name: vector-v2
+              containerPort: 6000
+              protocol: TCP
+            - name: syslog-udp
+              containerPort: 5514
+              protocol: UDP
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8686
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          volumeMounts:
+            - name: config
+              mountPath: /etc/vector/vector.yaml
+              subPath: vector.yaml
+              readOnly: true
+            - name: data
+              mountPath: /vector-data-dir
+              subPath: vector-buffer
+
+      volumes:
+        - name: config
+          configMap:
+            name: monitoring-h24-config
+        - name: secrets
+          secret:
+            secretName: {{ .Values.secretName }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: monitoring-h24-data
+{{- if .Values.enableLoadBalancers }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vmauth-h24-lb
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    metallb.universe.tf/address-pool: {{ .Values.loadBalancers.v20Pool }}
+    metallb.universe.tf/allow-shared-ip: {{ .Values.loadBalancers.v20SharedKey | quote }}
+spec:
+  type: LoadBalancer
+  loadBalancerIP: {{ .Values.loadBalancers.v20IP }}
+  externalTrafficPolicy: Local
+  ports:
+    - name: vmauth
+      port: 8427
+      targetPort: 8427
+      protocol: TCP
+  selector:
+    app: monitoring-h24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vector-hub-v20-lb
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    metallb.universe.tf/address-pool: {{ .Values.loadBalancers.v20Pool }}
+    metallb.universe.tf/allow-shared-ip: {{ .Values.loadBalancers.v20SharedKey | quote }}
+spec:
+  type: LoadBalancer
+  loadBalancerIP: {{ .Values.loadBalancers.v20IP }}
+  externalTrafficPolicy: Local
+  ports:
+    - name: vector-v2
+      port: 6000
+      targetPort: 6000
+      protocol: TCP
+    - name: syslog-udp
+      port: 5514
+      targetPort: 5514
+      protocol: UDP
+  selector:
+    app: monitoring-h24
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vector-hub-v10-lb
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    metallb.universe.tf/address-pool: {{ .Values.loadBalancers.v10Pool }}
+spec:
+  type: LoadBalancer
+  loadBalancerIP: {{ .Values.loadBalancers.v10IP }}
+  externalTrafficPolicy: Local
+  ports:
+    - name: syslog-udp
+      port: 5514
+      targetPort: 5514
+      protocol: UDP
+  selector:
+    app: monitoring-h24
+{{- end }}

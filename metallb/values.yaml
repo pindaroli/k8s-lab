@@ -1,10 +1,12 @@
 # MetalLB Helm values with enhanced security context for ARP responder operations
-# Use with: helm install metallb metallb/metallb -n metallb-system -f values.yaml
+# Use with: helm upgrade --install metallb metallb/metallb -n metallb-system -f metallb/values.yaml --version 0.15.3
 
 speaker:
-  # Note: The Helm chart doesn't support container-level security context via values
-  # Apply metallb-speaker-security.yaml after Helm installation to fix ARP permissions
   tolerations:
+    - key: tier
+      operator: Equal
+      value: h24
+      effect: NoSchedule
     - key: node-role.kubernetes.io/master
       operator: Exists
       effect: NoSchedule
@@ -22,6 +24,16 @@ speaker:
     allowPrivilegeEscalation: true
 
 controller:
+  nodeSelector:
+    kubernetes.io/hostname: talos-fw
+  tolerations:
+    - key: tier
+      operator: Equal
+      value: h24
+      effect: NoSchedule
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
   securityContext:
     runAsNonRoot: true
     runAsUser: 65534

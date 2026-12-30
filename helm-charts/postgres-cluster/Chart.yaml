@@ -1,0 +1,6 @@
+apiVersion: v2
+name: postgres-cluster
+description: Project Chart for CloudNativePG postgres-main cluster, external VIP Service, static WAL PV, and managed databases/roles (Helm-First)
+type: application
+version: 0.1.0
+appVersion: "18.1"

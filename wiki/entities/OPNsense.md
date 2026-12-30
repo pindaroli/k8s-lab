@@ -70,7 +70,7 @@ La documentazione ufficiale di OPNsense allineata alla versione in esecuzione ne
 
 ## 7. Piattaforma Hardware & Virtualizzazione (VM `100` su `pve-fw`)
 - **Host Proxmox Stand-Alone (`[[PVE_FW]]`, `192.168.100.2`)** *(dalla migrazione [[opnsense-proxmox-x710-migration]])*:
-  - **CPU**: Intel Core i3-12100 (4C/8T Alder Lake), MSI PRO H610M-E DDR4, 16 GB DDR4, NVMe 476.9 GB (`ext4` LVM-thin).
+  - **CPU**: Intel Core i3-12100 (4C/8T Alder Lake), MSI PRO H610M-E DDR4, 32 GB DDR4 (2×16 GB Crucial @ 2400 MT/s), NVMe 476.9 GB (`ext4` LVM-thin).
   - **NIC 10G Quad SFP+**: **Intel X710-DA4 (`8086:1572`, driver Linux `i40e`)** su `vmbr1` VLAN-aware:
     - `nic1` → Horaco P9 (Trunk VLAN `1, 10, 20, 30, 99` + Eolo WAN `100`).
     - `nic2` → Extreme P9 (Trunk VLAN `1, 10, 20, 30, 99`, NO `100`).

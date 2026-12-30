@@ -1,10 +1,10 @@
 ---
 title: "Piano Parte 1: Architettura Kubernetes Elastica H24 — Control Plane, Ingress, Observability e Bonifica SQLite su pve-fw"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-12-29
-last_updated: 2026-12-29
+last_updated: 2026-12-30
 tags:
   - "#plan"
   - "#core"
@@ -624,7 +624,15 @@ Solo al superamento del **Gate Bloccante Fase 3**:
 ---
 
 ## 💾 Stato di Ripristino (AI Save-State)
-- **Fase Attiva**: Pianificazione Parte 1 completata e validata post Red-Team (`status: active`) — **Nessuna modifica eseguita sui sistemi live**
-- **Ultima Azione Completata**: Revisione Red-Team completata e tutte le correzioni P0/P1/P2 (PV statico WAL, CoreDNS live patch, MetalLB H24 in 1B + `allow-shared-ip`, Helm Adoption, `cnpg destroy`, `ensure_compute_off` idempotente + Primary check, `ECO` endpoints `prowlarr`/`qbittorrent`, `18.1-standard-trixie` + `bifrost`/`bifrost_logs` con `port` stringa) integrate in `wiki/plans/k8s-elastic-h24-part1-pve-fw.md`
-- **Prossimo Passo Operativo**: Montaggio fisico 32 GB RAM su `pve-fw`, esecuzione `python3 scripts/wiki/build_wiki_context.py` prima del commit del piano, quindi avvio Fase 0
-- **Blocchi/Decisioni Pendenti**: Nessuno — pronto per esecuzione Fase 0 post-upgrade RAM `pve-fw`
+- **Fase Attiva**: **ARCHIVIATO — Parte 1 (`0` → `1A` → `1B` → `2` → `3` → `§5`) COMPLETATA E CHIUSA (`2026-12-30`)**. Tutti i Gate (`0`, `1A`, `1B`, `2`, `3`) `PASS`. Lab in modalità **`ECO`** (Core H24 su `pve-fw`/`talos-fw`, TrueNAS online, worker K8s e `pve1`/`pve2` spenti).
+- **Fatti Live Rilevati e Consolidati**:
+  - Interfacce NIC Q35/Talos `v1.13.5` su tutte e 3 le VM: **`ens18`** (VLAN 20) e **`ens19`** (VLAN 10 su `talos-fw`; VLAN 50 MTU 9000 su `talos-pve1`/`talos-pve2`).
+  - `postgres-main` (`ghcr.io/cloudnative-pg/postgresql:18.1-standard-trixie`, `pgvector 0.8.1`, `unaccent 1.1`): Primary **`postgres-main-10`** (`talos-fw`, PV statico WAL `pv-postgres-main-10-wal` su `/var/mnt/postgres-wal`, Barman S3 `http://10.10.20.50:3900`), standbys **`postgres-main-11`** (`talos-pve1`) e **`postgres-main-12`** (`talos-pve2`).
+  - `ragflow-infinity`: PV storico riagganciato via Helm `local-storage` `0.1.1` (`pv-ragflow-infinity` su `talos-pve2`, dati intatti).
+  - `ragflow-snapshot-exporter:1.2.0` (`--target-mode=postgres`, fix binario `pgx/v5 CopyFrom` in commit `700daaa`): **`Parity gate PASSED (postgres): datasets=5 documents=722 chunks=6340 vec=6340 elapsed=14.275s`**, `ragflow_reader` verificato RO (`SELECT=t, INSERT/DELETE/TRUNCATE=f`).
+  - `ragflow-mcp:1.2.0` su `VM 101`: `list_datasets` `11.8ms`, `hybrid` `302.7ms`, `tsvector_fallback` `6.5ms` (`< 50ms`) in `OFF` reale; Bifrost `75` tabelle (`bifrost`) + `18` tabelle (`bifrost_logs`, `mcp_tool_logs=1` live).
+  - **Immagini GHCR `1.2.0` Pubblicate & Verificate**: `ghcr.io/pindaroli/ragflow-snapshot-exporter:1.2.0` / `:sha-700daaa` (`sha256:0df627d3b3bf95de6d4cd0b2ffb061630a4ed05fea21ce047687016c47813493`) e `ghcr.io/pindaroli/ragflow-mcp:1.2.0` / `:sha-7ded30b` (`sha256:0dfd641c9f719fd55d0e4bfb7b89520367b82f98a457af1aa0634263120d497d`) pubblicate via push manuale causa ritardo scheduler GitHub Actions del `2026-12-30`.
+  - **Homepage Mode-Aware (`homepage-local`)**: profili `lab_mode_off` e `lab_mode_eco` allineati all'architettura H24 + overlay Kustomize `homepage/overlays/{full,eco,off}` + `scripts/infrastructure/sync_homepage_mode.sh` integrato in `lab_mode_{off,eco,full}.sh`.
+  - **Discrepanza RAM annotata (da monitorare in Parte 2)**: `pve-fw` `MemAvailable ≈ 6145–6459 MiB` (`SwapUsed = 0 MiB`) contro target iniziale `≥ 12000 MiB` (`VM 104` allocata `16 GiB`, RSS ~10.4 GiB con ~6–12 GiB liberi nel guest).
+- **Paracadute Rollback Preservati (Intatti fino a Fase 5 di Parte 2)**: `VM 2301` (`onboot=0`), snapshot Proxmox `pre-worker` su `VM 1300`/`2300`, `CT 103` (`onboot=0`), PV NFS `pvc-866bcdd9-58ca-4702-910e-36ece63efefe` (`stripe/k8s-victorialogs`), `config.db.bak` e `ragflow.db.bak`/`.prev` su `VM 101`, `/opt/mcp-fleet/.env.bak-pre-pg`, `talos-config/backups/*`.
+- **Prossimo Passo Operativo**: Avvio pianificazione/esecuzione Parte 2 (`[[k8s-elastic-h24-part2-truenas-eco]]`).

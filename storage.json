@@ -95,7 +95,7 @@
       "k8s_victorialogs": {
         "path": "/mnt/stripe/k8s-victorialogs",
         "dataset": "stripe/k8s-victorialogs",
-        "description": "NFS PVC for VictoriaLogs single-node K8s (recordsize=128K, atime=off, compression=lz4, refquota=25G, excluded from snapshots & replication)",
+        "description": "LEGACY/STANDBY dal 2026-12-30 (mantenuto come paracadute rollback fino a Fase 5): VictoriaLogs 30d unico ora risiede su talos-fw local-sata-bulk (/var/mnt/sata-bulk, cap 20GiB, zero NFS). Ex-NFS PVC (recordsize=128K, atime=off, compression=lz4, refquota=25G, excluded from snapshots & replication)",
         "protocol": "nfs",
         "mount_options": [
           "nfsvers=4.1",
@@ -196,5 +196,30 @@
       }
     },
     "k8s_storage_mtu": 9000
+  },
+  "pve_fw_local": {
+    "host": "pve-fw",
+    "zfs_arc_max_bytes": 2147483648,
+    "pools": {
+      "zfs-nvme": {
+        "storage_id": "local-zfs-nvme",
+        "blocksize": "16k",
+        "compression": "lz4",
+        "vm_104_talos_fw": {
+          "scsi0": "35G (Talos OS, STATE, etcd)",
+          "scsi1": "60G (/var/mnt/postgres -> local-postgres PGDATA postgres-main-10)",
+          "scsi2": "15G (/var/mnt/postgres-wal -> static PV pv-postgres-main-10-wal)"
+        }
+      },
+      "zfs-sata": {
+        "storage_id": "local-zfs-sata",
+        "blocksize": "64k",
+        "compression": "lz4",
+        "vm_104_talos_fw": {
+          "scsi3": "120G (/var/mnt/sata-bulk -> local-sata-bulk: monitoring-h24 14d + VictoriaLogs 30d cap 20GiB + Vector Hub)"
+        },
+        "vzdump_storage": "local-sata-dump (/zfs-sata/vzdump: backup VM 101 + etcd hourly snapshots retention 72)"
+      }
+    }
   }
 }

@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../k8s/internal-deploy.yaml
+
+configMapGenerator:
+  - name: homepage-local
+    namespace: default
+    options:
+      labels:
+        app.kubernetes.io/name: homepage-local
+      annotations:
+        homelab.pindaroli.org/mode: "full"
+    files:
+      - ../../lab_mode_full/bookmarks.yaml
+      - ../../lab_mode_full/custom.css
+      - ../../lab_mode_full/custom.js
+      - ../../lab_mode_full/docker.yaml
+      - ../../lab_mode_full/kubernetes.yaml
+      - ../../lab_mode_full/services.yaml
+      - ../../lab_mode_full/settings.yaml
+      - ../../lab_mode_full/widgets.yaml

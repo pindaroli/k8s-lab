@@ -374,7 +374,7 @@ services:
   # ============================================================================
   ragflow-mcp:
     container_name: mcp-ragflow
-    image: ghcr.io/pindaroli/ragflow-mcp:1.1.0
+    image: ghcr.io/pindaroli/ragflow-mcp:1.2.0
     restart: unless-stopped
     init: true
     pids_limit: 256
@@ -395,16 +395,14 @@ services:
       - /app/.venv/bin/ragflow-claude-mcp
     env_file: .env
     environment:
-      - RAGFLOW_BACKEND_MODE=local
-      - RAGFLOW_SQLITE_PATH=/data/ragflow.db
+      - RAGFLOW_BACKEND_MODE=postgres
+      - RAGFLOW_PG_DSN=${RAGFLOW_PG_DSN}
       - RAGFLOW_EMBED_URL=http://olindo-macstudio.pindaroli.org:8081/v1
       - RAGFLOW_EMBED_MODEL=bge-m3
       - RAGFLOW_EMBED_TIMEOUT=2.5
       - RAGFLOW_BASE_URL=https://ragflow-internal.pindaroli.org
       - RAGFLOW_API_KEY=${RAGFLOW_API_KEY}
       - RAGFLOW_SSL_VERIFY=false
-    volumes:
-      - /opt/mcp-fleet/ragflow-ro:/data:ro
     networks:
       - mcp-network
     labels:
@@ -616,10 +614,9 @@ services:
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
       BIFROST_UI_USERNAME: ${BIFROST_UI_USERNAME}
       BIFROST_UI_PASSWORD: ${BIFROST_UI_PASSWORD}
+      BIFROST_PG_PASSWORD: ${BIFROST_PG_PASSWORD}
     volumes:
       - /opt/mcp-fleet/bifrost:/app/data
-    tmpfs:
-      - /app/logs:size=256m,mode=1777
     networks:
       - mcp-network
     healthcheck:
@@ -848,7 +845,7 @@ services:
       - MCP_LISTEN_ADDR=0.0.0.0:8080
       - MCP_DISABLE_LOCALHOST_PROTECTION=true
       - VL_INSTANCE_ENTRYPOINT=https://vlogs-internal.pindaroli.org
-      - MCP_INSTRUCTIONS_OVERRIDE=VictoriaLogs K8s cluster instance (vlogs in monitoring namespace, 30d retention). Contains all Kubernetes/Talos pod logs (source=k8s) plus centralized H24 logs forwarded via CT 103 Vector Hub (source=docker-h24 for truenas and mcp-host, source=truenas-host, source=opnsense, source=proxmox for pve-fw/pve1/pve2). Available only in FULL lab mode.
+      - "MCP_INSTRUCTIONS_OVERRIDE=VictoriaLogs H24 single-node instance (vlogs on talos-fw local-sata-bulk, 30d retention, 20GiB cap). Contains all Kubernetes/Talos pod logs (source=k8s) plus centralized H24 logs forwarded via Vector Hub (10.10.20.12 / 10.10.10.32; source=docker-h24 for truenas and mcp-host, source=truenas-host, source=opnsense, source=proxmox for pve-fw/pve1/pve2). Available H24 in FULL, ECO, and OFF lab modes."
     networks:
       - mcp-network
     labels:

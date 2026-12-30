@@ -1,0 +1,132 @@
+cluster:
+  name: postgres-main
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.1-standard-trixie
+  minSyncReplicas: 0
+  maxSyncReplicas: 0
+  storage:
+    resizeInUseVolumes: true
+    size: 100Gi
+    storageClass: local-postgres
+  walStorage:
+    resizeInUseVolumes: true
+    size: 10Gi
+    storageClass: local-postgres
+  postgresql:
+    parameters:
+      archive_mode: "on"
+      archive_timeout: "5min"
+      max_parallel_workers: "32"
+      max_replication_slots: "32"
+      max_slot_wal_keep_size: "4GB"
+      max_worker_processes: "32"
+      wal_keep_size: "512MB"
+      wal_level: "logical"
+      wal_log_hints: "on"
+      wal_receiver_timeout: "5s"
+      wal_sender_timeout: "5s"
+  monitoring:
+    enablePodMonitor: false
+  backup:
+    barmanObjectStore:
+      destinationPath: s3://postgres-wal/
+      endpointURL: http://10.10.20.50:3900
+      s3Credentials:
+        accessKeyId:
+          key: ACCESS_KEY_ID
+          name: truenas-s3-creds
+        secretAccessKey:
+          key: SECRET_ACCESS_KEY
+          name: truenas-s3-creds
+        region:
+          key: REGION
+          name: truenas-s3-creds
+    retentionPolicy: 30d
+    target: prefer-standby
+  bootstrap:
+    initdb:
+      database: app
+      encoding: UTF8
+      localeCType: C
+      localeCollate: C
+      owner: app
+  managed:
+    roles:
+      - name: ragflow
+        ensure: present
+        inherit: true
+        login: true
+        connectionLimit: -1
+        passwordSecret:
+          name: ragflow-db-password
+      - name: bifrost
+        ensure: present
+        inherit: true
+        login: true
+        connectionLimit: -1
+        passwordSecret:
+          name: bifrost-db-password
+      - name: ragflow_exporter
+        ensure: present
+        inherit: true
+        login: true
+        connectionLimit: -1
+        passwordSecret:
+          name: ragflow-exporter-db-password
+      - name: ragflow_reader
+        ensure: present
+        inherit: true
+        login: true
+        connectionLimit: -1
+        passwordSecret:
+          name: ragflow-reader-db-password
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: preferred
+    topologyKey: kubernetes.io/hostname
+    tolerations:
+      - key: tier
+        operator: Equal
+        value: h24
+        effect: NoSchedule
+
+externalService:
+  enabled: true
+  name: postgres-main-external
+  annotations:
+    metallb.universe.tf/address-pool: h24-vip-pool
+    metallb.universe.tf/allow-shared-ip: "postgres-main"
+  loadBalancerIP: 10.10.20.57
+  port: 5432
+
+# Static PV for postgres-main-10 WAL on talos-fw's dedicated 15 GiB NVMe zvol (/dev/sdc -> /var/mnt/postgres-wal)
+# Note: pre-created BEFORE destroying instance 9 so CNPG binds postgres-main-10-wal directly to /var/mnt/postgres-wal
+staticPersistentVolumes:
+  - name: pv-postgres-main-10-wal
+    capacity: 10Gi
+    reclaimPolicy: Retain
+    storageClassName: local-postgres
+    localPath: /var/mnt/postgres-wal
+    hostname: talos-fw
+    labels:
+      cnpg.io/cluster: postgres-main
+      cnpg.io/instanceName: postgres-main-10
+      cnpg.io/instanceRole: wal
+    claimRef:
+      namespace: cnpg-system
+      name: postgres-main-10-wal
+
+databases:
+  - name: bifrost
+    owner: bifrost
+  - metadataName: bifrost-logs
+    name: bifrost_logs
+    owner: bifrost
+  - metadataName: ragflow-ro
+    name: ragflow_ro
+    owner: ragflow_exporter
+    extensions:
+      - name: vector
+        ensure: present
+      - name: unaccent
+        ensure: present

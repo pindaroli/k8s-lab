@@ -1,0 +1,11 @@
+image:
+  repository: quay.io/oauth2-proxy/oauth2-proxy
+  tag: v7.15.6
+
+replicas: 1
+nodeSelector: {}
+tolerations: []
+allowedEmails:
+  - o.pindaro@gmail.com
+existingSecret: oauth2-proxy
+tlsSecretName: pindaroli-wildcard-tls

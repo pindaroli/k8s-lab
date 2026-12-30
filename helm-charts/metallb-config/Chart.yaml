@@ -1,0 +1,6 @@
+apiVersion: v2
+name: metallb-config
+description: Project Chart for MetalLB multi-pool IPAddressPools and L2Advertisements (H24 VLAN 20/10 + FULL workload pools)
+type: application
+version: 0.1.0
+appVersion: "v0.15.3"

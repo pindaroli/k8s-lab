@@ -1,0 +1,28 @@
+image:
+  repository: rancher/local-path-provisioner
+  tag: v0.0.30
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  name: local-path-provisioner-service-account
+
+rbac:
+  clusterRoleName: local-path-provisioner-role
+  clusterRoleBindingName: local-path-provisioner-bind
+
+deployment:
+  name: local-path-provisioner
+  replicas: 1
+  nodeSelector: {}
+  tolerations: []
+  resources: {}
+
+helperPod:
+  image: busybox
+  pullPolicy: IfNotPresent
+  tolerations:
+    - operator: Exists
+
+storageClasses: []
+configMapName: local-path-config
+storageClassConfigs: {}

@@ -208,9 +208,11 @@ snapshotExporter:
   enabled: true
   schedule: "0 0 31 2 *"
   suspend: true
+  targetMode: "postgres"
+  targetPgSecretName: "ragflow-ro-db-secrets"
   image:
     repository: ghcr.io/pindaroli/ragflow-snapshot-exporter
-    tag: "0.1.2"
+    tag: "1.2.0"
     pullPolicy: IfNotPresent
   infinityUrl: "http://ragflow-infinity.ragflow-system.svc.cluster.local:23820"
   targetSshHost: "olindo@10.10.20.10"

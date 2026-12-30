@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Spegnimento totale del rack Homelab: K8s, PVE e TrueNAS spenti + Failover OrbStack su Mac Studio
+# Spegnimento totale del rack Homelab: worker K8s, PVE compute e TrueNAS spenti (Core H24 su pve-fw / talos-fw)
 set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -40,42 +40,42 @@ on_error() {
 trap 'on_error $LINENO' ERR
 
 echo "🛑 Avvio convergenza: ${PROCEDURE_NAME}..."
-echo "➡️  Stato Target: RACK DARK (K8s, Proxmox VE e TrueNAS Storage SPENTI | Failover OrbStack su Mac Studio ATTIVO)"
+echo "➡️  Stato Target: RACK DARK (Worker K8s, PVE compute e TrueNAS SPENTI | Core H24 attivo su pve-fw / talos-fw)"
 echo "📄 Log di sessione: $LOG_FILE"
 echo ""
 
 if is_root_procedure; then
-    send_telegram "🛑 <b>Avvio ${PROCEDURE_NAME}</b>%0ASpegnimento totale Homelab: Core Network -> K8s -> PVE -> Sync Failover -> TrueNAS -> Failover OrbStack..." "Homelab Mode"
+    send_telegram "🛑 <b>Avvio ${PROCEDURE_NAME}</b>%0ASpegnimento rack Homelab: Core Network -> Worker K8s -> PVE1/2 -> TrueNAS -> DNS/Bifrost/Homepage OFF..." "Homelab Mode"
 fi
 
 # PRE-FLIGHT: CORE NETWORK OOB & FIREWALL H24 (pve-fw + OPNsense)
 echo "▶️  [Pre-Flight] Esecuzione: ensure_core_network_on..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_core_network_on.yml
 
-# FASE 1: GARANTISCE COMPUTE LAYER OFFLINE (K8S + PVE) PRIMA DI TRUENAS
-echo "▶️  [Fase 1/4] Esecuzione: ensure_compute_off..."
+# FASE 1: GARANTISCE WORKER COMPUTE OFFLINE (talos-pve1/2 + pve1/2; talos-fw H24 attivo)
+echo "▶️  [Fase 1/3] Esecuzione: ensure_compute_off..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_compute_off.yml
 
-# FASE 2: SINCRONIZZAZIONE CONFIGURAZIONE E FILE .ENV PRIMA DELLO SPEGNIMENTO DI TRUENAS
-echo "▶️  [Fase 2/4] Esecuzione: orbstack_failover.yml (sync_from_truenas)..."
-ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/orbstack_failover.yml -e failover_action=sync_from_truenas
-
-# FASE 3: FLUSH E SPEGNIMENTO FISICO TRUENAS BARE METAL
-echo "▶️  [Fase 3/4] Esecuzione: ensure_storage_off..."
+# FASE 2: FLUSH E SPEGNIMENTO FISICO TRUENAS BARE METAL
+echo "▶️  [Fase 2/3] Esecuzione: ensure_storage_off..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_storage_off.yml
 
-# FASE 4: ATTIVAZIONE STACK ORBSTACK SU MAC STUDIO E SWITCHOVER DNS UNBOUND (10.10.20.100)
-echo "▶️  [Fase 4/4] Esecuzione: orbstack_failover.yml (activate)..."
-ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/orbstack_failover.yml -e failover_action=activate
+# FASE 3: DNS UNIFICATO SU VIP H24 (10.10.20.56 — zero OrbStack failover)
+echo "🌐 [Fase 3/3] Allineamento DNS Unbound -> OFF (VIP H24 10.10.20.56)..."
+python3 "${SCRIPT_DIR}/../network/switch_failover_dns.py" --target off
 
 # SYNC BIFROST MCP GATEWAY -> OFF
 echo "🔌 [Bifrost MCP] Sincronizzazione server MCP attivi -> OFF..."
 python3 "${SCRIPT_DIR}/sync_bifrost_mcp_mode.py" --mode off
 
+# SYNC HOMEPAGE K8S H24 -> OFF
+echo "🏠 [Homepage] Sincronizzazione dashboard homepage-local -> OFF..."
+"${SCRIPT_DIR}/sync_homepage_mode.sh" --mode off
+
 # NOTIFICA FINALE RIASSUNTIVA DI SUCCESSO
 if is_root_procedure; then
-    send_telegram "🌙 <b>${PROCEDURE_NAME} Completato!</b>%0ATutti i nodi rack disattivati (pve-fw/OPNsense H24 attivi). Failover OrbStack attivo su Mac Studio (10.10.20.100)." "Homelab Mode"
-    stop_table="<tr><td><b>Modalità:</b></td><td>RACK DARK (Zero Watt Standby + OrbStack Failover)</td></tr><tr><td><b>Core Firewall (pve-fw):</b></td><td>ONLINE H24 (192.168.100.2 + OPNsense 192.168.100.1 + VM 101 MCP/Bifrost/Hermes 10.10.20.10)</td></tr><tr><td><b>Kubernetes:</b></td><td>OFFLINE (Cluster Talos disattivato)</td></tr><tr><td><b>Hypervisors:</b></td><td>OFFLINE (pve1, pve2 spenti; pve-fw H24 online)</td></tr><tr><td><b>Storage TrueNAS:</b></td><td>OFFLINE (Bare metal spento)</td></tr><tr><td><b>Failover Mac Studio:</b></td><td>ONLINE (OrbStack 10.10.20.100: Dozzle :8888, Homepage :3000)</td></tr>"
+    send_telegram "🌙 <b>${PROCEDURE_NAME} Completato!</b>%0ARack spento (pve1, pve2, TrueNAS off). Core H24 attivo su pve-fw/talos-fw (VIP 10.10.20.55/.56/.57, Monitoring .12/10.10.10.32)." "Homelab Mode"
+    stop_table="<tr><td><b>Modalità:</b></td><td>OFF / H24 (Zero Rack Standby su pve-fw/talos-fw)</td></tr><tr><td><b>Core H24 (pve-fw):</b></td><td>ONLINE (OPNsense, VM 101 MCP/Bifrost/Hermes, talos-fw K8s/CNPG/Traefik/VLogs/VM-H24)</td></tr><tr><td><b>Worker K8s:</b></td><td>OFFLINE (talos-pve1, talos-pve2 spenti)</td></tr><tr><td><b>Hypervisors:</b></td><td>OFFLINE (pve1, pve2 spenti; pve-fw H24 online)</td></tr><tr><td><b>Storage TrueNAS:</b></td><td>OFFLINE (Bare metal spento)</td></tr><tr><td><b>Ingress VIP:</b></td><td>ONLINE H24 (https://10.10.20.56)</td></tr>"
     stop_html="$(build_html_email_template "🌙" "Completato: ${PROCEDURE_NAME}" "Homelab Mode Orchestration" "SUCCESSO" "#10b981" "$stop_table")"
     send_summary_email "$DEFAULT_EMAIL_RECIPIENT" "✅ [SUCCESS] ${PROCEDURE_NAME}" "$stop_html" "${PROCEDURE_NAME} completato con successo"
     complete_procedure_scope

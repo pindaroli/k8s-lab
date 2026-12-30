@@ -1,16 +1,20 @@
----
-title: "Mac Studio Failover Dashboard"
+title: "Home Dashboard (OFF — Core H24)"
+subtitle: "Pindaroli Lab — Rack Dark (pve-fw / talos-fw)"
 background:
-  opacity: 85
-theme: dark
-color: slate
+  image: https://images.unsplash.com/photo-1502790671504-542ad42d5189?auto=format&fit=crop&w=2560&q=80
+  blur: "sm"
+  saturate: 50
+  brightness: 50
 layout:
-  AI & Agenti:
+  "Core H24 (talos-fw)":
     style: row
-    columns: 3
-  Infrastruttura & Routing:
+    columns: 4
+  "AI & Agenti":
     style: row
-    columns: 3
-  Network Infrastructure:
+    columns: 4
+  "Infrastructure":
+    style: row
+    columns: 4
+  "Network Infrastructure":
     style: row
     columns: 4

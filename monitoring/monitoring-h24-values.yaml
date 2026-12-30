@@ -1,0 +1,44 @@
+enableLoadBalancers: false
+secretName: monitoring-h24-secrets
+
+nodeSelector:
+  kubernetes.io/hostname: talos-fw
+
+tolerations:
+  - key: tier
+    operator: Equal
+    value: h24
+    effect: NoSchedule
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
+
+storage:
+  storageClassName: local-sata-bulk
+  size: 25Gi
+
+images:
+  vmsingle: victoriametrics/victoria-metrics:v1.138.0
+  vmagent: victoriametrics/vmagent:v1.138.0
+  vmauth: victoriametrics/vmauth:v1.138.0
+  pveExporter: prompve/prometheus-pve-exporter:3.5.0
+  vector: timberio/vector:0.64.0-distroless-libc
+
+vlogsUrl: "http://vlogs.monitoring.svc.cluster.local:9428/insert/jsonline"
+vmsingleFullUrl: "http://vmsingle-vm.monitoring.svc.cluster.local:8428/api/v1/write"
+retentionPeriod: "14d"
+
+loadBalancers:
+  v20IP: "10.10.20.12"
+  v20Pool: "monitoring-h24-v20-pool"
+  v20SharedKey: "monitoring-h24-v20"
+  v10IP: "10.10.10.32"
+  v10Pool: "monitoring-h24-v10-pool"
+
+hostAliases:
+  - ip: "10.10.10.31"
+    hostnames: ["pve-fw.pindaroli.org"]
+  - ip: "10.10.10.11"
+    hostnames: ["pve1.pindaroli.org"]
+  - ip: "10.10.10.21"
+    hostnames: ["pve2.pindaroli.org"]

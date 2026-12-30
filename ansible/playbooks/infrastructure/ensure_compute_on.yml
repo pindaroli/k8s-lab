@@ -1,17 +1,18 @@
 ---
 # ==============================================================================
-# ⚡ ENSURE COMPUTE ON: AVVIO E SINCRONIZZAZIONE PROXMOX VE + TALOS KUBERNETES
+# ⚡ ENSURE COMPUTE ON: AVVIO E SINCRONIZZAZIONE PROXMOX VE + WORKER TALOS
 # ==============================================================================
+# NB: talos-fw (VM 104 su pve-fw, 10.10.20.140) è già ONLINE H24!
 # 1. WoL Idempotente Hypervisor Proxmox VE (pve1, pve2) — pve-fw escluso (H24)
 # 2. Gate SSH (22) e WebUI (8006) Proxmox VE
-# 3. Verifica e auto-avvio idempotente VM Talos (1300 su pve1; 2300 e 2301 su pve2) se spente
-# 4. Gate Talos API (50000) e Kubernetes VIP (10.10.20.55:6443)
-# 5. Sync Barrier: attesa contemporanea Ready=True su tutti i nodi Talos
-# 6. Uncordon atomico parallelo (apertura bilanciata dello scheduling K8s)
-# 7. Health-Check Ingress Traefik (443) e Database PostgreSQL CNPG
+# 3. Verifica e auto-avvio idempotente VM Worker (1300 su pve1; 2300 su pve2) se spente
+# 4. Gate Talos API (50000) sui worker e Kubernetes VIP (10.10.20.55:6443)
+# 5. Sync Barrier: attesa Ready=True su talos-fw + talos-pve1 + talos-pve2
+# 6. Uncordon atomico dei soli worker (talos-pve1, talos-pve2)
+# 7. Health-Check Ingress Traefik (443) e Database PostgreSQL CNPG (timeout 180s)
 # ==============================================================================
 
-- name: "⚡ ENSURE COMPUTE ON: Proxmox VE + Talos Kubernetes"
+- name: "⚡ ENSURE COMPUTE ON: Proxmox VE + Worker Talos (tier=full)"
   tags: [pve, k8s, compute_on]
   hosts: localhost
   gather_facts: no
@@ -20,22 +21,20 @@
       - { name: "pve1", ip: "10.10.10.11", oob_ip: "192.168.100.11", vmid: "1300" }
       - { name: "pve2", ip: "10.10.10.21", oob_ip: "192.168.100.21", vmid: "2300" }
     talos_vms_map:
-      - { name: "talos-cp-01", host_ip: "10.10.10.11", vmid: "1300" }
-      - { name: "talos-cp-02", host_ip: "10.10.10.21", vmid: "2300" }
-      - { name: "talos-cp-03", host_ip: "10.10.10.21", vmid: "2301" }
+      - { name: "talos-pve1", host_ip: "10.10.10.11", vmid: "1300" }
+      - { name: "talos-pve2", host_ip: "10.10.10.21", vmid: "2300" }
     pve_hosts:
       - 10.10.10.11 # pve1
       - 10.10.10.21 # pve2
     talos_nodes:
-      - 10.10.20.141 # talos-cp-01
-      - 10.10.20.142 # talos-cp-02
-      - 10.10.20.143 # talos-cp-03
+      - 10.10.20.141 # talos-pve1
+      - 10.10.20.142 # talos-pve2
     k8s_vip: "10.10.20.55"
     traefik_vip: "10.10.20.56"
   tasks:
-    - name: "🔔 Inizio verifica / avvio Compute Layer (Proxmox + K8s)"
+    - name: "🔔 Inizio verifica / avvio Compute Layer (Proxmox + Worker K8s)"
       debug:
-        msg: "Verifica stato Proxmox VE e cluster Kubernetes..."
+        msg: "Verifica stato Proxmox VE e worker Kubernetes tier=full (talos-fw H24 già attivo)..."
 
     # --------------------------------------------------------------------------
     # FASE 0 + GATE 1.1: WAKE-ON-LAN IDEMPOTENTE (3 RETRY) E DIAGNOSTICA OOB
@@ -61,9 +60,9 @@
         msg: "Hypervisor pve1 e pve2 operativi (pve-fw H24)."
 
     # --------------------------------------------------------------------------
-    # FASE 1.5: AUTO-START IDEMPOTENTE VM TALOS SE SPENTE
+    # FASE 1.5: AUTO-START IDEMPOTENTE VM WORKER TALOS SE SPENTE
     # --------------------------------------------------------------------------
-    - name: "🔍 Idempotenza VM Talos: Verifica e avvio VM su Proxmox se spente"
+    - name: "🔍 Idempotenza VM Worker Talos: Verifica e avvio VM su Proxmox se spente"
       shell: |
         ssh -o BatchMode=yes -o ConnectTimeout=5 root@{{ item.host_ip }} '
           if qm status {{ item.vmid }} | grep -q running; then
@@ -85,9 +84,9 @@
       changed_when: false
 
     # --------------------------------------------------------------------------
-    # FASE 2: ATTESA API TALOS OS & KUBERNETES VIP
+    # FASE 2: ATTESA API TALOS WORKER & KUBERNETES VIP
     # --------------------------------------------------------------------------
-    - name: "⏳ Gate 2.1: Attesa apertura porte API Talos OS (Porta 50000)"
+    - name: "⏳ Gate 2.1: Attesa apertura porte API Talos Worker (Porta 50000)"
       wait_for:
         host: "{{ item }}"
         port: 50000
@@ -95,33 +94,33 @@
         timeout: 180
       loop: "{{ talos_nodes }}"
 
-    - name: "⏳ Gate 2.2: Attesa apertura API Server Kubernetes (VIP 10.10.20.55:6443)"
+    - name: "⏳ Gate 2.2: Verifica API Server Kubernetes (VIP 10.10.20.55:6443)"
       wait_for:
         host: "{{ k8s_vip }}"
         port: 6443
         state: started
-        timeout: 180
+        timeout: 60
 
-    - name: "✅ Gate 2 Superato: Talos API e Kubernetes API Server rispondono"
+    - name: "✅ Gate 2 Superato: Worker Talos API e Kubernetes API Server rispondono"
       debug:
-        msg: "Control plane K8s raggiungibile sul VIP 10.10.20.55."
+        msg: "Control plane K8s raggiungibile sul VIP 10.10.20.55 e worker attivi."
 
-    - name: "🔔 Notifica Telegram: Talos & Kubernetes API Ready"
+    - name: "🔔 Notifica Telegram: Worker Talos & Kubernetes API Ready"
       command: >
-        bash -c 'source {{ playbook_dir }}/../../../scripts/infrastructure/utils.sh && send_telegram "✅ <b>Control Plane K8s Online</b>: Talos API e Kubernetes API Server operativi su VIP 10.10.20.55:6443"'
+        bash -c 'source {{ playbook_dir }}/../../../scripts/infrastructure/utils.sh && send_telegram "✅ <b>Worker K8s Online</b>: talos-pve1 e talos-pve2 raggiungibili (VIP 10.10.20.55:6443)"'
       changed_when: false
 
     # --------------------------------------------------------------------------
     # FASE 3: SYNC BARRIER - ATTESA STATO READY SIMULTANEO DEI NODI
     # --------------------------------------------------------------------------
-    - name: "🛡️ Gate 3.1: Attesa che tutti i nodi siano Ready (Sync Barrier anti-valanga)"
+    - name: "🛡️ Gate 3.1: Attesa che talos-fw e i worker siano Ready (Sync Barrier anti-valanga)"
       shell: >
         kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{":Ready="}{range .status.conditions[?(@.type=="Ready")]}{.status}{end}{" "}{end}'
       register: nodes_ready_check
       until: >
-        'talos-cp-01:Ready=True' in nodes_ready_check.stdout and
-        'talos-cp-02:Ready=True' in nodes_ready_check.stdout and
-        'talos-cp-03:Ready=True' in nodes_ready_check.stdout
+        'talos-fw:Ready=True' in nodes_ready_check.stdout and
+        'talos-pve1:Ready=True' in nodes_ready_check.stdout and
+        'talos-pve2:Ready=True' in nodes_ready_check.stdout
       retries: 30
       delay: 10
       changed_when: false
@@ -130,20 +129,20 @@
       pause:
         seconds: 10
 
-    - name: "✅ Gate 3 Superato: Tutti i 3 nodi Talos sono Ready e stabilizzati"
+    - name: "✅ Gate 3 Superato: talos-fw, talos-pve1 e talos-pve2 sono Ready e stabilizzati"
       debug:
         msg: "Barriera di sincronizzazione superata: i nodi worker sono pronti a ricevere il carico."
 
     - name: "🔔 Notifica Telegram: Sync Barrier Superata"
       command: >
-        bash -c 'source {{ playbook_dir }}/../../../scripts/infrastructure/utils.sh && send_telegram "✅ <b>Sync Barrier Superata</b>: Tutti i nodi Talos (cp-01, cp-02, cp-03) sono contemporaneamente Ready e stabilizzati"'
+        bash -c 'source {{ playbook_dir }}/../../../scripts/infrastructure/utils.sh && send_telegram "✅ <b>Sync Barrier Superata</b>: talos-fw, talos-pve1 e talos-pve2 sono contemporaneamente Ready e stabilizzati"'
       changed_when: false
 
     # --------------------------------------------------------------------------
-    # FASE 4: UNCORDON ATOMICO E SIMULTANEO
+    # FASE 4: UNCORDON ATOMICO WORKER
     # --------------------------------------------------------------------------
-    - name: "🚀 Uncordon atomico parallelo nodi Talos (Apertura bilanciata dello scheduling)"
-      command: kubectl uncordon talos-cp-01 talos-cp-02 talos-cp-03
+    - name: "🚀 Uncordon atomico parallelo worker Talos (Apertura bilanciata dello scheduling)"
+      command: kubectl uncordon talos-pve1 talos-pve2
       register: uncordon_result
       changed_when: "'already uncordoned' not in uncordon_result.stdout"
 
@@ -153,24 +152,24 @@
 
     - name: "🔔 Notifica Telegram: Uncordon Atomico Eseguito"
       command: >
-        bash -c 'source {{ playbook_dir }}/../../../scripts/infrastructure/utils.sh && send_telegram "🚀 <b>Uncordon Atomico Eseguito</b>: Scheduling K8s aperto in modo bilanciato su tutti i nodi"'
+        bash -c 'source {{ playbook_dir }}/../../../scripts/infrastructure/utils.sh && send_telegram "🚀 <b>Uncordon Atomico Eseguito</b>: Scheduling K8s aperto su talos-pve1 e talos-pve2"'
       changed_when: false
 
     # --------------------------------------------------------------------------
     # FASE 5: HEALTH-CHECK E STATO CLUSTER POST-STARTUP
     # --------------------------------------------------------------------------
-    - name: "⏳ Gate 5.1: Verifica riapertura Traefik Ingress (VIP 10.10.20.56:443)"
+    - name: "⏳ Gate 5.1: Verifica Traefik Ingress (VIP 10.10.20.56:443)"
       wait_for:
         host: "{{ traefik_vip }}"
         port: 443
         state: started
         timeout: 120
 
-    - name: "💾 Gate 5.2: Verifica salute cluster PostgreSQL CNPG"
+    - name: "💾 Gate 5.2: Verifica salute cluster PostgreSQL CNPG (timeout 180s per catch-up WAL)"
       shell: kubectl get cluster postgres-main -n cnpg-system -o jsonpath='{.status.phase}'
       register: cnpg_status
       until: cnpg_status.stdout == "Cluster in healthy state"
-      retries: 15
+      retries: 36
       delay: 5
       changed_when: false
 
@@ -183,10 +182,10 @@
       debug:
         msg: |
           ============================================================
-          🎉 COMPUTE ONLINE: PROXMOX VE E TALOS KUBERNETES OPERATIVI
+          🎉 COMPUTE ONLINE: PROXMOX VE E WORKER TALOS OPERATIVI
           ============================================================
           - Hypervisor PVE: ONLINE (pve1, pve2; pve-fw H24)
-          - Talos Nodi:     READY & UNCORDONATI (Scheduling bilanciato)
+          - Talos Nodi:     talos-fw (H24) + talos-pve1/pve2 (READY & UNCORDONATI)
           - Ingress VIP:    ONLINE (https://10.10.20.56)
           - Database CNPG:  {{ cnpg_status.stdout | default('Verificato') }}
           ============================================================
