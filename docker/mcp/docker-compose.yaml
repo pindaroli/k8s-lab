@@ -30,6 +30,7 @@ services:
     environment:
       - LOG_LEVEL=notice
       - CONTAINERS=1
+      - LOGS=1
       - NETWORKS=1
       - EVENTS=1
       - PING=1
@@ -120,7 +121,7 @@ services:
       - "--serversTransport.forwardingTimeouts.idleConnTimeout=3600s"
       - "--ping=true"
       - "--accesslog=true"
-      - "--log.level=DEBUG"
+      - "--log.level=INFO"
     ports:
       - "80:80"
       - "443:443"
@@ -710,7 +711,7 @@ services:
     restart: unless-stopped
     user: "1000:1000"
     read_only: true
-    mem_limit: 384m
+    mem_limit: 128m
     pids_limit: 128
     cap_drop:
       - ALL
@@ -751,7 +752,7 @@ services:
     restart: unless-stopped
     user: "1000:1000"
     read_only: true
-    mem_limit: 384m
+    mem_limit: 128m
     pids_limit: 128
     cap_drop:
       - ALL
@@ -779,6 +780,85 @@ services:
       - "traefik.http.routers.mcp-vm-h24.middlewares=strip-vm-h24"
       - "traefik.http.services.mcp-vm-h24.loadbalancer.server.port=8080"
       - "traefik.http.services.mcp-vm-h24.loadbalancer.responseforwarding.flushinterval=-1ms"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/health/readiness || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================================
+  # 22. VECTOR LOG SHIPPER — Docker H24 via socket-proxy (no docker.sock mount)
+  # ============================================================================
+  vector:
+    container_name: mcp-vector
+    image: timberio/vector:0.64.0-alpine@sha256:27d3b143120b514d456d5bb0efbce544971321cbefe158c57995506fe45608c7
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    mem_limit: 96m
+    pids_limit: 64
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      socket-proxy:
+        condition: service_healthy
+    environment:
+      - VECTOR_THREADS=1
+      - DOCKER_HOST=tcp://socket-proxy:2375
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    command:
+      - "--config"
+      - "/etc/vector/vector.yaml"
+    volumes:
+      - /opt/mcp-fleet/vector.yaml:/etc/vector/vector.yaml:ro
+      - /opt/mcp-fleet/vector-data:/vector-data-dir
+    networks:
+      - mcp-network
+      - mcp-socket-proxy
+    healthcheck:
+      test: ["CMD-SHELL", "pidof vector >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # ============================================================================
+  # 23. VICTORIALOGS MCP (K8s FULL) — Read-Only vlogs (30d, excluded from telegram-ro / LXC 102)
+  # ============================================================================
+  victorialogs-k8s:
+    container_name: mcp-victorialogs-k8s
+    image: ghcr.io/victoriametrics/mcp-victorialogs:v1.12.0@sha256:ff1850217a3ce09f27a07497f1aea54306959f151c6020139368ec340d448fd8
+    restart: unless-stopped
+    user: "1000:1000"
+    read_only: true
+    mem_limit: 128m
+    pids_limit: 128
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    environment:
+      - MCP_SERVER_MODE=http
+      - MCP_LISTEN_ADDR=0.0.0.0:8080
+      - MCP_DISABLE_LOCALHOST_PROTECTION=true
+      - VL_INSTANCE_ENTRYPOINT=https://vlogs-internal.pindaroli.org
+      - MCP_INSTRUCTIONS_OVERRIDE=VictoriaLogs K8s cluster instance (vlogs in monitoring namespace, 30d retention). Contains all Kubernetes/Talos pod logs (source=k8s) plus centralized H24 logs forwarded via CT 103 Vector Hub (source=docker-h24 for truenas and mcp-host, source=truenas-host, source=opnsense, source=proxmox for pve-fw/pve1/pve2). Available only in FULL lab mode.
+    networks:
+      - mcp-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.mcp-vl-k8s.entrypoints=mcp"
+      - "traefik.http.routers.mcp-vl-k8s.rule=PathPrefix(`/vl-k8s`)"
+      - "traefik.http.middlewares.strip-vl-k8s.stripprefix.prefixes=/vl-k8s"
+      - "traefik.http.routers.mcp-vl-k8s.middlewares=strip-vl-k8s"
+      - "traefik.http.services.mcp-vl-k8s.loadbalancer.server.port=8080"
+      - "traefik.http.services.mcp-vl-k8s.loadbalancer.responseforwarding.flushinterval=-1ms"
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/health/readiness || exit 1"]
       interval: 30s

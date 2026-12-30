@@ -254,8 +254,9 @@ grafana:
       multicluster: false
   initChownData:
     enabled: false
-  # Plugin VictoriaMetrics nativo
-  plugins: []
+  # Plugin VictoriaMetrics nativo + VictoriaLogs
+  plugins:
+    - victoriametrics-logs-datasource
   # Persistenza Grafana (configurazioni dashboard, utenti, etc.)
   persistence:
     enabled: true
@@ -542,3 +543,59 @@ extraObjects:
                 summary: "TrueNAS temp hardware > 80C"
                 description: >-
                   Sensore {{ "{{" }} $labels.chip {{ "}}" }}/{{ "{{" }} $labels.sensor {{ "}}" }} a {{ "{{" }} $value {{ "}}" }}C.
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: vm-datasource-victorialogs
+      namespace: monitoring
+      labels:
+        grafana_datasource: "1"
+    data:
+      victorialogs-datasource.yaml: |
+        apiVersion: 1
+        datasources:
+          - name: VictoriaLogs
+            uid: victorialogs-k8s
+            type: victoriametrics-logs-datasource
+            access: proxy
+            url: http://vlogs.monitoring.svc.cluster.local:9428
+            isDefault: false
+            editable: true
+            jsonData:
+              maxLines: 1000
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: vm-dashboard-logs-k8s
+      namespace: monitoring
+      labels:
+        grafana_dashboard: "1"
+    data:
+      logs-k8s.json: '{"uid":"logs-k8s","title":"Kubernetes Logs (VictoriaLogs)","tags":["logs","victorialogs","k8s"],"timezone":"Europe/Rome","schemaVersion":39,"refresh":"30s","time":{"from":"now-1h","to":"now"},"templating":{"list":[{"name":"namespace","type":"textbox","label":"Namespace (or *)","query":"*","current":{"text":"*","value":"*"}},{"name":"search","type":"textbox","label":"Search","query":"","current":{"text":"","value":""}}]},"panels":[{"id":1,"type":"timeseries","title":"Log Volume (by namespace)","datasource":{"type":"victoriametrics-logs-datasource","uid":"victorialogs-k8s"},"gridPos":{"x":0,"y":0,"w":24,"h":7},"targets":[{"refId":"A","expr":"source:k8s namespace:$namespace $search | stats by (namespace) count() as logs","queryType":"statsRange"}]},{"id":2,"type":"logs","title":"K8s Pod Logs","datasource":{"type":"victoriametrics-logs-datasource","uid":"victorialogs-k8s"},"gridPos":{"x":0,"y":7,"w":24,"h":16},"options":{"showTime":true,"showLabels":true,"wrapLogMessage":true,"sortOrder":"Descending"},"targets":[{"refId":"A","expr":"source:k8s namespace:$namespace $search | limit 500","queryType":"instant"}]}]}'
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: vm-dashboard-logs-docker-h24
+      namespace: monitoring
+      labels:
+        grafana_dashboard: "1"
+    data:
+      logs-docker-h24.json: '{"uid":"logs-docker-h24","title":"Docker H24 Logs (TrueNAS & mcp-host)","tags":["logs","victorialogs","docker","h24"],"timezone":"Europe/Rome","schemaVersion":39,"refresh":"30s","time":{"from":"now-1h","to":"now"},"templating":{"list":[{"name":"host","type":"custom","label":"Host","query":"*,truenas,mcp-host","current":{"text":"*","value":"*"},"options":[{"text":"All","value":"*","selected":true},{"text":"truenas","value":"truenas","selected":false},{"text":"mcp-host","value":"mcp-host","selected":false}]},{"name":"search","type":"textbox","label":"Search","query":"","current":{"text":"","value":""}}]},"panels":[{"id":1,"type":"timeseries","title":"Log Volume (by host/service)","datasource":{"type":"victoriametrics-logs-datasource","uid":"victorialogs-k8s"},"gridPos":{"x":0,"y":0,"w":24,"h":7},"targets":[{"refId":"A","expr":"source:docker-h24 host:$host $search | stats by (host, service) count() as logs","queryType":"statsRange"}]},{"id":2,"type":"logs","title":"Container Logs","datasource":{"type":"victoriametrics-logs-datasource","uid":"victorialogs-k8s"},"gridPos":{"x":0,"y":7,"w":24,"h":16},"options":{"showTime":true,"showLabels":true,"wrapLogMessage":true,"sortOrder":"Descending"},"targets":[{"refId":"A","expr":"source:docker-h24 host:$host $search | limit 500","queryType":"instant"}]}]}'
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: vm-dashboard-logs-opnsense
+      namespace: monitoring
+      labels:
+        grafana_dashboard: "1"
+    data:
+      logs-opnsense.json: '{"uid":"logs-opnsense","title":"OPNsense Firewall & DNS Logs","tags":["logs","victorialogs","opnsense","firewall"],"timezone":"Europe/Rome","schemaVersion":39,"refresh":"30s","time":{"from":"now-1h","to":"now"},"templating":{"list":[{"name":"service","type":"textbox","label":"Service (filterlog, unbound, *)","query":"*","current":{"text":"*","value":"*"}},{"name":"search","type":"textbox","label":"Search","query":"","current":{"text":"","value":""}}]},"panels":[{"id":1,"type":"timeseries","title":"OPNsense Events (by service)","datasource":{"type":"victoriametrics-logs-datasource","uid":"victorialogs-k8s"},"gridPos":{"x":0,"y":0,"w":24,"h":7},"targets":[{"refId":"A","expr":"source:opnsense service:$service $search | stats by (service) count() as events","queryType":"statsRange"}]},{"id":2,"type":"logs","title":"OPNsense Logs","datasource":{"type":"victoriametrics-logs-datasource","uid":"victorialogs-k8s"},"gridPos":{"x":0,"y":7,"w":24,"h":16},"options":{"showTime":true,"showLabels":true,"wrapLogMessage":true,"sortOrder":"Descending"},"targets":[{"refId":"A","expr":"source:opnsense service:$service $search | limit 500","queryType":"instant"}]}]}'
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: vm-dashboard-logs-host-syslog
+      namespace: monitoring
+      labels:
+        grafana_dashboard: "1"
+    data:
+      logs-host-syslog.json: '{"uid":"logs-host-syslog","title":"Proxmox & TrueNAS Host Syslog","tags":["logs","victorialogs","proxmox","truenas","syslog"],"timezone":"Europe/Rome","schemaVersion":39,"refresh":"30s","time":{"from":"now-1h","to":"now"},"templating":{"list":[{"name":"source","type":"custom","label":"Source","query":"proxmox,truenas-host","current":{"text":"All","value":"(proxmox|truenas-host)"},"options":[{"text":"All","value":"(proxmox|truenas-host)","selected":true},{"text":"proxmox","value":"proxmox","selected":false},{"text":"truenas-host","value":"truenas-host","selected":false}]},{"name":"search","type":"textbox","label":"Search","query":"","current":{"text":"","value":""}}]},"panels":[{"id":1,"type":"timeseries","title":"Host Events (by host)","datasource":{"type":"victoriametrics-logs-datasource","uid":"victorialogs-k8s"},"gridPos":{"x":0,"y":0,"w":24,"h":7},"targets":[{"refId":"A","expr":"source:~$source $search | stats by (host, service) count() as events","queryType":"statsRange"}]},{"id":2,"type":"logs","title":"Host Syslog Lines","datasource":{"type":"victoriametrics-logs-datasource","uid":"victorialogs-k8s"},"gridPos":{"x":0,"y":7,"w":24,"h":16},"options":{"showTime":true,"showLabels":true,"wrapLogMessage":true,"sortOrder":"Descending"},"targets":[{"refId":"A","expr":"source:~$source $search | limit 500","queryType":"instant"}]}]}'

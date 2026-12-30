@@ -130,6 +130,11 @@
         description: Monitoring Dashboard (Internal)
         icon: grafana.png
         siteMonitor: http://victoria-monitoring-grafana.monitoring.svc.cluster.local:80/api/health
+    - VictoriaLogs:
+        href: https://vlogs-internal.pindaroli.org/select/vmui/
+        description: Centralized Logs K8s & H24 (Internal)
+        icon: victorialogs.png
+        siteMonitor: http://vlogs.monitoring.svc.cluster.local:9428/health
     - Certificati SSL:
         href: https://grafana-internal.pindaroli.org/d/cert-manager/cert-manager
         description: Monitoraggio Cert-Manager & Scadenze TLS (Internal)

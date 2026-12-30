@@ -1,0 +1,144 @@
+# ============================================================
+# Vector Kubernetes Log Agent (DaemonSet) — Helm Values
+# Chart: vector/vector v0.64.0
+# Namespace: monitoring
+# Target: Talos Linux v1.13.5 (containerd — no /var/lib/docker)
+# Sink: http://vlogs.monitoring.svc.cluster.local:9428/insert/jsonline
+# ============================================================
+
+role: "Agent"
+fullnameOverride: "vector-agent"
+
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
+  - key: CriticalAddonsOnly
+    operator: Exists
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 200Mi
+
+# Talos Linux uses containerd: disable default /var/lib (and /var/lib/docker) mounts
+defaultVolumes:
+  - name: var-log-pods
+    hostPath:
+      path: "/var/log/pods"
+  - name: var-log-containers
+    hostPath:
+      path: "/var/log/containers"
+
+defaultVolumeMounts:
+  - name: var-log-pods
+    mountPath: "/var/log/pods"
+    readOnly: true
+  - name: var-log-containers
+    mountPath: "/var/log/containers"
+    readOnly: true
+
+# Persistent checkpoint storage on each Talos node to avoid duplicates across restarts
+persistence:
+  hostPath:
+    enabled: true
+    path: "/var/lib/vector"
+
+service:
+  enabled: false
+
+serviceHeadless:
+  enabled: false
+
+env:
+  - name: VECTOR_THREADS
+    value: "1"
+
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8686
+  initialDelaySeconds: 15
+  periodSeconds: 30
+
+readinessProbe:
+  httpGet:
+    path: /health
+    port: 8686
+  initialDelaySeconds: 10
+  periodSeconds: 15
+
+customConfig:
+  data_dir: /vector-data-dir
+  api:
+    enabled: true
+    address: 0.0.0.0:8686
+
+  sources:
+    k8s:
+      type: kubernetes_logs
+      auto_partial_merge: true
+
+  transforms:
+    k8s_enrich:
+      type: remap
+      inputs:
+        - k8s
+      source: |
+        .source = "k8s"
+        .namespace = string(.kubernetes.pod_namespace) ?? "unknown"
+        .pod = string(.kubernetes.pod_name) ?? "unknown"
+        .container = string(.kubernetes.container_name) ?? "unknown"
+        .node = string(.kubernetes.pod_node_name) ?? "unknown"
+        .stream = string(.stream) ?? "stdout"
+        .timestamp = if is_timestamp(.timestamp) {
+          format_timestamp!(.timestamp, format: "%+")
+        } else {
+          string(.timestamp) ?? format_timestamp!(now(), format: "%+")
+        }
+        .message = string(.message) ?? ""
+        # Attempt structured level extraction from JSON log lines without losing raw message
+        parsed, err = parse_json(.message)
+        if err == null && is_object(parsed) {
+          if exists(parsed.level) {
+            .level = downcase(string(parsed.level) ?? "")
+          } else if exists(parsed.severity) {
+            .level = downcase(string(parsed.severity) ?? "")
+          }
+          if exists(parsed.msg) {
+            .msg_short = string(parsed.msg) ?? ""
+          } else if exists(parsed.message) {
+            .msg_short = string(parsed.message) ?? ""
+          }
+        }
+        del(.kubernetes.pod_labels)
+        del(.kubernetes.pod_annotations)
+        del(.kubernetes.namespace_labels)
+        del(.file)
+
+  sinks:
+    vlogs:
+      type: http
+      inputs:
+        - k8s_enrich
+      uri: "http://vlogs.monitoring.svc.cluster.local:9428/insert/jsonline"
+      compression: gzip
+      encoding:
+        codec: json
+      framing:
+        method: newline_delimited
+      batch:
+        max_bytes: 1048576
+        timeout_secs: 5
+      buffer:
+        type: disk
+        max_size: 268435488
+        when_full: drop_newest
+      request:
+        headers:
+          VL-Time-Field: "timestamp"
+          VL-Msg-Field: "message"
+          VL-Stream-Fields: "source,namespace,pod,container,node"

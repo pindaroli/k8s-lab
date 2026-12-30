@@ -1384,6 +1384,7 @@
         "nas",
         "grafana",
         "vmsingle-internal",
+        "vlogs-internal",
         "ap",
         "prefect",
         "tdarr",

@@ -1,0 +1,110 @@
+# ============================================================
+# VictoriaLogs Single-Node — Helm Values
+# Chart: vm/victoria-logs-single v0.13.16 (v1.57.0)
+# Namespace: monitoring
+# Storage: TrueNAS stripe/k8s-victorialogs via 10.10.50.50 (vmbr50 MTU 9000)
+# Retention: 30d + hard cap 20GiB (PVC 25Gi -> 5GiB merge/compaction headroom)
+# ============================================================
+
+useLegacyNaming: true
+
+server:
+  enabled: true
+  fullnameOverride: "vlogs"
+  replicaCount: 1
+  retentionPeriod: "30d"
+  retentionDiskSpaceUsage: "20GiB"
+
+  extraArgs:
+    envflag.enable: true
+    envflag.prefix: VM_
+    loggerFormat: json
+    http.shutdownDelay: 15s
+
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+
+  # Keep VictoriaLogs off talos-cp-03 (limited RAM ~2 GiB free)
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: NotIn
+                values:
+                  - talos-cp-03
+
+  persistentVolume:
+    enabled: true
+    accessModes:
+      - ReadWriteOnce
+    storageClassName: csi-nfs-victorialogs
+    size: 25Gi
+    mountPath: /storage
+
+  service:
+    type: ClusterIP
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+# Disable bundled Vector (managed separately via vector/vector Helm release)
+vector:
+  enabled: false
+
+extraObjects:
+  - apiVersion: storage.k8s.io/v1
+    kind: StorageClass
+    metadata:
+      name: csi-nfs-victorialogs
+      annotations:
+        storageclass.kubernetes.io/is-default-class: "false"
+    provisioner: nfs.csi.k8s.io
+    parameters:
+      server: 10.10.50.50
+      share: /mnt/stripe/k8s-victorialogs
+      subDir: ${pvc.metadata.name}
+      mountPermissions: "0777"
+      onDelete: retain
+    reclaimPolicy: Retain
+    volumeBindingMode: Immediate
+    allowVolumeExpansion: true
+    mountOptions:
+      - nfsvers=4.1
+      - resvport
+      - soft
+      - timeo=50
+      - retrans=3
+      - noatime
+
+  - apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      name: vlogs-internal
+      namespace: monitoring
+    spec:
+      entryPoints:
+        - websecure
+      routes:
+        # Ingest strictly restricted to CT 103 Vector Aggregator Hub (10.10.20.12)
+        - kind: Rule
+          match: "Host(`vlogs-internal.pindaroli.org`) && Method(`POST`) && PathPrefix(`/insert/`) && ClientIP(`10.10.20.12/32`)"
+          services:
+            - name: vlogs
+              port: 9428
+        # Read-only LogSQL API, vmui, and /health restricted to LAN VLAN 20 & WireGuard VPN 90
+        - kind: Rule
+          match: "Host(`vlogs-internal.pindaroli.org`) && (Method(`GET`) || Method(`POST`) || Method(`HEAD`)) && (ClientIP(`10.10.20.0/24`) || ClientIP(`10.10.90.0/24`)) && (PathPrefix(`/select/logsql/`) || PathPrefix(`/select/vmui`) || Path(`/health`))"
+          services:
+            - name: vlogs
+              port: 9428
+      tls:
+        secretName: pindaroli-wildcard-tls

@@ -92,6 +92,28 @@
           "10.10.10.0/24"
         ]
       },
+      "k8s_victorialogs": {
+        "path": "/mnt/stripe/k8s-victorialogs",
+        "dataset": "stripe/k8s-victorialogs",
+        "description": "NFS PVC for VictoriaLogs single-node K8s (recordsize=128K, atime=off, compression=lz4, refquota=25G, excluded from snapshots & replication)",
+        "protocol": "nfs",
+        "mount_options": [
+          "nfsvers=4.1",
+          "resvport",
+          "soft",
+          "timeo=50",
+          "retrans=3",
+          "noatime"
+        ],
+        "networks": [
+          "10.10.50.0/24",
+          "10.10.20.141",
+          "10.10.20.142",
+          "10.10.20.143",
+          "10.10.20.100",
+          "10.10.10.0/24"
+        ]
+      },
       "games": {
         "path": "/mnt/stripe/games",
         "description": "NFS Share for Games / Steam Library in Proxmox",

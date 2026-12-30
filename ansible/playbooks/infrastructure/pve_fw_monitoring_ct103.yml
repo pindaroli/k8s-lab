@@ -26,6 +26,10 @@
     ct_ssh_pubkey_path: "{{ lookup('env', 'HOME') }}/.ssh/id_ed25519.pub"
     vm_version: "v1.159.0"
     pve_exporter_version: "3.12.0"
+    vector_version: "0.64.0"
+    enable_vector_hub: true
+    enable_local_victorialogs: false
+    vlogs_ingest_k8s: "https://vlogs-internal.pindaroli.org/insert/jsonline"
     sops_secret_file: "{{ playbook_dir }}/../../../secrets-sops/pve-fw-monitoring-ro.enc.yaml"
     cache_dir: "/var/cache/monitoring-ct103"
     vmsingle_remote_write_k8s: "https://vmsingle-internal.pindaroli.org/api/v1/write"
@@ -119,6 +123,15 @@
         [RULES]
         # --- INBOUND ---
         IN ACCEPT -source 10.10.20.10/32 -p tcp -dport 8427 -log nolog # vmauth RO solo da mcp-host (homelab-executor)
+        {% if enable_vector_hub | bool %}
+        IN ACCEPT -source 10.10.20.50/32 -p tcp -dport 6000 -log nolog # Vector v2 da TrueNAS
+        IN ACCEPT -source 10.10.20.10/32 -p tcp -dport 6000 -log nolog # Vector v2 da mcp-host
+        IN ACCEPT -source 10.10.20.1/32 -p udp -dport 5514 -log nolog # Syslog UDP da OPNsense
+        IN ACCEPT -source 10.10.20.50/32 -p udp -dport 5514 -log nolog # Syslog UDP da TrueNAS host
+        IN ACCEPT -source 10.10.10.11/32 -p udp -dport 5514 -log nolog # Syslog UDP da pve1 (VLAN 10)
+        IN ACCEPT -source 10.10.10.21/32 -p udp -dport 5514 -log nolog # Syslog UDP da pve2 (VLAN 10)
+        IN ACCEPT -source 10.10.10.31/32 -p udp -dport 5514 -log nolog # Syslog UDP da pve-fw (VLAN 10)
+        {% endif %}
         IN ACCEPT -source +mgmt-clients -p tcp -dport 22 -log nolog # SSH solo Mac e WireGuard
         IN ACCEPT -source +mgmt-clients -p icmp -log nolog # Ping diagnostico Mac e WireGuard
 
@@ -532,3 +545,311 @@
         pct exec {{ ct_vmid }} -- /tmp/setup_units.sh
         pct exec {{ ct_vmid }} -- rm -f /tmp/setup_units.sh
       tags: [stack]
+
+    # ==========================================================================
+    # FASE 4 (LOGS): Hub Vector Aggregator su CT 103 (VRL OPNsense + 1 GB buffer)
+    # ==========================================================================
+    - name: Disabilita Vector Hub su CT 103 quando enable_vector_hub=false
+      ansible.builtin.shell: |
+        pct exec {{ ct_vmid }} -- bash -c 'systemctl disable --now vector.service 2>/dev/null || true'
+      when: not (enable_vector_hub | bool)
+      tags: [logs]
+
+    - name: Assicura directory cache su pve-fw (logs)
+      ansible.builtin.file:
+        path: "{{ cache_dir }}"
+        state: directory
+        mode: "0755"
+      when: enable_vector_hub | bool
+      tags: [logs]
+
+    - name: Scarica binario Vector (pinnato) su pve-fw
+      ansible.builtin.get_url:
+        url: "https://github.com/vectordotdev/vector/releases/download/v{{ vector_version }}/vector-{{ vector_version }}-x86_64-unknown-linux-gnu.tar.gz"
+        dest: "{{ cache_dir }}/vector-{{ vector_version }}-x86_64-unknown-linux-gnu.tar.gz"
+        mode: "0644"
+      when: enable_vector_hub | bool
+      tags: [logs]
+
+    - name: Estrai binario Vector in cache su pve-fw
+      ansible.builtin.shell: |
+        set -euo pipefail
+        mkdir -p {{ cache_dir }}/bin
+        tar -xzf {{ cache_dir }}/vector-{{ vector_version }}-x86_64-unknown-linux-gnu.tar.gz -C {{ cache_dir }}/bin --strip-components=3 ./vector-x86_64-unknown-linux-gnu/bin/vector
+        chmod 0755 {{ cache_dir }}/bin/vector
+      args:
+        creates: "{{ cache_dir }}/bin/vector"
+      when: enable_vector_hub | bool
+      tags: [logs]
+
+    - name: Crea utente vector e directory in CT 103
+      ansible.builtin.shell: |
+        pct exec {{ ct_vmid }} -- bash -c '
+        set -euo pipefail
+        getent group vector >/dev/null 2>&1 || groupadd --system vector
+        id -u vector >/dev/null 2>&1 || useradd --system --gid vector --no-create-home --shell /usr/sbin/nologin vector
+        mkdir -p /opt/monitoring/bin /etc/vector /var/lib/vector
+        chown -R vector:vector /etc/vector /var/lib/vector
+        chmod 0750 /etc/vector /var/lib/vector
+        '
+      changed_when: false
+      when: enable_vector_hub | bool
+      tags: [logs]
+
+    - name: Copia binario Vector in CT 103
+      ansible.builtin.command: "pct push {{ ct_vmid }} {{ cache_dir }}/bin/vector /opt/monitoring/bin/vector --perms 0755"
+      when: enable_vector_hub | bool
+      tags: [logs]
+
+    - name: Renderizza configurazione Vector Hub (/etc/vector/vector.yaml)
+      ansible.builtin.copy:
+        dest: "{{ cache_dir }}/vector.yaml"
+        mode: "0640"
+        content: |
+          data_dir: /var/lib/vector
+
+          api:
+            enabled: false
+
+          sources:
+            spokes_vector:
+              type: vector
+              address: "0.0.0.0:6000"
+              version: "2"
+
+            syslog_udp:
+              type: syslog
+              address: "0.0.0.0:5514"
+              mode: udp
+
+          transforms:
+            classify_syslog:
+              type: remap
+              inputs:
+                - syslog_udp
+              source: |
+                src_ip = string(.source_ip) ?? ""
+                hn = downcase(string(.hostname) ?? "")
+                app = downcase(string(.appname) ?? "system")
+                if src_ip == "10.10.20.1" || contains(hn, "opnsense") || contains(hn, "firewall") {
+                  .source = "opnsense"
+                  .host = "opnsense"
+                } else if src_ip == "10.10.20.50" || contains(hn, "truenas") {
+                  .source = "truenas-host"
+                  .host = "truenas"
+                } else if src_ip == "10.10.10.31" || contains(hn, "pve-fw") {
+                  .source = "proxmox"
+                  .host = "pve-fw"
+                } else if src_ip == "10.10.10.11" || contains(hn, "pve1") {
+                  .source = "proxmox"
+                  .host = "pve1"
+                } else if src_ip == "10.10.10.21" || contains(hn, "pve2") {
+                  .source = "proxmox"
+                  .host = "pve2"
+                } else {
+                  .source = "syslog"
+                  .host = if hn != "" { hn } else { src_ip }
+                }
+                .service = app
+                .message = string(.message) ?? ""
+                # Drop OPNsense devd debug / empty virtual CD-ROM (cd0 QM00003) polling loop until VM 100 reboot
+                if .source == "opnsense" && .service == "devd" {
+                  if (string(.severity) ?? "") == "debug" || contains(.message, "device=cd0") {
+                    abort
+                  }
+                }
+                .timestamp = if is_timestamp(.timestamp) {
+                  format_timestamp!(.timestamp, format: "%+")
+                } else {
+                  format_timestamp!(now(), format: "%+")
+                }
+
+            route_syslog:
+              type: route
+              inputs:
+                - classify_syslog
+              reroute_unmatched: true
+              route:
+                opnsense_filterlog: '.source == "opnsense" && .service == "filterlog"'
+
+            opnsense_filterlog_parse:
+              type: remap
+              inputs:
+                - route_syslog.opnsense_filterlog
+              source: |
+                msg_str = string(.message) ?? ""
+                parts = split(msg_str, ",")
+                if length(parts) >= 9 {
+                  .iface = string(parts[4]) ?? ""
+                  .reason = string(parts[5]) ?? ""
+                  .action = string(parts[6]) ?? ""
+                  .direction = string(parts[7]) ?? ""
+                  ipver = string(parts[8]) ?? ""
+                  if ipver == "4" && length(parts) >= 20 {
+                    .proto = downcase(string(parts[16]) ?? "")
+                    .src_ip = string(parts[18]) ?? ""
+                    .dst_ip = string(parts[19]) ?? ""
+                    if length(parts) >= 22 {
+                      .src_port = string(parts[20]) ?? ""
+                      .dst_port = string(parts[21]) ?? ""
+                    }
+                  } else if ipver == "6" && length(parts) >= 17 {
+                    .proto = downcase(string(parts[12]) ?? "")
+                    .src_ip = string(parts[15]) ?? ""
+                    .dst_ip = string(parts[16]) ?? ""
+                    if length(parts) >= 19 {
+                      .src_port = string(parts[17]) ?? ""
+                      .dst_port = string(parts[18]) ?? ""
+                    }
+                  }
+                }
+                dst = string(.dst_ip) ?? ""
+                src = string(.src_ip) ?? ""
+                proto = string(.proto) ?? ""
+                dp = string(.dst_port) ?? ""
+                sp = string(.src_port) ?? ""
+                # Tier 2: Drop non-actionable L2/broadcast/multicast/link-local noise
+                is_noise = false
+                if dst != "" {
+                  if (ip_cidr_contains("224.0.0.0/4", dst) ?? false) ||
+                     dst == "255.255.255.255" ||
+                     (ip_cidr_contains("ff00::/8", dst) ?? false) ||
+                     (ip_cidr_contains("fe80::/10", dst) ?? false) {
+                    is_noise = true
+                  }
+                }
+                if src != "" && (ip_cidr_contains("fe80::/10", src) ?? false) {
+                  is_noise = true
+                }
+                if proto == "igmp" || dp == "137" || dp == "138" || dp == "546" || dp == "547" || sp == "546" || sp == "547" {
+                  is_noise = true
+                }
+                if is_noise {
+                  abort
+                }
+
+            route_filterlog:
+              type: route
+              inputs:
+                - opnsense_filterlog_parse
+              reroute_unmatched: true
+              route:
+                wan_inbound_block: '.iface == "vtnet1" && .action == "block" && .direction == "in"'
+
+            # Tier 3: Anti-flood cap 60 events/min per src_ip on WAN inbound blocks
+            wan_block_throttle:
+              type: throttle
+              inputs:
+                - route_filterlog.wan_inbound_block
+              threshold: 60
+              window_secs: 60
+              key_field: "src_ip"
+
+            normalize_all:
+              type: remap
+              inputs:
+                - spokes_vector
+                - route_syslog._unmatched
+                - route_filterlog._unmatched
+                - wan_block_throttle
+              source: |
+                .source = string(.source) ?? "unknown"
+                .host = string(.host) ?? "unknown"
+                .service = string(.service) ?? "system"
+                .message = string(.message) ?? ""
+                .timestamp = if is_timestamp(.timestamp) {
+                  format_timestamp!(.timestamp, format: "%+")
+                } else {
+                  string(.timestamp) ?? format_timestamp!(now(), format: "%+")
+                }
+
+          sinks:
+            vlogs_k8s:
+              type: http
+              inputs:
+                - normalize_all
+              uri: "{{ vlogs_ingest_k8s }}"
+              compression: gzip
+              encoding:
+                codec: json
+              framing:
+                method: newline_delimited
+              batch:
+                max_bytes: 1048576
+                timeout_secs: 2
+              request:
+                rate_limit_num: 50
+                rate_limit_duration_secs: 1
+                headers:
+                  VL-Time-Field: "timestamp"
+                  VL-Msg-Field: "message"
+                  VL-Stream-Fields: "source,host,service"
+              buffer:
+                type: disk
+                max_size: 1073741824
+                when_full: drop_newest
+          {% if enable_local_victorialogs | bool %}
+            vlogs_local:
+              type: http
+              inputs:
+                - normalize_all
+              uri: "http://127.0.0.1:9428/insert/jsonline"
+              encoding:
+                codec: json
+              framing:
+                method: newline_delimited
+              batch:
+                max_bytes: 1048576
+                timeout_secs: 2
+              request:
+                headers:
+                  VL-Time-Field: "timestamp"
+                  VL-Msg-Field: "message"
+                  VL-Stream-Fields: "source,host,service"
+              buffer:
+                type: memory
+                max_events: 10000
+                when_full: drop_newest
+          {% endif %}
+      when: enable_vector_hub | bool
+      tags: [logs]
+
+    - name: Renderizza unità systemd vector.service
+      ansible.builtin.copy:
+        dest: "{{ cache_dir }}/vector.service"
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Vector Log Aggregator Hub (CT 103 H24)
+          After=network-online.target
+          Wants=network-online.target
+
+          [Service]
+          User=vector
+          Group=vector
+          Environment=VECTOR_THREADS=1
+          MemoryMax=256M
+          ExecStart=/opt/monitoring/bin/vector --config /etc/vector/vector.yaml
+          Restart=always
+          RestartSec=5
+
+          [Install]
+          WantedBy=multi-user.target
+      when: enable_vector_hub | bool
+      tags: [logs]
+
+    - name: Copia, valida e avvia Vector Hub in CT 103
+      ansible.builtin.shell: |
+        set -euo pipefail
+        pct push {{ ct_vmid }} {{ cache_dir }}/vector.yaml /etc/vector/vector.yaml --perms 0640
+        pct push {{ ct_vmid }} {{ cache_dir }}/vector.service /etc/systemd/system/vector.service --perms 0644
+        pct exec {{ ct_vmid }} -- bash -c '
+          set -euo pipefail
+          chown vector:vector /etc/vector/vector.yaml /var/lib/vector
+          /opt/monitoring/bin/vector validate --no-environment /etc/vector/vector.yaml
+          systemctl daemon-reload
+          systemctl enable --now vector.service
+          systemctl restart vector.service
+        '
+      when: enable_vector_hub | bool
+      tags: [logs]

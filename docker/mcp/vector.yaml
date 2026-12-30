@@ -1,0 +1,49 @@
+# ============================================================
+# Vector Docker Log Shipper — VM 101 mcp-host (10.10.20.10)
+# Zero direct mount of /var/run/docker.sock -> uses socket-proxy:2375
+# Forwards via Vector v2 TCP :6000 to CT 103 Hub (10.10.20.12)
+# ============================================================
+
+data_dir: /vector-data-dir
+
+api:
+  enabled: false
+
+sources:
+  docker:
+    type: docker_logs
+    docker_host: tcp://socket-proxy:2375
+    exclude_containers:
+      - mcp-vector
+
+transforms:
+  mcp_enrich:
+    type: remap
+    inputs:
+      - docker
+    source: |
+      .source = "docker-h24"
+      .host = "mcp-host"
+      .service = string(.container_name) ?? "unknown"
+      .timestamp = if is_timestamp(.timestamp) {
+        format_timestamp!(.timestamp, format: "%+")
+      } else {
+        string(.timestamp) ?? format_timestamp!(now(), format: "%+")
+      }
+      .message = string(.message) ?? ""
+      del(.label)
+      del(.host_ip)
+
+sinks:
+  ct103_hub:
+    type: vector
+    inputs:
+      - mcp_enrich
+    address: "http://10.10.20.12:6000"
+    version: "2"
+    tls:
+      enabled: false
+    buffer:
+      type: disk
+      max_size: 268435488
+      when_full: drop_newest

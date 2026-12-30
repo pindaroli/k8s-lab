@@ -1,6 +1,6 @@
 ---
 title: "MCP Platform (Model Context Protocol Hub & Inspector)"
-last_updated: "2026-12-28"
+last_updated: "2026-12-29"
 confidence: "High"
 tags:
   - "#mcp"
@@ -127,8 +127,9 @@ Lo stack Docker Compose in `/opt/mcp-fleet/` (VM `101` su `pve-fw`) ospita i 14 
 | **`arrstack-mcp`** | `ghcr.io/pindaroli/arrstack-mcp:0.3.0` | Nativo FastMCP Streamable HTTP `/mcp` | **`8100`** | `http://10.10.20.50:8100/arrstack/mcp` | Radarr, Lidarr, Prowlarr, qBittorrent, Bitmagnet (63 tool: indexers, apps, categories, trackers, tags, interactive releases, GraphQL DHT search) |
 | **`ragflow-local`** | `ghcr.io/pindaroli/ragflow-mcp:1.1.0` | Streamable HTTP `/mcp` (Supergateway) | **`8100`** | `http://10.10.20.10:8100/ragflow/mcp` | **Standalone H24 SQLite read-only** (`/opt/mcp-fleet/ragflow-ro/ragflow.db`, `sqlite-vec` + `FTS5`, `mem_limit: 256m`, ~71 MiB RAM). Ricerca `hybrid` con `bge-m3` su Mac `:8081` (`2.5s` timeout) + fallback automatico notturno `bm25_fallback`. Sync manuale in `FULL` via `scripts/ragflow/ragflow-sync.sh` (`CronJob/ragflow-snapshot-exporter` + SSH `ForceCommand`). Switch rollback `RAGFLOW_BACKEND_MODE=live`. |
 | **`meross`** | `ghcr.io/pindaroli/meross-mcp:0.1.2` | Dual Gateway (FastAPI REST + FastMCP) | **`8100`** | `http://10.10.20.50:8100/meross/mcp` | Meross Cloud IoT API + REST Homepage Widget (`/meross/api/v1/...`) |
-| **`victoriametrics-k8s`** | `ghcr.io/victoriametrics/mcp-victoriametrics:v1.23.0@sha256:b3a82920...` | Nativo Go Streamable HTTP `/mcp` (`read_only`, UID `1000`, `mem_limit: 384m`) | **`8100`** | `http://mcp.pindaroli.org:8100/vm-k8s/mcp` | Read-Only `vmsingle-vm` K8s + `vmalert` (`https://vmsingle-internal.pindaroli.org`, `GET`-only `ClientIP(10.10.20.10/32)`, 30d retention, 16 tool, solo `FULL`) |
-| **`victoriametrics-h24`** | `ghcr.io/victoriametrics/mcp-victoriametrics:v1.23.0@sha256:b3a82920...` | Nativo Go Streamable HTTP `/mcp` (`read_only`, UID `1000`, `mem_limit: 384m`) | **`8100`** | `http://mcp.pindaroli.org:8100/vm-h24/mcp` | Read-Only `vmauth` su `CT 103` (`http://10.10.20.12:8427`, Bearer Token SOPS in `.env`, 14d retention, 14 tool senza `alerts`/`rules`, attivo H24 `FULL`/`ECO`/`OFF`) |
+| **`victoriametrics-k8s`** | `ghcr.io/victoriametrics/mcp-victoriametrics:v1.23.0@sha256:b3a82920...` | Nativo Go Streamable HTTP `/mcp` (`read_only`, UID `1000`, `mem_limit: 128m`) | **`8100`** | `http://mcp.pindaroli.org:8100/vm-k8s/mcp` | Read-Only `vmsingle-vm` K8s + `vmalert` (`https://vmsingle-internal.pindaroli.org`, `GET`-only `ClientIP(10.10.20.10/32)`, 30d retention, 16 tool, solo `FULL`) |
+| **`victoriametrics-h24`** | `ghcr.io/victoriametrics/mcp-victoriametrics:v1.23.0@sha256:b3a82920...` | Nativo Go Streamable HTTP `/mcp` (`read_only`, UID `1000`, `mem_limit: 128m`) | **`8100`** | `http://mcp.pindaroli.org:8100/vm-h24/mcp` | Read-Only `vmauth` su `CT 103` (`http://10.10.20.12:8427`, Bearer Token SOPS in `.env`, 14d retention, 14 tool senza `alerts`/`rules`, attivo H24 `FULL`/`ECO`/`OFF`) |
+| **`victorialogs-k8s`** | `ghcr.io/victoriametrics/mcp-victorialogs:v1.12.0@sha256:ff185021...` | Nativo Go Streamable HTTP `/mcp` (`read_only`, UID `1000`, `mem_limit: 128m`) | **`8100`** | `http://mcp.pindaroli.org:8100/vl-k8s/mcp` | Read-Only `vlogs` K8s + H24 centralizzati (`https://vlogs-internal.pindaroli.org`, 30d retention, 13 tool LogSQL, Bifrost `victorialogs_k8s` gruppo `full`; escluso da `telegram-ro` e `LXC 102` `:8101`) |
 
 
 *(Nota: La flotta originaria su Kubernetes in `mcp-system` è mantenuta integra e pronta in standby dichiarativo con `replicas: 0` ed `enabled: false` in `mcp-gateway/mcp-gateway-values.yaml`)*.

@@ -1,0 +1,49 @@
+# ============================================================
+# Vector Docker Log Shipper — TrueNAS SCALE (10.10.20.50)
+# Buffer strictly in MEMORY (zero writes to stripe/truenas-docker)
+# Forwards via Vector v2 TCP :6000 to CT 103 Hub (10.10.20.12)
+# ============================================================
+
+data_dir: /vector-data-dir
+
+api:
+  enabled: false
+
+sources:
+  docker:
+    type: docker_logs
+    docker_host: unix:///var/run/docker.sock
+    exclude_containers:
+      - truenas-vector
+
+transforms:
+  truenas_enrich:
+    type: remap
+    inputs:
+      - docker
+    source: |
+      .source = "docker-h24"
+      .host = "truenas"
+      .service = string(.container_name) ?? "unknown"
+      .timestamp = if is_timestamp(.timestamp) {
+        format_timestamp!(.timestamp, format: "%+")
+      } else {
+        string(.timestamp) ?? format_timestamp!(now(), format: "%+")
+      }
+      .message = string(.message) ?? ""
+      del(.label)
+      del(.host_ip)
+
+sinks:
+  ct103_hub:
+    type: vector
+    inputs:
+      - truenas_enrich
+    address: "http://10.10.20.12:6000"
+    version: "2"
+    tls:
+      enabled: false
+    buffer:
+      type: memory
+      max_events: 50000
+      when_full: drop_newest

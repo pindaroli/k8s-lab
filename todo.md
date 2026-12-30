@@ -7,6 +7,8 @@
 # 🗺️ Piani Aperti
 <!-- Sezione gestita automaticamente da scripts/wiki/sync_todo.py (SSoT: wiki/plans/) -->
 <!-- BEGIN:AUTO-PLANS -->
+- 🟢 **[ACTIVE]** Piano Parte 1: Architettura Kubernetes Elastica H24 — Control Plane, Ingress, Observability e Bonifica SQLite su pve-fw [[k8s-elastic-h24-part1-pve-fw]] *(2026-12-29)*
+- 🟢 **[ACTIVE]** VictoriaLogs Full-Stack Observability (K8s + Hub & Spoke Vector H24 + MCP) [[victorialogs-full-stack]] *(2026-12-29)*
 - 🟢 **[ACTIVE]** arrstack-mcp v0.3.0 — Filtri nativi e metadati qBittorrent [[arrstack-mcp-qbt-filter-enrichment]] *(2026-12-27)*
 - 📝 **[DRAFT]** Piano II: Gestione On-Demand User-Friendly dello Stack RAGFlow su K8s (FULL) [[ragflow-k8s-ondemand-ingestion]] *(2026-12-26)*
 - 📝 **[DRAFT]** Refactoring Alerting Telegram su Supergruppo con Topic Dedicati [[telegram-topic-supergroup-alerting-refactoring]] *(2026-10-26)* — `[0/5]`
