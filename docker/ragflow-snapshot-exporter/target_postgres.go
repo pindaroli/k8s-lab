@@ -2,26 +2,29 @@ package main
 
 import (
 	"context"
+	"encoding/binary"
 	"fmt"
+	"math"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 )
 
-func formatPGVector(vec []float32) string {
-	var b strings.Builder
-	b.Grow(len(vec)*10 + 2)
-	b.WriteByte('[')
-	for i, v := range vec {
-		if i > 0 {
-			b.WriteByte(',')
-		}
-		b.WriteString(strconv.FormatFloat(float64(v), 'g', -1, 32))
+// encodePGVectorBinary encodes a float32 slice into pgvector's wire binary format
+// (int16 dim, int16 unused=0, followed by big-endian IEEE-754 float32 values),
+// required by pgx v5 CopyFrom binary protocol.
+func encodePGVectorBinary(vec []float32) []byte {
+	if len(vec) == 0 {
+		return nil
 	}
-	b.WriteByte(']')
-	return b.String()
+	buf := make([]byte, 4+4*len(vec))
+	binary.BigEndian.PutUint16(buf[0:2], uint16(len(vec)))
+	binary.BigEndian.PutUint16(buf[2:4], 0)
+	for i, v := range vec {
+		binary.BigEndian.PutUint32(buf[4+4*i:8+4*i], math.Float32bits(v))
+	}
+	return buf
 }
 
 func writePostgresSnapshot(
@@ -140,7 +143,7 @@ CREATE INDEX IF NOT EXISTS idx_chunks_embedding_hnsw ON chunks USING hnsw (embed
 			ch.PageNum,
 			ch.Positions,
 			ch.Available,
-			formatPGVector(ch.Embedding),
+			encodePGVectorBinary(ch.Embedding),
 		})
 	}
 	if _, err := tx.CopyFrom(
