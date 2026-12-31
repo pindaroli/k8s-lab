@@ -105,6 +105,27 @@ spec:
   configuration:
     {{- toYaml .configuration | nindent 4 }}
 {{- end }}
+{{- range .Values.scheduledBackups }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: {{ .name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  schedule: {{ .schedule | quote }}
+  backupOwnerReference: {{ .backupOwnerReference | default "self" }}
+  immediate: {{ .immediate | default false }}
+  suspend: {{ .suspend | default false }}
+  target: {{ .target | default "primary" }}
+  method: {{ .method | default "plugin" }}
+  {{- with .pluginConfiguration }}
+  pluginConfiguration:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  cluster:
+    name: {{ $.Values.cluster.name }}
+{{- end }}
 {{- range .Values.databases }}
 ---
 apiVersion: postgresql.cnpg.io/v1

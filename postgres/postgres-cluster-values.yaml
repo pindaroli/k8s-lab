@@ -124,6 +124,17 @@ objectStores:
           key: REGION
           name: truenas-s3-creds
 
+scheduledBackups:
+  - name: postgres-main-daily-s3
+    # 02:30 UTC (03:30 CET), right after nightly PBS jobs (02:00 / 03:00 / 03:15 CET)
+    schedule: "0 30 2 * * *"
+    backupOwnerReference: self
+    immediate: true
+    target: primary
+    method: plugin
+    pluginConfiguration:
+      name: barman-cloud.cloudnative-pg.io
+
 databases:
   - name: bifrost
     owner: bifrost

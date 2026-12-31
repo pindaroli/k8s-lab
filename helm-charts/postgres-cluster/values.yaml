@@ -35,4 +35,5 @@ externalService:
   port: 5432
 
 staticPersistentVolumes: []
+scheduledBackups: []
 databases: []
