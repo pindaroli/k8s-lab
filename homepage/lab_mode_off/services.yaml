@@ -5,6 +5,11 @@
         description: Traefik reverse proxy dashboard (H24)
         icon: traefik.png
         siteMonitor: http://traefik-metrics.traefik.svc.cluster.local:9100/metrics
+    - Headlamp:
+        href: https://headlamp-internal.pindaroli.org
+        description: Kubernetes cluster web UI (H24)
+        icon: headlamp.png
+        siteMonitor: http://headlamp.headlamp.svc.cluster.local:80/
     - VictoriaLogs:
         href: https://vlogs-internal.pindaroli.org/select/vmui/
         description: Centralized Logs K8s & H24 (local-sata-bulk)

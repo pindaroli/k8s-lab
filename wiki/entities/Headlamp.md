@@ -1,6 +1,6 @@
 ---
 title: "Headlamp (Kubernetes Web UI Dashboard)"
-last_updated: "2026-10-14"
+last_updated: "2026-12-31"
 confidence: "High"
 tags:
   - "#kubernetes"
@@ -23,6 +23,8 @@ provenance:
 - **Namespace**: `headlamp` (namespace dedicato isolato).
 - **Chart Ufficiale**: `headlamp/headlamp` (Repo: `https://kubernetes-sigs.github.io/headlamp/`).
 - **File Valori Dichiarativo**: [`headlamp/headlamp-values.yaml`](../../headlamp/headlamp-values.yaml).
+- **Collocazione H24 (Elastic Cluster)**: pinnato su `talos-fw` (`nodeSelector: kubernetes.io/hostname: talos-fw`, tolerations `tier=h24:NoSchedule` e `node-role.kubernetes.io/control-plane:NoSchedule`), zero dipendenze NFS. Attivo H24 in `OFF`, `ECO` e `FULL`: controlla automaticamente tutti i nodi attivi del cluster (`talos-fw`, `talos-truenas`, `talos-pve1`, `talos-pve2`) tramite l'API Server in-cluster.
+- **Risorse**: `50m` CPU / `64Mi` RAM request, `300m` CPU / `256Mi` RAM limit (configurazione stock senza plugin extra).
 - **Service Type**: `ClusterIP` su porta 80 (`targetPort: 4466`).
 - **CoreDNS Interno**: `http://headlamp.headlamp.svc.cluster.local:80/`.
 
@@ -50,7 +52,7 @@ L'`IngressRoute` di Traefik è gestito in modo 100% dichiarativo tramite la chia
 ---
 
 ## 4. Monitoraggio & Integrazione Dashboard
-- **Homepage**: Registrato nella categoria `Kubernetes Services` sia in `homepage/homepage.yaml` che in `homepage/homepage-local.yaml`.
+- **Homepage**: Registrato in tutte e 4 le modalità: `homepage/external/services.yaml`, `homepage/lab_mode_full/services.yaml`, `homepage/lab_mode_eco/services.yaml` e `homepage/lab_mode_off/services.yaml` (gruppo `Core H24 (talos-fw)` in `ECO`/`OFF`).
 - **Healthcheck in Tempo Reale**: monitorato via `siteMonitor: http://headlamp.headlamp.svc.cluster.local:80/`.
 
 ---
@@ -80,7 +82,7 @@ kubectl rollout restart deployment/headlamp -n headlamp
 ---
 
 ## Relazioni Architetturali
-- Eseguito su: [[Talos_Cluster]] (`talos-cp-01`).
+- Eseguito su: [[Talos_Cluster]] (`talos-fw`, Control Plane H24).
 - Instradato da: [[Traefik]] (VIP MetalLB `10.10.20.56`).
 - Protetto esternamente da: [[OAuth2_Proxy]].
 - Visualizzato su: [[Homepage]].

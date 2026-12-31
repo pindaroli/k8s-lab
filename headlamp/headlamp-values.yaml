@@ -8,6 +8,19 @@
 
 replicaCount: 1
 
+# Pinning H24 sul Control Plane talos-fw (attivo in OFF, ECO e FULL)
+nodeSelector:
+  kubernetes.io/hostname: talos-fw
+
+tolerations:
+  - key: tier
+    operator: Equal
+    value: h24
+    effect: NoSchedule
+  - key: node-role.kubernetes.io/control-plane
+    operator: Exists
+    effect: NoSchedule
+
 image:
   registry: ghcr.io
   repository: headlamp-k8s/headlamp
