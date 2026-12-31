@@ -1,6 +1,6 @@
 ---
 title: "Servarr Stack & qBittorrent"
-last_updated: "2026-10-22"
+last_updated: "2026-12-31"
 confidence: "High"
 tags:
   - "#app"
@@ -9,6 +9,9 @@ tags:
 provenance:
   - "servarr/opnsense-port-forward-config.md"
 ---
+
+> [!NOTE]
+> **Aggiornamento `2026-12-31` (`[[k8s-elastic-h24-part2-truenas-eco]]`)**: i servizi `ECO` **`prowlarr`**, **`flaresolverr`**, **`qbittorrent`** (`qbt-p2p-pool` `10.10.20.60:30661`), **`minimserver`** (`hostNetwork` SSDP/DLNA), **`bitmagnet`** (`hostNetwork` `3334/udp`, `IngressRoute` OAuth2 + interno, DB dedicato `postgres-bitmagnet` CNPG `PG 17.12` su `stripe/k8s-bitmagnet-pg`) e **`webhook-normalizer`** (`custom-normalizer:1.7.1`, licenze e `JELLYFIN_TOKEN` in SOPS) sono ora eseguiti in **Kubernetes (`-n arr`) sul worker `talos-truenas` (`tier=eco:NoSchedule`)** con PV statici NFS su `10.10.20.50` (`helm-charts/eco-storage`). I container Docker corrispondenti su TrueNAS e `stripe/bitmagnet-postgres` sono stati dismessi in Fase 5. `arrstack-mcp` gira H24 su `VM 101` (`10.10.20.10`) e punta a `https://{prowlarr,qbittorrent,bitmagnet}-internal.pindaroli.org`.
 
 # Servarr Stack
 

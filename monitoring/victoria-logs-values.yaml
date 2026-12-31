@@ -68,12 +68,6 @@ extraObjects:
       entryPoints:
         - websecure
       routes:
-        # Kept temporarily until Phase 5 (Part 2) for <30s rollback to CT 103 Vector Hub (10.10.20.12)
-        - kind: Rule
-          match: "Host(`vlogs-internal.pindaroli.org`) && Method(`POST`) && PathPrefix(`/insert/`) && ClientIP(`10.10.20.12/32`)"
-          services:
-            - name: vlogs
-              port: 9428
         # Read-only LogSQL API, vmui, and /health restricted to LAN VLAN 20 & WireGuard VPN 90
         - kind: Rule
           match: "Host(`vlogs-internal.pindaroli.org`) && (Method(`GET`) || Method(`POST`) || Method(`HEAD`)) && (ClientIP(`10.10.20.0/24`) || ClientIP(`10.10.90.0/24`)) && (PathPrefix(`/select/logsql/`) || PathPrefix(`/select/vmui`) || Path(`/health`))"

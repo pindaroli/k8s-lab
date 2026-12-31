@@ -1,10 +1,11 @@
 ---
 title: "Piano Parte 2: Architettura Kubernetes Elastica H24 su TrueNAS — Bridge br20, Worker talos-truenas (tier=eco) e Cleanup Finale"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-12-30
-last_updated: 2026-12-30
+last_updated: 2026-12-31
+completed_at: 2026-12-31
 tags:
   - "#plan"
   - "#truenas"
@@ -16,6 +17,9 @@ tags:
 ---
 
 # Piano Operativo Parte 2: Kubernetes Elastico H24 su `[[TrueNAS]]` — Worker `talos-truenas` (`tier=eco`) & Fase 5 Cleanup
+
+> [!NOTE]
+> **COMPLETATO E ARCHIVIATO (`2026-12-31`)**: tutte le Fasi 0–5 e il Gate 5 (SSoT/Wiki) sono stati eseguiti e verificati live (4 cicli reali `OFF → ECO → FULL → ECO` superati con `0` errori; `ScheduledBackup` CNPG giornaliero `02:30 UTC` aggiunto; `etcd` snapshot `etcd-post-part2-20261231-0811.db` salvato; Fase 5 eseguita saltando le 72h di soak su accettazione esplicita del rischio da parte dell'utente; shrink `VM 101` confermato escluso).
 
 > [!IMPORTANT]
 > **Continuità con Parte 1 (`[[k8s-elastic-h24-part1-pve-fw]]`, commit `1db3c8d`)**

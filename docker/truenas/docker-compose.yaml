@@ -31,90 +31,6 @@ services:
       start_period: 40s
     restart: unless-stopped
 
-  qbittorrent:
-    image: lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls495
-    container_name: qbittorrent
-    security_opt:
-      - no-new-privileges:true
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=Europe/Rome
-      - HOMEPAGE_ALLOWED_HOSTS=*
-      - WEBUI_PORT=8080
-      - WEBUI_BYPASS_AUTH_SUBNET_WHITELIST_ENABLED=true
-      - WEBUI_AUTH_SUBNET_WHITELIST=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
-    volumes:
-      - /mnt/stripe/truenas-docker/qbittorrent:/config
-      - /mnt/stripe/truenas-docker/scripts/trigger-job.sh:/scripts/trigger-job.sh:ro
-      - /mnt/stripe/qb_temp:/data/incomplete
-      - /mnt/oliraid/arrdata/media:/media
-      - /mnt/oliraid/arrdata/media/downloads:/data/downloads
-    ports:
-      - "8080:8080"
-      - "30661:30661"
-      - "30661:30661/udp"
-      - "6881:6881"
-      - "6881:6881/udp"
-    networks:
-      - media-net
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/v2/app/version || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-    restart: unless-stopped
-
-  prowlarr:
-    image: lscr.io/linuxserver/prowlarr:3.2.1.5871-ls174
-    container_name: prowlarr
-    security_opt:
-      - no-new-privileges:true
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=Europe/Rome
-      - HOMEPAGE_ALLOWED_HOSTS=*
-    volumes:
-      - /mnt/stripe/truenas-docker/prowlarr:/config
-    ports:
-      - "9696:9696"
-    networks:
-      - media-net
-    depends_on:
-      flaresolverr:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9696/ping || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-    restart: unless-stopped
-
-  flaresolverr:
-    image: ghcr.io/flaresolverr/flaresolverr:v3.5.2
-    container_name: flaresolverr
-    security_opt:
-      - no-new-privileges:true
-    environment:
-      - LOG_LEVEL=info
-      - LOG_HTML=false
-      - CAPTCHA_SOLVER=none
-      - TZ=Europe/Rome
-    ports:
-      - "8191:8191"
-    networks:
-      - media-net
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:8191/"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
-    restart: unless-stopped
-
   homepage:
     image: ghcr.io/gethomepage/homepage:v2.11.0
     container_name: homepage
@@ -141,88 +57,6 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
-    restart: unless-stopped
-
-  webhook-normalizer:
-    image: ghcr.io/pindaroli/custom-normalizer:1.7.1
-    container_name: webhook-normalizer
-    security_opt:
-      - no-new-privileges:true
-    command: ["python3", "/app/webhook_server.py"]
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=Europe/Rome
-      - HOMEPAGE_ALLOWED_HOSTS=*
-      - EMAIL_RECIPIENT=o.pindaro@gmail.com
-    env_file:
-      - .env
-    volumes:
-      - /mnt/oliraid/arrdata/media:/media
-      - /mnt/oliraid/arrdata/media/downloads:/data/downloads
-      - /mnt/oliraid/arrdata/media:/mnt/media
-      - /mnt/stripe/truenas-docker/jellyfin/metadata:/var/lib/jellyfin/metadata
-      - /mnt/stripe/truenas-docker/jellyfin/data/data:/var/lib/jellyfin/data
-      - /mnt/stripe/truenas-docker/jellyfin/root:/var/lib/jellyfin/root
-      - /mnt/stripe/truenas-docker/webhook-normalizer/songkong-license.properties:/etc/songkong/license.properties:ro
-      - /mnt/stripe/truenas-docker/webhook-normalizer/filebot-license.psm:/etc/filebot/license.psm:ro
-    ports:
-      - "9000:9000"
-    networks:
-      - media-net
-    healthcheck:
-      test: ["CMD", "python3", "-c", "import socket; s = socket.create_connection(('127.0.0.1', 9000), timeout=2); s.close()"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
-    restart: unless-stopped
-
-  minimserver:
-    image: minimworld/minimserver:2.2
-    container_name: minimserver
-    network_mode: host
-    environment:
-      - PUID=1000
-      - PGID=1000
-      - TZ=Europe/Rome
-      - JAVA_TOOL_OPTIONS=-Dfile.encoding=UTF-8
-    volumes:
-      - /mnt/stripe/truenas-docker/minimserver:/opt/minimserver/data
-      - /mnt/oliraid/arrdata/media:/media:ro
-    restart: unless-stopped
-
-  minimserver-autosymlink:
-    image: alpine:3.25.1
-    container_name: minimserver-autosymlink
-    security_opt:
-      - no-new-privileges:true
-    command:
-      - /bin/sh
-      - -c
-      - |
-        apk add --no-cache file
-        while true; do
-          find /media -type f -name "*.m3u" | while read -r m3u_file; do
-            if [ -n "$$m3u_file" ]; then
-              m3u8_file="$${m3u_file}8"
-              encoding=$$(file -b --mime-encoding "$$m3u_file" 2>/dev/null)
-              if [ "$$encoding" = "utf-8" ]; then
-                if [ ! -f "$$m3u8_file" ] && [ ! -L "$$m3u8_file" ]; then
-                  target_file="./$$(basename "$$m3u_file")"
-                  ln -sf "$$target_file" "$$m3u8_file"
-                fi
-              elif [ -L "$$m3u8_file" ]; then
-                rm -f "$$m3u8_file"
-              fi
-            fi
-          done
-          sleep 30
-        done
-    volumes:
-      - /mnt/oliraid/arrdata/media:/media
-    networks:
-      - media-net
     restart: unless-stopped
 
   socket-proxy:
@@ -282,67 +116,6 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-
-  bitmagnet-postgres:
-    image: postgres:17-alpine
-    container_name: bitmagnet-postgres
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    shm_size: 1g
-    environment:
-      - POSTGRES_DB=bitmagnet
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=${BITMAGNET_DB_PASSWORD:-postgres}
-      - PGUSER=postgres
-    volumes:
-      - /mnt/stripe/bitmagnet-postgres:/var/lib/postgresql/data
-    networks:
-      - db-bitmagnet-net
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d bitmagnet"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 20s
-
-  bitmagnet:
-    image: ghcr.io/bitmagnet-io/bitmagnet:v0.10.1
-    container_name: bitmagnet
-    restart: unless-stopped
-    security_opt:
-      - no-new-privileges:true
-    ports:
-      - "3333:3333"
-      - "3334:3334/tcp"
-      - "3334:3334/udp"
-    environment:
-      - POSTGRES_HOST=bitmagnet-postgres
-      - POSTGRES_PORT=5432
-      - POSTGRES_DB=bitmagnet
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=${BITMAGNET_DB_PASSWORD:-postgres}
-      - TMDB_API_KEY=${TMDB_API_KEY}
-      - DHT_CRAWLER_SCALING_FACTOR=1
-      - DHT_CRAWLER_SAVE_FILES_THRESHOLD=500
-      - DHT_CRAWLER_SAVE_PIECES=false
-      - LOG_LEVEL=info
-      - TZ=Europe/Rome
-    volumes:
-      - /mnt/stripe/truenas-docker/bitmagnet/config:/root/.config/bitmagnet
-      - /mnt/stripe/truenas-docker/bitmagnet/data:/root/.local/share/bitmagnet
-    command:
-      - worker
-      - run
-      - --keys=http_server
-      - --keys=queue_server
-      - --keys=dht_crawler
-    depends_on:
-      bitmagnet-postgres:
-        condition: service_healthy
-    networks:
-      - media-net
-      - db-bitmagnet-net
 
   # --- Scrutiny S.M.A.R.T. Disk Health & InfluxDB ---
   scrutiny:
@@ -426,10 +199,6 @@ networks:
   ai-net:
     name: truenas-ai-net
     driver: bridge
-  db-bitmagnet-net:
-    name: truenas-bitmagnet-net
-    driver: bridge
-    internal: true
   truenas-socket-proxy:
     name: truenas-socket-proxy-net
     driver: bridge

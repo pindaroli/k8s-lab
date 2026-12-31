@@ -71,7 +71,7 @@
       "management_ip": "10.10.20.50",
       "default_gateway": "10.10.20.1",
       "dns": "192.168.2.254, 1.1.1.1",
-      "notes": "Split attivo-attivo 20 Gbps (Fase 6A, 2026-12-21; bond0 dismesso). enp1s0f1np1 (10.10.20.50/24, MTU 1500, gw 10.10.20.1) diretto su pve-fw nic3 per LAN/Mac Studio/Docker/ECO + vlan10 (VM PBS 10.10.10.100). enp1s0f0np0 (10.10.50.50/24, MTU 9000) diretto su pve2 P3 (vmbr50) per storage K8s NFS e S3 (s3d ascolta su 10.10.20.50:3900 e 10.10.50.50:3900). WebGUI HTTPS 8443 (HTTP 8088). POSTINIT ID 4 (bond0 updelay) disabilitato.",
+      "notes": "Split attivo-attivo 20 Gbps (Fase 6A, 2026-12-21; bond0 dismesso) + Linux Bridge br20 (Fase 1 Parte 2, 2026-12-30). br20 su enp1s0f1np1 (10.10.20.50/24, MTU 1500, gw 10.10.20.1, stp=false, multicast_snooping=0 via POSTINIT ID 6) diretto su pve-fw nic3 per LAN/Mac Studio/Docker/ECO/talos-truenas; vlan10 resta parented a enp1s0f1np1 (vincolo TrueNAS 27.0.1) per VM PBS (10.10.10.100, VIRTIO video + VNC bind 127.0.0.1). enp1s0f0np0 (10.10.50.50/24, MTU 9000) diretto su pve2 P3 (vmbr50) per storage K8s NFS e S3 (s3d ascolta su 10.10.20.50:3900 e 10.10.50.50:3900). WebGUI HTTPS 8443 (HTTP 8088). POSTINIT ID 4 (bond0 updelay) disabilitato.",
       "webui_port": 8443,
       "webui_http_port": 8088,
       "wol": {
@@ -107,7 +107,7 @@
           "ip": "10.10.20.50",
           "connected_to": "pve-fw nic3",
           "vlan": "20 (untagged), 10 (tagged vlan10 PBS)",
-          "note": "Piano LAN/Client/PBS/ECO H24 (10.10.20.50/24 gw 10.10.20.1 + vlan10 per VM PBS, zero failover)"
+          "note": "Piano LAN/Client/PBS/ECO H24 (membro di Linux Bridge br20 10.10.20.50/24 gw 10.10.20.1, stp=false, multicast_snooping=0 + vlan10 parented a enp1s0f1np1 per VM PBS, zero failover)"
         },
         {
           "id": "enp7s0",
@@ -1359,26 +1359,23 @@
       "notes": "Provisioned on PVE2 via Cloud-Init. OpenSSH hardened (PasswordAuthentication no, PubkeyAuthentication yes)."
     },
     {
-      "id": "talos-cp-03",
-      "label": "Talos Control Plane 03 (standby)",
+      "id": "talos-truenas",
+      "label": "Talos Worker TrueNAS (tier=eco)",
       "type": "VM",
-      "status": "standby",
-      "host_node": "pve2",
-      "vm_id": "2301",
-      "ip": "10.10.20.143",
-      "mac": "bc:24:11:0b:e0:61",
+      "host_node": "truenas",
+      "vm_id": "2",
+      "ip": "10.10.20.144",
+      "mac": "00:a0:98:07:3f:bc",
       "aliases": [
-        "k3"
+        "k-eco",
+        "talostruenas"
       ],
-      "vip": "10.10.20.55",
-      "role": "Kubernetes Control Plane (pure CP / etcd only - STANDBY)",
+      "role": "Kubernetes Worker (tier=eco:NoSchedule)",
       "os": "Talos Linux 1.13.5",
-      "network": "VLAN 20 (vmbr1 tag=20, ens18) + Storage (vmbr50 MTU 9000, ens19)",
+      "resources": "4 vCPU host (vcpus=1, cores=4, threads=1) / 12 GiB RAM",
+      "network": "VLAN 20 (br20 MTU 1500, ens3)",
       "host_node_sticky": true,
-      "resources": "2 vCPU / 4 GB RAM (cpuunits 2048)",
-      "notes": "In standby (stopped, onboot=0, rimosso da etcd e K8s) dal 2026-12-30 durante Fase 1A di k8s-elastic-h24-part1-pve-fw. Disco preservato come paracadute rollback fino a Fase 5 (Parte 2).",
-      "storage_ip": "10.10.50.143",
-      "storage_mac": "bc:24:11:8e:7e:d5"
+      "notes": "VM KVM talostruenas su TrueNAS bare metal (Fase 2 Parte 2, 2026-12-30). Zvol OS stripe/talos-truenas-os (35G) + Zvol PG stripe/k8s-bitmagnet-pg (80G, /var/mnt/bitmagnet-pg). Ospita postgres-bitmagnet-1 (CNPG PG 17.12), bitmagnet (hostNetwork 3334/udp), prowlarr, flaresolverr, qbittorrent (MetalLB 10.10.20.60:30661), minimserver (hostNetwork DLNA/SSDP) e webhook-normalizer. VM 2301 (talos-cp-03) eliminata in Fase 5 il 2026-12-31."
     },
     {
       "id": "traefik-lb",
@@ -1396,6 +1393,8 @@
         "minimserver-internal",
         "tdarr-internal",
         "prowlarr",
+        "bitmagnet",
+        "bitmagnet-internal",
         "bazarr",
         "bazarr-internal",
         "autobrr",
@@ -1462,7 +1461,7 @@
       "type": "VIP",
       "ip": "10.10.20.60",
       "role": "P2P Traffic Gateway",
-      "notes": "MetalLB Layer 2 VIP. Dedicated IP for qBittorrent without Xray proxy. Zero Trust Port Forwarding on OPNsense."
+      "notes": "MetalLB Layer 2 VIP (pool qbt-p2p-pool su talos-truenas ens3, autoAssign=false). Dedicated IP for qBittorrent without Xray proxy. OPNsense NAT rdr 30661 TCP/UDP -> 10.10.20.60."
     },
     {
       "id": "pbs",
@@ -1478,7 +1477,7 @@
       "aliases": [
         "backup"
       ],
-      "notes": "KVM VM on TrueNAS SCALE bare metal with Host Passthrough and thin-provisioned Zvol ext4 datastore."
+      "notes": "KVM VM on TrueNAS SCALE bare metal with Host Passthrough, thin-provisioned Zvol ext4 datastore, video_model=VIRTIO and VNC bound to 127.0.0.1 (hardened Fase 5, 2026-12-31)."
     },
     {
       "id": "kvm-extender",

@@ -21,7 +21,7 @@
         "networks": [
           "10.10.20.141",
           "10.10.20.142",
-          "10.10.20.143",
+          "10.10.20.144",
           "10.10.20.100",
           "10.10.10.0/24"
         ]
@@ -40,7 +40,7 @@
         "networks": [
           "10.10.20.141",
           "10.10.20.142",
-          "10.10.20.143",
+          "10.10.20.144",
           "10.10.20.100",
           "10.10.10.0/24"
         ]
@@ -60,7 +60,7 @@
         "networks": [
           "10.10.20.141",
           "10.10.20.142",
-          "10.10.20.143",
+          "10.10.20.144",
           "10.10.20.100",
           "10.10.10.0/24"
         ]
@@ -87,32 +87,14 @@
         "networks": [
           "10.10.20.141",
           "10.10.20.142",
-          "10.10.20.143",
+          "10.10.20.144",
           "10.10.20.100",
           "10.10.10.0/24"
         ]
       },
-      "k8s_victorialogs": {
-        "path": "/mnt/stripe/k8s-victorialogs",
-        "dataset": "stripe/k8s-victorialogs",
-        "description": "LEGACY/STANDBY dal 2026-12-30 (mantenuto come paracadute rollback fino a Fase 5): VictoriaLogs 30d unico ora risiede su talos-fw local-sata-bulk (/var/mnt/sata-bulk, cap 20GiB, zero NFS). Ex-NFS PVC (recordsize=128K, atime=off, compression=lz4, refquota=25G, excluded from snapshots & replication)",
-        "protocol": "nfs",
-        "mount_options": [
-          "nfsvers=4.1",
-          "resvport",
-          "soft",
-          "timeo=50",
-          "retrans=3",
-          "noatime"
-        ],
-        "networks": [
-          "10.10.50.0/24",
-          "10.10.20.141",
-          "10.10.20.142",
-          "10.10.20.143",
-          "10.10.20.100",
-          "10.10.10.0/24"
-        ]
+      "k8s_victorialogs_removed": {
+        "status": "decommissioned_2026-12-31",
+        "description": "Rimosso in Fase 5 (PV Released, NFS export id=16 e dataset stripe/k8s-victorialogs distrutti). VictoriaLogs 30d unico risiede su talos-fw local-sata-bulk (/var/mnt/sata-bulk, cap 20GiB)."
       },
       "games": {
         "path": "/mnt/stripe/games",
@@ -142,19 +124,30 @@
         "protocol": "rsync-ssh-pull",
         "notes": "I dati primari live risiedono H24 su VM 101 mcp-host (/opt/hermes/HermesMain, spool orario locale /opt/hermes-backup/hourly via hermes-backup.timer). TrueNAS tira orariamente /opt/hermes-backup/staging/ via Rsync Task #1 (PULL, minuto :15, SSH credential #8), mantenendo attivi Snapshot Task #7 (orario, 1WEEK, recursive=true) e Replication Task #3 su oliraid/backup-stripe/hermesAgent. Failover OrbStack dismesso il 2026-12-25."
       },
-      "bitmagnet_postgres": {
-        "path": "/mnt/stripe/bitmagnet-postgres",
-        "dataset": "stripe/bitmagnet-postgres",
-        "description": "Dataset ZFS NVMe dedicato stripe/bitmagnet-postgres (recordsize=16K, compression=lz4, atime=off, logbias=throughput) per PostgreSQL di Bitmagnet",
-        "protocol": "hostpath/docker",
-        "notes": "Isolato da stripe/truenas-docker il 2026-12-22 per eliminare la write amplification e lo spreco snapshot orario. Snapshot Task #8 (giornaliero 03:00, 1WEEK, recursive=false), escluso da Replication Task #3 orario."
+      "talos_truenas_os": {
+        "dataset": "stripe/talos-truenas-os",
+        "type": "zvol",
+        "volsize": "35GiB",
+        "volblocksize": "16K",
+        "compression": "lz4",
+        "sparse": true,
+        "description": "Zvol OS della VM KVM talostruenas (talos-truenas, tier=eco). Escluso da tutti gli snapshot e replication task."
+      },
+      "k8s_bitmagnet_pg": {
+        "dataset": "stripe/k8s-bitmagnet-pg",
+        "type": "zvol",
+        "volsize": "80GiB",
+        "volblocksize": "16K",
+        "compression": "lz4",
+        "sparse": true,
+        "description": "Zvol NVMe dedicato (/dev/vdb -> /var/mnt/bitmagnet-pg su talos-truenas) per CNPG postgres-bitmagnet (PG 17.12, instances=1). Escluso da snapshot e replication task."
       },
       "truenas_docker": {
         "path": "/mnt/stripe/truenas-docker",
         "dataset": "stripe/truenas-docker",
-        "description": "Dataset ZFS NVMe per stack Docker unificato TrueNAS (recordsize=128K, compression=lz4, atime=off)",
+        "description": "Dataset ZFS NVMe per stack Docker residuo TrueNAS (recordsize=128K, compression=lz4, atime=off): jellyfin, homepage, dozzle, scrutiny, oauth2-proxy, socket-proxy",
         "protocol": "hostpath/docker",
-        "notes": "Include 4 child dataset dedicati: homepage, jellyfin, prowlarr, qbittorrent. Snapshot Task #5 (orario ricorsivo, 1WEEK) e Replication Task #3 su oliraid/backup-stripe."
+        "notes": "Include 2 child dataset dedicati: homepage, jellyfin (prowlarr e qbittorrent distrutti in Fase 5 il 2026-12-31 insieme a stripe/bitmagnet-postgres e stripe/.ix-virt/virtual-machines/k8s-runner-1.block). Snapshot Task #5 modificato a giornaliero 03:00 (1WEEK) ricorsivo + Replication Task #3 su oliraid/backup-stripe."
       },
       "jellyfin_trickplay": {
         "path": "/mnt/oliraid/jellyfin-trickplay",
@@ -170,7 +163,7 @@
         "networks": [
           "10.10.20.141",
           "10.10.20.142",
-          "10.10.20.143",
+          "10.10.20.144",
           "10.10.20.100",
           "10.10.10.0/24"
         ]
@@ -189,7 +182,7 @@
         "networks": [
           "10.10.20.141",
           "10.10.20.142",
-          "10.10.20.143",
+          "10.10.20.144",
           "10.10.20.100",
           "10.10.10.0/24"
         ]

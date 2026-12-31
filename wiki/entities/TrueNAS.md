@@ -1,6 +1,6 @@
 ---
 title: "TrueNAS (Storage & Management)"
-last_updated: "2026-12-29"
+last_updated: "2026-12-31"
 confidence: "High"
 tags:
   - "#storage"
@@ -20,7 +20,7 @@ TrueNAS è il fornitore centrale di storage per l'intera infrastruttura Lab.
 - **Hardware**: Bare Metal dedicato (AMD Ryzen 5 PRO 5650G, ASUS TUF GAMING B550M-PLUS [BIOS `3645`], 48GB ECC [2x16GB Micron in A2/B2 + 2x8GB SK Hynix in A1/B1, DDR4 @ 2400 MT/s; 2x8GB reinseriti il 2026-12-29], Intel X710-DA2 Dual 10G).
 - **BIOS Tuning Attuale** *(in validazione — vedi [[2026-12-22-truenas-amd-data-fabric-sync-flood-reboots]])*: `DF Cstates = Disabled`, `Global C-state Control = Disabled`, `Power Down Enable = Disabled`, `VDDCR SOC Voltage = Manual` (`1.02500 V`).
 - **IP & Split 20 Gbps (Fase 6A, `2026-12-21` — `bond0` dismesso)**:
-  - **LAN / Client / PBS / `ECO` (`enp1s0f1np1`, MTU 1500)**: `10.10.20.50/24`, gateway `10.10.20.1` ([[OPNsense]]), attestata direttamente su [[PVE_FW]] Intel X710 Porta 3 (`nic3`, PVID 20 + tagged 10). Ospita `vlan10` per la VM PBS (`10.10.10.100`), Docker, Mac Studio SMB e traffico `ECO` H24 con zero failover.
+  - **LAN / Client / PBS / `ECO` (`br20` su `enp1s0f1np1`, MTU 1500)**: Linux Bridge `br20` (`10.10.20.50/24`, gateway `10.10.20.1` [[OPNsense]], `stp: false`, `multicast_snooping=0` via `POSTINIT` ID `6`), attestato direttamente su [[PVE_FW]] Intel X710 Porta 3 (`nic3`, PVID 20 + tagged 10). Ospita la VM KVM **`talostruenas`** (`talos-truenas`, `10.10.20.144`, `tier=eco:NoSchedule`), Docker residuo, Mac Studio SMB e traffico `ECO` H24 con zero failover. `vlan10` resta parented a `enp1s0f1np1` (vincolo TrueNAS `27.0.1`) per la VM PBS (`10.10.10.100`, `video_model: VIRTIO`, `VNC bind: 127.0.0.1`).
   - **Storage Dedicato K8s (`enp1s0f0np0`, MTU 9000)**: `10.10.50.50/24` (no gateway, L2 diretto su `vmbr50`), attestata su `pve2` Intel X710-DA4 Porta 3 (`enp1s0f2np2`). Serve tutti i mount NFS di [[Talos_Cluster]] e il backend S3 `s3d` su `10.10.50.50:3900` (attivo in `FULL`).
   - *Nota storica*: lo script `POSTINIT` ID `4` (`bond0 updelay=30000`) è stato disabilitato allo scioglimento di `bond0`.
   - L'host non ha un indirizzo sulla VLAN 10; la VM PBS è attaccata a `vlan10` (tag 10, senza IP sull'host) e resta `10.10.10.100`.
@@ -37,11 +37,10 @@ TrueNAS è il fornitore centrale di storage per l'intera infrastruttura Lab.
   - Path Time Machine: `/mnt/oliraid/Time-Machine`
 - **stripe**: Pool ad alte prestazioni (NVMe) utilizzato per cache, database, stack Docker e storage temporaneo (razionalizzato il `2026-12-22` — vedi [[stripe-zfs-dataset-rationalization]]):
   - `stripe/k8s-arr` (`/mnt/stripe/k8s-arr`, `recordsize=128K`): PVC K8s stack Arr; Snapshot Task `#3` orario (`1WEEK`) + replica `oliraid/backup-stripe` (Task `#3`; duplicato `#1` rimosso).
-  - `stripe/k8s-victorialogs` (`/mnt/stripe/k8s-victorialogs`, `recordsize=128K`, `compression=lz4`, `atime=off`, `refquota=25G`): PVC K8s `vlogs` (`10.10.50.50`, `vmbr50` MTU 9000); **escluso by-design** da tutti gli Snapshot/Replication Task.
-  - `stripe/qb_temp` (`/mnt/stripe/qb_temp`, `recordsize=16K`, `compression=lz4`, `atime=off`): area scratch download qBittorrent; nessuno snapshot, nessuna replica.
-  - `stripe/hermesAgent` (`/mnt/stripe/hermesAgent`, `recordsize=16K`, `compression=lz4`, `atime=off`): replica oraria PULL dei dati [[Hermes_Agent]] da `VM 101 mcp-host` (`/opt/hermes-backup/staging/`, esclusi e bonificati tutti i file `.env`) tramite Rsync Task `#1` (minuto `:15`, SSH credential `#8`); Snapshot Task `#7` orario ricorsivo (`1WEEK`) + replica `oliraid/backup-stripe/hermesAgent` (Task `#3`).
-  - `stripe/bitmagnet-postgres` (`/mnt/stripe/bitmagnet-postgres`, `recordsize=16K`, `compression=lz4`, `atime=off`, `logbias=throughput`): PostgreSQL di Bitmagnet isolato da `truenas-docker`; Snapshot Task `#8` giornaliero (`03:00`, `1WEEK`, fuori da Task `#5` orario).
-  - `stripe/truenas-docker` (`/mnt/stripe/truenas-docker`, `recordsize=128K`, `compression=lz4`, `atime=off`): config stack Docker (~`70 MB` dati live) con 4 child dataset (`homepage`, `jellyfin`, `prowlarr`, `qbittorrent`); Snapshot Task `#5` orario ricorsivo (`1WEEK`) + replica Task `#3`.
+  - `stripe/talos-truenas-os` (Zvol `35 GiB`, `volblocksize=16K`, `compression=lz4`, `sparse=True`): disco OS della VM KVM `talostruenas` (`talos-truenas`); escluso da snapshot e replication task.
+  - `stripe/k8s-bitmagnet-pg` (Zvol `80 GiB`, `volblocksize=16K`, `compression=lz4`, `sparse=True`): disco dati `/var/mnt/bitmagnet-pg` su `talos-truenas` per CNPG `postgres-bitmagnet` (`PG 17.12`); escluso da snapshot e replication task.
+  - `stripe/truenas-docker` (`/mnt/stripe/truenas-docker`, `recordsize=128K`, `compression=lz4`, `atime=off`): config stack Docker residuo (`jellyfin`, `homepage`, `dozzle`, `scrutiny`, `oauth2-proxy`, `socket-proxy`) con 2 child dataset (`homepage`, `jellyfin`); Snapshot Task `#5` **giornaliero (`03:00`, `1WEEK`)** ricorsivo + replica Task `#3`.
+  - *Dataset dismessi in Fase 5 (`2026-12-31`)*: `stripe/bitmagnet-postgres` (e Task `#8`), `stripe/k8s-victorialogs` (e NFS export `id=16`), `stripe/.ix-virt/virtual-machines/k8s-runner-1.block`, `stripe/truenas-docker/{prowlarr,qbittorrent}` e NFS export morto `id=13` (`/mnt/stripe/hermes-agent`).
   - `stripe/s3` (`/mnt/stripe/s3`, `compression=zstd`): Object Storage S3 nativo `s3d` (`postgres-wal`, `ragflow-docs`, `velero`); Snapshot Task `#6` orario (`1WEEK`) + replica Task `#3`.
   - *Dataset legacy dismessi il `2026-12-22`*: `stripe/hermes-agent`, `stripe/ix-apps` e residui `mcp-host` (`bge-m3-models`, `mcp`, `bifrost`, `arrstack-mcp`, `/mnt/stripe/compose`).
 

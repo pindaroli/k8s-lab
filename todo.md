@@ -7,7 +7,6 @@
 # 🗺️ Piani Aperti
 <!-- Sezione gestita automaticamente da scripts/wiki/sync_todo.py (SSoT: wiki/plans/) -->
 <!-- BEGIN:AUTO-PLANS -->
-- 🟢 **[ACTIVE]** Piano Parte 2: Architettura Kubernetes Elastica H24 su TrueNAS — Bridge br20, Worker talos-truenas (tier=eco) e Cleanup Finale [[k8s-elastic-h24-part2-truenas-eco]] *(2026-12-30)*
 - 🟢 **[ACTIVE]** VictoriaLogs Full-Stack Observability (K8s + Hub & Spoke Vector H24 + MCP) [[victorialogs-full-stack]] *(2026-12-30)*
 - 🟢 **[ACTIVE]** arrstack-mcp v0.3.0 — Filtri nativi e metadati qBittorrent [[arrstack-mcp-qbt-filter-enrichment]] *(2026-12-27)*
 - 📝 **[DRAFT]** Piano II: Gestione On-Demand User-Friendly dello Stack RAGFlow su K8s (FULL) [[ragflow-k8s-ondemand-ingestion]] *(2026-12-26)*
