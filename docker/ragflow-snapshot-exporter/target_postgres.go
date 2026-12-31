@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -10,6 +11,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 )
+
+// Fixed session-level advisory lock ID to serialize scheduled CronJobs and manual Jobs.
+const exporterAdvisoryLockID int64 = 7420918451234567
+
+var errExporterLockBusy = errors.New("another exporter run in progress")
 
 // encodePGVectorBinary encodes a float32 slice into pgvector's wire binary format
 // (int16 dim, int16 unused=0, followed by big-endian IEEE-754 float32 values),
@@ -27,6 +33,54 @@ func encodePGVectorBinary(vec []float32) []byte {
 	return buf
 }
 
+func tryAcquireAdvisoryLock(ctx context.Context, conn *pgx.Conn) (bool, error) {
+	var locked bool
+	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, exporterAdvisoryLockID).Scan(&locked); err != nil {
+		return false, fmt.Errorf("pg_try_advisory_lock: %w", err)
+	}
+	return locked, nil
+}
+
+func acquireAdvisoryLock(ctx context.Context, conn *pgx.Conn, wait bool, waitTimeout time.Duration) error {
+	deadline := time.Now().Add(waitTimeout)
+	for {
+		locked, err := tryAcquireAdvisoryLock(ctx, conn)
+		if err != nil {
+			return err
+		}
+		if locked {
+			return nil
+		}
+		if !wait || time.Now().After(deadline) {
+			return errExporterLockBusy
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(2 * time.Second):
+		}
+	}
+}
+
+func fetchTargetFingerprint(ctx context.Context, conn *pgx.Conn) (string, error) {
+	var regclass *string
+	if err := conn.QueryRow(ctx, `SELECT to_regclass('snapshot_meta')::text`).Scan(&regclass); err != nil {
+		return "", fmt.Errorf("check snapshot_meta existence: %w", err)
+	}
+	if regclass == nil || *regclass == "" {
+		return "", nil
+	}
+	var fp string
+	err := conn.QueryRow(ctx, `SELECT value FROM snapshot_meta WHERE key = 'source_fingerprint'`).Scan(&fp)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("read source_fingerprint: %w", err)
+	}
+	return fp, nil
+}
+
 func writePostgresSnapshot(
 	ctx context.Context,
 	targetDSN string,
@@ -41,7 +95,18 @@ func writePostgresSnapshot(
 		return nil, fmt.Errorf("connect target postgres: %w", err)
 	}
 	defer conn.Close(ctx)
+	return writePostgresSnapshotWithConn(ctx, conn, pg, chunks, ragflowVersion, infinityVersion, embedModel)
+}
 
+func writePostgresSnapshotWithConn(
+	ctx context.Context,
+	conn *pgx.Conn,
+	pg *PGSource,
+	chunks []Chunk,
+	ragflowVersion string,
+	infinityVersion string,
+	embedModel string,
+) (*SnapshotStats, error) {
 	schemaDDL := `
 CREATE TABLE IF NOT EXISTS snapshot_meta (
 	key TEXT PRIMARY KEY,
@@ -100,7 +165,9 @@ CREATE INDEX IF NOT EXISTS idx_chunks_embedding_hnsw ON chunks USING hnsw (embed
 	}
 	defer tx.Rollback(ctx)
 
-	// Atomic zero-downtime MVCC swap: readers keep seeing previous committed snapshot until COMMIT.
+	// NOTE: In PostgreSQL, TRUNCATE TABLE acquires an ACCESS EXCLUSIVE lock for the
+	// entire transaction duration (~14-22s, blocking concurrent SELECTs from ragflow-mcp).
+	// The dirty-check fast path ensures this lock is only taken when source data actually changed.
 	if _, err := tx.Exec(ctx, `TRUNCATE TABLE chunks, documents, datasets, snapshot_meta`); err != nil {
 		return nil, fmt.Errorf("truncate target tables: %w", err)
 	}
@@ -176,6 +243,7 @@ CREATE INDEX IF NOT EXISTS idx_chunks_embedding_hnsw ON chunks USING hnsw (embed
 		{"dataset_count", strconv.Itoa(len(pg.Datasets))},
 		{"document_count", strconv.Itoa(len(pg.Documents))},
 		{"chunk_count", strconv.Itoa(len(chunks))},
+		{"source_fingerprint", pg.SourceFingerprint},
 	}
 	if _, err := tx.CopyFrom(
 		ctx,
