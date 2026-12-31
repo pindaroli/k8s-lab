@@ -374,7 +374,7 @@ services:
   # ============================================================================
   ragflow-mcp:
     container_name: mcp-ragflow
-    image: ghcr.io/pindaroli/ragflow-mcp:1.2.0
+    image: ghcr.io/pindaroli/ragflow-mcp:1.2.1
     restart: unless-stopped
     init: true
     pids_limit: 256
