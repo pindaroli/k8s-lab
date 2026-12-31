@@ -165,29 +165,6 @@ spec:
     secret: basic-auth-secret
     removeHeader: true
 ---
-apiVersion: v1
-kind: Service
-metadata:
-  name: jellyfin-external-k8s-service
-  namespace: arr # Same namespace as IngressRoute
-spec:
-  ports:
-    - port: 8096
-      targetPort: 8096
----
-apiVersion: v1
-kind: Endpoints
-metadata:
-  name: jellyfin-external-k8s-service
-  namespace: arr # Same namespace as IngressRoute
-subsets:
-  - addresses:
-      - ip: "10.10.20.50"
-    ports:
-      - port: 8096
-
-
----
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
@@ -255,7 +232,7 @@ spec:
     - match: Host(`minimserver.pindaroli.org`) && (HeaderRegexp(`CF-Ray`, `.*`) || ClientIP(`10.0.0.0/8`) || ClientIP(`192.168.0.0/16`))
       kind: Rule
       services:
-        - name: minimserver-external-svc
+        - name: servarr-minimserver
           port: 9790
       middlewares:
         - name: oauth2-auth
@@ -264,7 +241,7 @@ spec:
     - match: Host(`minimserver`) || Host(`minimserver-internal.pindaroli.org`)
       kind: Rule
       services:
-        - name: minimserver-external-svc
+        - name: servarr-minimserver
           port: 9790
   tls:
     secretName: pindaroli-wildcard-tls

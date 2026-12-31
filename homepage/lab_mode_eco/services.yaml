@@ -39,9 +39,9 @@
         siteMonitor: http://jellyfin-external-svc.arr.svc.cluster.local:8096/health
     - MinimServer:
         href: https://minimserver-internal.pindaroli.org
-        description: Audio DLNA/UPnP library server (Internal)
+        description: Audio DLNA/UPnP library server (talos-truenas ECO)
         icon: minimserver.png
-        siteMonitor: http://minimserver-external-svc.arr.svc.cluster.local:9790
+        siteMonitor: http://servarr-minimserver.arr.svc.cluster.local:9790
     - qBittorrent:
         href: https://qbittorrent-internal.pindaroli.org
         description: BitTorrent Downloader (TrueNAS ECO)
@@ -53,10 +53,10 @@
         icon: prowlarr.png
         siteMonitor: http://servarr-prowlarr.arr.svc.cluster.local:9696/ping
     - Bitmagnet:
-        href: http://10.10.20.50:3333/webui/torrents
-        description: DHT Crawler & Torrent Indexer (TrueNAS)
+        href: https://bitmagnet-internal.pindaroli.org/webui/torrents
+        description: DHT Crawler & Torrent Indexer (talos-truenas ECO)
         icon: bitmagnet.png
-        siteMonitor: http://10.10.20.50:3333/webui
+        siteMonitor: http://bitmagnet.arr.svc.cluster.local:3333/webui
 
 - "Infrastructure Hosts":
     - TrueNAS:

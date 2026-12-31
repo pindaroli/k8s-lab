@@ -172,6 +172,69 @@ def send_wol_local(
         return False
 
 
+def send_wol_via_pvefw_relay(
+    mac_str: str,
+    destinations: List[Tuple[str, int]],
+    pvefw_oob_ip: str = "192.168.100.2",
+    bridge_iface: str = "vmbr0",
+    dry_run: bool = False,
+) -> bool:
+    """Invia Magic Packet L2 raw (EtherType 0x0842) + UDP broadcast su VLAN 99 tramite relay SSH su pve-fw."""
+    clean_mac(mac_str)
+    if dry_run:
+        print(
+            f"  [DRY-RUN] Inoltrerei via SSH relay (root@{pvefw_oob_ip} -> {bridge_iface}) "
+            f"Magic Packet L2 0x0842 + UDP per MAC {mac_str} a {destinations}"
+        )
+        return True
+
+    remote_script = (
+        "import json, socket, sys; "
+        "mac = bytes.fromhex(sys.argv[1].replace(':', '').replace('-', '')); "
+        "pkt = b'\\xff' * 6 + mac * 16; "
+        "iface = sys.argv[2]; "
+        "dests = json.loads(sys.argv[3]); "
+        "raw = socket.socket(socket.AF_PACKET, socket.SOCK_RAW); "
+        "raw.bind((iface, 0)); "
+        "src_mac = raw.getsockname()[4]; "
+        "raw.send(b'\\xff' * 6 + src_mac + b'\\x08\\x42' + pkt); "
+        "raw.close(); "
+        "u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); "
+        "u.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1); "
+        "u.setsockopt(socket.SOL_SOCKET, 25, iface.encode('utf-8') + b'\\x00'); "
+        "[u.sendto(pkt, (ip, int(p))) for ip, p in dests]; "
+        "u.close()"
+    )
+    remote_cmd = (
+        f"python3 -c {shlex.quote(remote_script)} "
+        f"{shlex.quote(mac_str)} {shlex.quote(bridge_iface)} {shlex.quote(json.dumps(destinations))}"
+    )
+    try:
+        res = subprocess.run(
+            [
+                "ssh",
+                "-o", "BatchMode=yes",
+                "-o", "ConnectTimeout=5",
+                f"root@{pvefw_oob_ip}",
+                remote_cmd,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        if res.returncode == 0:
+            print(
+                f"  [OK] Magic Packet L2 (0x0842) + UDP inviato via relay pve-fw "
+                f"({pvefw_oob_ip}/{bridge_iface}) per MAC {mac_str}"
+            )
+            return True
+        print(f"  [ERRORE] Relay SSH via pve-fw fallito: {res.stderr.strip()}", file=sys.stderr)
+        return False
+    except Exception as e:
+        print(f"  [ERRORE] Eccezione durante relay SSH via pve-fw: {e}", file=sys.stderr)
+        return False
+
+
 def send_wol_via_truenas_relay(
     mac_str: str,
     destinations: List[Tuple[str, int]],
@@ -330,7 +393,19 @@ def main():
 
         print(f"\n➡️  Target: {node_name.upper()} — {info['label']} [{info['primary_interface']}]")
 
-        if local_iface:
+        if node_name == "truenas":
+            # TrueNAS RTL8125 (enp7s0) risponde in modo affidabile al Magic Packet L2 raw (0x0842) da pve-fw vmbr0.
+            dests = [(ip, p) for ip in dest_ips for p in ports]
+            ok_pvefw = send_wol_via_pvefw_relay(target_mac, dests, dry_run=args.dry_run)
+            ok_local = False
+            if local_iface:
+                for ip in dest_ips:
+                    for p in ports:
+                        if send_wol_local(target_mac, ip, p, local_iface, local_ip, args.dry_run) and ip == dest_ips[0] and p == primary_port:
+                            ok_local = True
+            if not (ok_pvefw or ok_local):
+                all_ok = False
+        elif local_iface:
             primary_ok = False
             for ip in dest_ips:
                 for p in ports:
@@ -339,18 +414,10 @@ def main():
                         primary_ok = True
             if not primary_ok:
                 all_ok = False
-        elif node_name != "truenas":
+        else:
             dests = [(ip, p) for ip in dest_ips for p in ports]
             ok = send_wol_via_truenas_relay(target_mac, dests, truenas_mgmt_ip, truenas_oob_ip, args.dry_run)
             if not ok:
-                all_ok = False
-        else:
-            print(
-                "  ⚠️  Impossibile svegliare TrueNAS senza accesso L2 diretto a VLAN 99 "
-                "(eseguire da Mac Studio con vlan0 attiva); tento invio UDP best-effort.",
-                file=sys.stderr,
-            )
-            if not send_wol_local(target_mac, dest_ips[0], primary_port, None, None, args.dry_run):
                 all_ok = False
 
     print("\n🏁 Operazione conclusa.")

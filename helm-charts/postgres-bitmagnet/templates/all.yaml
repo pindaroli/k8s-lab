@@ -1,0 +1,58 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: {{ .Values.storageClass.name }}
+provisioner: {{ .Values.storageClass.provisioner }}
+volumeBindingMode: {{ .Values.storageClass.volumeBindingMode }}
+reclaimPolicy: {{ .Values.storageClass.reclaimPolicy }}
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: {{ .Values.staticPersistentVolume.name }}
+  labels:
+    cnpg.io/cluster: {{ .Values.cluster.name }}
+    cnpg.io/instanceName: {{ .Values.cluster.name }}-1
+spec:
+  capacity:
+    storage: {{ .Values.staticPersistentVolume.capacity }}
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: {{ .Values.storageClass.name }}
+  local:
+    path: {{ .Values.staticPersistentVolume.localPath }}
+  claimRef:
+    namespace: {{ .Values.staticPersistentVolume.claimRef.namespace }}
+    name: {{ .Values.staticPersistentVolume.claimRef.name }}
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - {{ .Values.staticPersistentVolume.hostname }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ .Values.cluster.name }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  instances: {{ .Values.cluster.instances }}
+  imageName: {{ .Values.cluster.imageName }}
+  enableSuperuserAccess: {{ .Values.cluster.enableSuperuserAccess }}
+  storage:
+    {{- toYaml .Values.cluster.storage | nindent 4 }}
+  resources:
+    {{- toYaml .Values.cluster.resources | nindent 4 }}
+  postgresql:
+    {{- toYaml .Values.cluster.postgresql | nindent 4 }}
+  monitoring:
+    {{- toYaml .Values.cluster.monitoring | nindent 4 }}
+  bootstrap:
+    {{- toYaml .Values.cluster.bootstrap | nindent 4 }}
+  affinity:
+    {{- toYaml .Values.cluster.affinity | nindent 4 }}

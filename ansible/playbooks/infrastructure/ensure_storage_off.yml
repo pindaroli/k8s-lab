@@ -4,7 +4,12 @@
 # ==============================================================================
 # 1. Probe Idempotente porta 22 su TrueNAS (10.10.20.50)
 # 2. Se già offline: skip immediato in 1 secondo (zero errori)
-# 3. Se online: sync buffer ZFS, comando shutdown ACPI e attesa porta 22 STOPPED
+# 3. Se online:
+#    a. Hard-check: postgres-main Primary != talos-truenas
+#    b. Cordon + drain talos-truenas (120s) + CHECKPOINT pod DB attivi su talos-truenas
+#    c. Graceful talosctl shutdown talos-truenas (10.10.20.144) + poll VM STOPPED
+#    d. Stop VM pbs (id=1) + poll VM STOPPED
+#    e. Solo a VM ferme: sync buffer ZFS, shutdown ACPI e attesa porta 22 STOPPED
 # ==============================================================================
 
 - name: "🔌 ENSURE STORAGE OFF: Spegnimento Fisico TrueNAS SCALE Bare Metal"
@@ -14,6 +19,10 @@
   vars:
     truenas_ip: "10.10.20.50"
     truenas_ssh_user: "olindo"
+    talos_truenas_node: "talos-truenas"
+    talos_truenas_ip: "10.10.20.144"
+    talos_api_endpoint: "10.10.20.140"
+    talos_config: "{{ playbook_dir }}/../../../talos-config/talosconfig"
   tasks:
     - name: "🔔 Inizio verifica / spegnimento Storage TrueNAS"
       debug:
@@ -34,9 +43,125 @@
 
     - name: "ℹ️ Stato rilevamento TrueNAS"
       debug:
-        msg: "{{ 'TrueNAS ONLINE: procedo con sync e spegnimento' if truenas_is_online else 'TrueNAS GIÀ OFFLINE: skip sync, shutdown, gate e notifica' }}"
+        msg: "{{ 'TrueNAS ONLINE: procedo con drain talos-truenas, stop VM, sync e spegnimento' if truenas_is_online else 'TrueNAS GIÀ OFFLINE: skip drain, VM stop, sync, shutdown, gate e notifica' }}"
 
-    - name: "💾 Flush preventivo buffer I/O ZFS su TrueNAS (se online)"
+    - name: "🛡️ Hard-check anti-data-loss: postgres-main Primary != talos-truenas"
+      shell: |
+        set -euo pipefail
+        PRIMARY=$(kubectl get cluster postgres-main -n cnpg-system -o jsonpath='{.status.currentPrimary}' 2>/dev/null || true)
+        if [ -z "$PRIMARY" ]; then
+          echo "postgres-main primary non rilevato (skip)"
+          exit 0
+        fi
+        NODE=$(kubectl get pod "$PRIMARY" -n cnpg-system -o jsonpath='{.spec.nodeName}' 2>/dev/null || true)
+        echo "postgres-main Primary: $PRIMARY su nodo $NODE"
+        if [ "$NODE" = "{{ talos_truenas_node }}" ]; then
+          echo "ERRORE CRITICO: postgres-main Primary è su {{ talos_truenas_node }}!" >&2
+          exit 1
+        fi
+      when: truenas_is_online
+      changed_when: false
+
+    - name: "🛡️ Cordon, CHECKPOINT DB e drain talos-truenas (se raggiungibile)"
+      shell: |
+        set -euo pipefail
+        if ! kubectl get node "{{ talos_truenas_node }}" >/dev/null 2>&1; then
+          echo "Nodo {{ talos_truenas_node }} non registrato in K8s (skip)"
+          exit 0
+        fi
+        READY=$(kubectl get node "{{ talos_truenas_node }}" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null || echo "Unknown")
+        kubectl cordon "{{ talos_truenas_node }}" || true
+        if [ "$READY" != "True" ]; then
+          echo "Nodo {{ talos_truenas_node }} non Ready ($READY): skip CHECKPOINT/drain"
+          exit 0
+        fi
+        # CHECKPOINT su eventuali pod PostgreSQL/CNPG attivi su talos-truenas (es. postgres-bitmagnet)
+        DB_PODS=$(kubectl get pods -A --field-selector spec.nodeName={{ talos_truenas_node }} -l cnpg.io/podRole=instance -o jsonpath='{range .items[*]}{.metadata.namespace}{" "}{.metadata.name}{"\n"}{end}' 2>/dev/null || true)
+        if [ -n "$DB_PODS" ]; then
+          echo "$DB_PODS" | while read -r NS POD; do
+            [ -z "$POD" ] && continue
+            echo "Esecuzione CHECKPOINT su $NS/$POD..."
+            kubectl exec -n "$NS" -c postgres "$POD" -- psql -U postgres -c "CHECKPOINT;" || true
+          done
+        fi
+        # --disable-eviction necessario per bypassare il PDB CNPG (postgres-bitmagnet-primary minAvailable=1 su nodo singolo)
+        # dopo CHECKPOINT; invia comunque SIGTERM pulito (grace-period 30s) prima di talosctl shutdown.
+        kubectl drain "{{ talos_truenas_node }}" --ignore-daemonsets --delete-emptydir-data --disable-eviction --grace-period=30 --timeout=120s
+      when: truenas_is_online
+      changed_when: false
+
+    - name: "🛑 Graceful shutdown talos-truenas e attesa VM STOPPED su TrueNAS"
+      shell: |
+        set -euo pipefail
+        VM_INFO=$(ssh -o BatchMode=yes -o ConnectTimeout=5 {{ truenas_ssh_user }}@{{ truenas_ip }} "sudo -n midclt call vm.query '[[\"name\",\"=\",\"talostruenas\"]]'")
+        VM_STATE=$(echo "$VM_INFO" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d[0]['status']['state'] if d else 'ABSENT')")
+        if [ "$VM_STATE" = "ABSENT" ] || [ "$VM_STATE" = "STOPPED" ]; then
+          echo "VM talostruenas già $VM_STATE"
+          exit 0
+        fi
+        if nc -z -w 2 {{ talos_truenas_ip }} 50000 2>/dev/null; then
+          echo "Invio talosctl shutdown a {{ talos_truenas_ip }}..."
+          TALOSCONFIG="{{ talos_config }}" talosctl shutdown --nodes {{ talos_truenas_ip }} --endpoints {{ talos_api_endpoint }} --wait=true --timeout=120s || true
+        else
+          echo "Talos apid non raggiungibile, invio midclt vm.stop su talostruenas..."
+          VM_ID=$(echo "$VM_INFO" | python3 -c "import sys,json; print(json.load(sys.stdin)[0]['id'])")
+          ssh -o BatchMode=yes -o ConnectTimeout=5 {{ truenas_ssh_user }}@{{ truenas_ip }} "sudo -n midclt call vm.stop $VM_ID" || true
+        fi
+        for i in $(seq 1 45); do
+          ST=$(ssh -o BatchMode=yes -o ConnectTimeout=5 {{ truenas_ssh_user }}@{{ truenas_ip }} "sudo -n midclt call vm.query '[[\"name\",\"=\",\"talostruenas\"]]'" | python3 -c "import sys,json; print(json.load(sys.stdin)[0]['status']['state'])")
+          if [ "$ST" = "STOPPED" ]; then
+            echo "VM talostruenas STOPPED (check $i)"
+            exit 0
+          fi
+          sleep 2
+        done
+        echo "ERRORE: VM talostruenas non si è fermata entro 90s!" >&2
+        exit 1
+      when: truenas_is_online
+      changed_when: false
+
+    - name: "🛑 Stop pulito VM pbs (id=1) e attesa STOPPED su TrueNAS"
+      shell: |
+        set -euo pipefail
+        PBS_STATE=$(ssh -o BatchMode=yes -o ConnectTimeout=5 {{ truenas_ssh_user }}@{{ truenas_ip }} "sudo -n midclt call vm.get_instance 1" | python3 -c "import sys,json; print(json.load(sys.stdin)['status']['state'])")
+        if [ "$PBS_STATE" = "STOPPED" ]; then
+          echo "VM pbs già STOPPED"
+          exit 0
+        fi
+        # Tentativo graceful via SSH (evita hang ACPI >90s osservato su PBS)
+        if ssh -o BatchMode=yes -o ConnectTimeout=3 root@10.10.10.100 "sync && shutdown -h now" 2>/dev/null; then
+          echo "Inviato shutdown -h now via SSH a PBS"
+        else
+          echo "SSH PBS non raggiungibile: invio midclt call vm.stop 1"
+          ssh -o BatchMode=yes -o ConnectTimeout=5 {{ truenas_ssh_user }}@{{ truenas_ip }} "sudo -n midclt call vm.stop 1" || true
+        fi
+        for i in $(seq 1 20); do
+          ST=$(ssh -o BatchMode=yes -o ConnectTimeout=5 {{ truenas_ssh_user }}@{{ truenas_ip }} "sudo -n midclt call vm.get_instance 1" | python3 -c "import sys,json; print(json.load(sys.stdin)['status']['state'])")
+          if [ "$ST" = "STOPPED" ]; then
+            echo "VM pbs STOPPED (check $i)"
+            exit 0
+          fi
+          sleep 2
+        done
+        # Se PBS resta appeso post-shutdown (servizi :22 e :8007 chiusi), forza poweroff pulito
+        if ! nc -z -w 1 10.10.10.100 22 2>/dev/null && ! nc -z -w 1 10.10.10.100 8007 2>/dev/null; then
+          echo "PBS ha chiuso :22 e :8007 ma QEMU non è uscito entro 40s: invio midclt vm.poweroff 1"
+          ssh -o BatchMode=yes -o ConnectTimeout=5 {{ truenas_ssh_user }}@{{ truenas_ip }} "sudo -n midclt call vm.poweroff 1" || true
+          for i in $(seq 1 15); do
+            ST=$(ssh -o BatchMode=yes -o ConnectTimeout=5 {{ truenas_ssh_user }}@{{ truenas_ip }} "sudo -n midclt call vm.get_instance 1" | python3 -c "import sys,json; print(json.load(sys.stdin)['status']['state'])")
+            if [ "$ST" = "STOPPED" ]; then
+              echo "VM pbs STOPPED dopo poweroff (check $i)"
+              exit 0
+            fi
+            sleep 2
+          done
+        fi
+        echo "ERRORE: VM pbs non si è fermata!" >&2
+        exit 1
+      when: truenas_is_online
+      changed_when: false
+
+    - name: "💾 Flush preventivo buffer I/O ZFS su TrueNAS (solo a VM ferme)"
       shell: ssh -o BatchMode=yes -o ConnectTimeout=5 {{ truenas_ssh_user }}@{{ truenas_ip }} "sync"
       when: truenas_is_online
       ignore_errors: true
@@ -60,11 +185,11 @@
 
     - name: "✅ Gate Finale Superato: TrueNAS SCALE è completamente spento"
       debug:
-        msg: "TrueNAS Bare Metal è spento. Storage disattivato."
+        msg: "VM talostruenas/pbs spente in sicurezza e TrueNAS Bare Metal offline."
       when: truenas_is_online
 
     - name: "🔔 Notifica Telegram: TrueNAS Spento"
       command: >
-        bash -c 'source {{ playbook_dir }}/../../../scripts/infrastructure/utils.sh && send_telegram "⚫ <b>TrueNAS SCALE Spento</b>: Dischi ZFS e storage bare metal offline"'
+        bash -c 'source {{ playbook_dir }}/../../../scripts/infrastructure/utils.sh && send_telegram "⚫ <b>TrueNAS SCALE Spento</b>: VM talostruenas/pbs chiuse pulitamente, dischi ZFS e storage bare metal offline"'
       when: truenas_is_online
       changed_when: false

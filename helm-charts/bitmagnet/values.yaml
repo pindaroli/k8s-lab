@@ -1,0 +1,54 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/bitmagnet-io/bitmagnet
+  tag: v0.10.1
+  pullPolicy: IfNotPresent
+
+nodeSelector:
+  kubernetes.io/hostname: talos-truenas
+  tier: eco
+
+tolerations:
+  - key: tier
+    operator: Equal
+    value: eco
+    effect: NoSchedule
+
+hostNetwork: true
+dnsPolicy: ClusterFirstWithHostNet
+
+env:
+  POSTGRES_HOST: postgres-bitmagnet-rw.cnpg-system.svc.cluster.local
+  POSTGRES_PORT: "5432"
+  POSTGRES_DB: bitmagnet
+  POSTGRES_USER: bitmagnet
+  DHT_CRAWLER_SCALING_FACTOR: "1"
+  DHT_CRAWLER_SAVE_FILES_THRESHOLD: "500"
+  DHT_CRAWLER_SAVE_PIECES: "false"
+  LOG_LEVEL: info
+  TZ: Europe/Rome
+
+secretName: bitmagnet-app-secrets
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 512Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
+
+service:
+  httpPort: 3333
+  dhtPort: 3334
+
+ingress:
+  enabled: true
+  tlsSecretName: pindaroli-wildcard-tls
+  externalHost: bitmagnet.pindaroli.org
+  internalHost: bitmagnet-internal.pindaroli.org
+  shortHost: bitmagnet
+  oauthMiddleware:
+    name: oauth2-auth
+    namespace: traefik

@@ -3,8 +3,6 @@ set -euo pipefail
 
 NAMESPACE="ragflow-system"
 CRONJOB_NAME="ragflow-snapshot-exporter"
-VM101_SSH="${VM101_SSH:-olindo@10.10.20.10}"
-DB_PATH="/opt/mcp-fleet/ragflow-ro/ragflow.db"
 SIMULATE_NON_FULL=0
 
 for arg in "$@"; do
@@ -64,15 +62,8 @@ fi
 echo ">>> Log Job ${JOB_NAME}:"
 kubectl logs -n "${NAMESPACE}" "job/${JOB_NAME}" --all-containers=true
 
-echo ">>> Smoke-test snapshot su ${VM101_SSH}:${DB_PATH}..."
-ssh -o BatchMode=yes "${VM101_SSH}" "ls -lh ${DB_PATH} && python3 -c \"
-import sqlite3
-c = sqlite3.connect('file:${DB_PATH}?mode=ro', uri=True)
-print('PRAGMA integrity_check:', c.execute('PRAGMA integrity_check').fetchone()[0])
-print('snapshot_meta:', dict(c.execute('SELECT key, value FROM snapshot_meta').fetchall()))
-print('counts:', {
-    'datasets': c.execute('SELECT count(*) FROM datasets').fetchone()[0],
-    'documents': c.execute('SELECT count(*) FROM documents').fetchone()[0],
-    'chunks': c.execute('SELECT count(*) FROM chunks').fetchone()[0],
-})
-\""
+echo ">>> Smoke-test snapshot PostgreSQL ragflow_ro su postgres-main-10..."
+PRIMARY_POD="$(kubectl get cluster postgres-main -n cnpg-system -o jsonpath='{.status.currentPrimary}')"
+kubectl exec -n cnpg-system -c postgres "${PRIMARY_POD}" -- psql -U postgres -d ragflow_ro \
+  -c "SELECT key, value FROM snapshot_meta ORDER BY key;" \
+  -c "SELECT 'datasets' AS tbl, count(*) FROM datasets UNION ALL SELECT 'documents', count(*) FROM documents UNION ALL SELECT 'chunks', count(*) FROM chunks;"

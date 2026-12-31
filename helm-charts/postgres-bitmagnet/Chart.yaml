@@ -1,0 +1,6 @@
+apiVersion: v2
+name: postgres-bitmagnet
+description: Dedicated CloudNativePG PostgreSQL 17 cluster for Bitmagnet on talos-truenas (tier=eco)
+type: application
+version: 0.1.0
+appVersion: "17.12"

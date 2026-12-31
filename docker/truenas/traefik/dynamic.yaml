@@ -61,58 +61,7 @@ http:
       service: node-exporter-svc
 
     # --------------------------------------------------------------------------
-    # Servizi Esterni (ECO Mode Failover via Active_Traefik_VIP 10.10.20.50)
-    # --------------------------------------------------------------------------
-    auth-external:
-      rule: "Host(`auth.pindaroli.org`) && (HeaderRegexp(`CF-Ray`, `.*`) || ClientIP(`10.0.0.0/8`) || ClientIP(`192.168.0.0/16`))"
-      entryPoints:
-        - websecure
-      service: oauth2-proxy-svc
-      tls:
-        certResolver: cloudflare
-
-    home-external:
-      rule: "Host(`home.pindaroli.org`) && (HeaderRegexp(`CF-Ray`, `.*`) || ClientIP(`10.0.0.0/8`) || ClientIP(`192.168.0.0/16`))"
-      entryPoints:
-        - websecure
-      middlewares:
-        - oauth2-auth
-      service: homepage-truenas-svc
-      tls:
-        certResolver: cloudflare
-
-    jellyfin-external:
-      rule: "Host(`jellyfin.pindaroli.org`)"
-      entryPoints:
-        - websecure
-      middlewares:
-        - jellyfin-ratelimit
-      service: jellyfin-svc
-      tls:
-        certResolver: cloudflare
-
-    qbittorrent-external:
-      rule: "Host(`qbittorrent.pindaroli.org`) && (HeaderRegexp(`CF-Ray`, `.*`) || ClientIP(`10.0.0.0/8`) || ClientIP(`192.168.0.0/16`))"
-      entryPoints:
-        - websecure
-      middlewares:
-        - oauth2-auth
-      service: qbittorrent-svc
-      tls:
-        certResolver: cloudflare
-
-    prowlarr-external:
-      rule: "Host(`prowlarr.pindaroli.org`) && (HeaderRegexp(`CF-Ray`, `.*`) || ClientIP(`10.0.0.0/8`) || ClientIP(`192.168.0.0/16`))"
-      entryPoints:
-        - websecure
-      middlewares:
-        - oauth2-auth
-      service: prowlarr-svc
-      tls:
-        certResolver: cloudflare
-
-    # --------------------------------------------------------------------------
-    # Servizi Interni TrueNAS
+    # Servizi Interni TrueNAS (router failover *-external rimossi in Fase 4)
     # --------------------------------------------------------------------------
     home-internal-https:
       rule: "Host(`home-internal.pindaroli.org`)"

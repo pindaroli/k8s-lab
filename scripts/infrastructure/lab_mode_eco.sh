@@ -63,8 +63,8 @@ ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensur
 # FASE 3: DNS UNIFICATO VIP H24 (10.10.20.56) & VERIFICA LINK 10G TRUENAS
 echo "🌐 [Fase 3/3] Allineamento DNS Unbound -> ECO (VIP H24 10.10.20.56)..."
 python3 "${SCRIPT_DIR}/../network/switch_failover_dns.py" --target eco
-ssh -o BatchMode=yes -o ConnectTimeout=5 olindo@10.10.20.50 'ip -br link show enp1s0f1np1' | grep -q 'UP'
-echo "✅ TrueNAS enp1s0f1np1 UP (10G diretto verso pve-fw X710 P3, zero failover)."
+ssh -o BatchMode=yes -o ConnectTimeout=5 olindo@10.10.20.50 'ip -br link show br20 | grep -q "UP" && ip -br link show enp1s0f1np1 | grep -q "UP"'
+echo "✅ TrueNAS br20 + enp1s0f1np1 UP (10G diretto verso pve-fw X710 P3, zero failover)."
 
 # SYNC BIFROST MCP GATEWAY -> ECO
 echo "🔌 [Bifrost MCP] Sincronizzazione server MCP attivi -> ECO..."

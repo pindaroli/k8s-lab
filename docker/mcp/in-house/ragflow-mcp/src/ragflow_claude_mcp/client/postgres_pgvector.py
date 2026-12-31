@@ -90,6 +90,7 @@ class PostgresPGVectorRAGFlowClient:
                 min_size=1,
                 max_size=self.pool_max_size,
                 timeout=3.0,
+                check=ConnectionPool.check_connection,
                 kwargs={"row_factory": dict_row, "connect_timeout": 3},
                 open=True,
             )

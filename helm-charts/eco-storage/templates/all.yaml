@@ -1,0 +1,164 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: csi-nfs-eco-arr-conf
+provisioner: nfs.csi.k8s.io
+parameters:
+  server: 10.10.20.50
+  share: /mnt/stripe/k8s-arr
+reclaimPolicy: Retain
+volumeBindingMode: Immediate
+allowVolumeExpansion: true
+mountOptions:
+  - nfsvers=4.1
+  - hard
+  - timeo=600
+  - retrans=3
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-servarr-media-eco
+spec:
+  capacity:
+    storage: 15000Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: csi-nfs-eco-arr-conf
+  mountOptions:
+    - nfsvers=4.1
+    - hard
+    - timeo=600
+    - retrans=3
+  nfs:
+    server: 10.10.20.50
+    path: /mnt/oliraid/arrdata/media
+  claimRef:
+    namespace: arr
+    name: servarr-media-eco
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: servarr-media-eco
+  namespace: arr
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: csi-nfs-eco-arr-conf
+  volumeName: pv-servarr-media-eco
+  resources:
+    requests:
+      storage: 15000Gi
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-qb-temp-eco
+spec:
+  capacity:
+    storage: 500Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: csi-nfs-eco-arr-conf
+  mountOptions:
+    - nfsvers=4.1
+    - hard
+    - timeo=600
+    - retrans=3
+  nfs:
+    server: 10.10.20.50
+    path: /mnt/stripe/qb_temp
+  claimRef:
+    namespace: arr
+    name: pvc-incomplete-dw-eco
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: pvc-incomplete-dw-eco
+  namespace: arr
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: csi-nfs-eco-arr-conf
+  volumeName: pv-qb-temp-eco
+  resources:
+    requests:
+      storage: 500Gi
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-servarr-prowlarr-eco
+spec:
+  capacity:
+    storage: 1Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: csi-nfs-eco-arr-conf
+  mountOptions:
+    - nfsvers=4.1
+    - hard
+    - timeo=600
+    - retrans=3
+  nfs:
+    server: 10.10.20.50
+    path: /mnt/stripe/k8s-arr/servarr-prowlarr-eco
+  claimRef:
+    namespace: arr
+    name: servarr-prowlarr
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-servarr-qbittorrent-eco
+spec:
+  capacity:
+    storage: 1Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: csi-nfs-eco-arr-conf
+  mountOptions:
+    - nfsvers=4.1
+    - hard
+    - timeo=600
+    - retrans=3
+  nfs:
+    server: 10.10.20.50
+    path: /mnt/stripe/k8s-arr/servarr-qbittorrent-eco
+  claimRef:
+    namespace: arr
+    name: servarr-qbittorrent
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: pv-servarr-minimserver-eco
+spec:
+  capacity:
+    storage: 1Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: csi-nfs-eco-arr-conf
+  mountOptions:
+    - nfsvers=4.1
+    - hard
+    - timeo=600
+    - retrans=3
+  nfs:
+    server: 10.10.20.50
+    path: /mnt/stripe/k8s-arr/servarr-minimserver-eco
+  claimRef:
+    namespace: arr
+    name: servarr-minimserver

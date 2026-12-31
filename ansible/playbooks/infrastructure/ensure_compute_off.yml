@@ -44,7 +44,7 @@
 
     - name: "Definisci stato Worker Kubernetes (Online / Offline)"
       set_fact:
-        workers_any_online: "{{ (worker_probes.results | selectattr('failed', 'equalto', false) | list | length) > 0 }}"
+        workers_any_online: "{{ (worker_probes.results | selectattr('state', 'defined') | selectattr('state', 'equalto', 'started') | list | length) > 0 }}"
 
     - name: "ℹ️ Stato rilevamento Worker Talos"
       debug:

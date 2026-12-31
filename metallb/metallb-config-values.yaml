@@ -8,8 +8,13 @@ ipAddressPools:
     avoidBuggyIPs: false
   - name: workload-vip-pool
     addresses:
-      - 10.10.20.58-10.10.20.60
+      - 10.10.20.58-10.10.20.59
     autoAssign: true
+    avoidBuggyIPs: false
+  - name: qbt-p2p-pool
+    addresses:
+      - 10.10.20.60/32
+    autoAssign: false
     avoidBuggyIPs: false
   - name: monitoring-h24-v20-pool
     addresses:
@@ -50,6 +55,17 @@ l2Advertisements:
             operator: In
             values:
               - talos-fw
+  - name: qbt-p2p-adv
+    ipAddressPools:
+      - qbt-p2p-pool
+    interfaces:
+      - ens3
+    nodeSelectors:
+      - matchExpressions:
+          - key: kubernetes.io/hostname
+            operator: In
+            values:
+              - talos-truenas
   - name: monitoring-h24-v20-adv
     ipAddressPools:
       - monitoring-h24-v20-pool

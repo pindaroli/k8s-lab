@@ -1,0 +1,49 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: bitmagnet-db-password
+    namespace: cnpg-system
+type: kubernetes.io/basic-auth
+data:
+    username: ENC[AES256_GCM,data:lPz3aDnkjGmXW/GZ,iv:BxohgQXRYBRhlm045B70IUBk2JHUN8KOhvsh9qKIYLY=,tag:mJCugvtRGuS3bprBPcde8Q==,type:str]
+    password: ENC[AES256_GCM,data:rqWi9f5HC3VzWa3A,iv:LPRXB+b5pTLWVockmUYbFPAei/4hCneqdzNYYI20tWE=,tag:JPEFDRIQtlCvykr2vvCdeQ==,type:str]
+sops:
+    age:
+        - recipient: age1x5pmv4jqhp99mzt089nrm4wn8cd6y4vlt88n8mq0xe30wngasuaqxl4ytl
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSB6bXRCYW9ENERoRGU4RDRj
+            K2pIcEx6YU1hT2NHSWlXS1l3NG9FSTZ4VTAwCjhoZXUyT0hJNmY3WkR5Z3J6czdx
+            MHNDTEpKN2JPS0ZZeVc3Q1BOM05pQU0KLS0tICtqOG1SeEl3MEF3RmNrYXFEUlFL
+            NWh2VURLaVN3MDdlcjlRK3RJbnNSYTgKv59XwtSRcWqDa0BuRY0+fRs3hN2kdAdF
+            LvaBu+SDGJy27M5ni5NIxndz3Z0BO2MbqeuU5cItMwEWcDtuMv352w==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-12-30T20:26:38Z"
+    mac: ENC[AES256_GCM,data:ZyDbofR3p2gD1/bGqdMh8CXobIdkLFrvw74z57yu9JDTv+uyaunNJp89tKAhoE4op/T1Vr333qvrX9Mgf91clf7SFuph4+zWfMJQeK3Yd+dqtZlE9JcvGWffCkVvyfi/Q9mbGy8TOTiiV8OW4/Sh8xPLNQK3O+kkF5L6e6fRQho=,iv:nTlJL3HqdVe5NZKK4+o6RETNjgRq2K2fF8x+qKF3H6Y=,tag:EHtcngywOhv6WSguw84qQA==,type:str]
+    encrypted_regex: ^(data|stringData|password|secret|token|key|apiKey|client.*)$
+    version: 3.12.2
+---
+apiVersion: v1
+kind: Secret
+metadata:
+    name: bitmagnet-app-secrets
+    namespace: arr
+type: Opaque
+data:
+    POSTGRES_PASSWORD: ENC[AES256_GCM,data:m08/Mku1aqPfyjcQ,iv:E1xPeg1yy3wZ4rOttWYSyZAIl7ORS3oG8d45ZMkyEaw=,tag:FKewxWqDXyLJzgvGpjBfdw==,type:str]
+    TMDB_API_KEY: ENC[AES256_GCM,data:lKvpNDhqIDIoNOGjH3z+sXNT1+ixlQKrRZ8K5Q9HVDd7iW2uDgpuR9isiRg=,iv:fadMyysuGboAjzDod3hQdw56xmuVpzdUh6Yd5fZvs1U=,tag:4YHMZPzGN+33I45F6VOypg==,type:str]
+sops:
+    age:
+        - recipient: age1x5pmv4jqhp99mzt089nrm4wn8cd6y4vlt88n8mq0xe30wngasuaqxl4ytl
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSB6bXRCYW9ENERoRGU4RDRj
+            K2pIcEx6YU1hT2NHSWlXS1l3NG9FSTZ4VTAwCjhoZXUyT0hJNmY3WkR5Z3J6czdx
+            MHNDTEpKN2JPS0ZZeVc3Q1BOM05pQU0KLS0tICtqOG1SeEl3MEF3RmNrYXFEUlFL
+            NWh2VURLaVN3MDdlcjlRK3RJbnNSYTgKv59XwtSRcWqDa0BuRY0+fRs3hN2kdAdF
+            LvaBu+SDGJy27M5ni5NIxndz3Z0BO2MbqeuU5cItMwEWcDtuMv352w==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-12-30T20:26:38Z"
+    mac: ENC[AES256_GCM,data:ZyDbofR3p2gD1/bGqdMh8CXobIdkLFrvw74z57yu9JDTv+uyaunNJp89tKAhoE4op/T1Vr333qvrX9Mgf91clf7SFuph4+zWfMJQeK3Yd+dqtZlE9JcvGWffCkVvyfi/Q9mbGy8TOTiiV8OW4/Sh8xPLNQK3O+kkF5L6e6fRQho=,iv:nTlJL3HqdVe5NZKK4+o6RETNjgRq2K2fF8x+qKF3H6Y=,tag:EHtcngywOhv6WSguw84qQA==,type:str]
+    encrypted_regex: ^(data|stringData|password|secret|token|key|apiKey|client.*)$
+    version: 3.12.2

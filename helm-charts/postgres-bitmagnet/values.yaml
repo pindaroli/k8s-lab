@@ -1,0 +1,68 @@
+cluster:
+  name: postgres-bitmagnet
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-standard-trixie
+  enableSuperuserAccess: true
+  storage:
+    resizeInUseVolumes: false
+    size: 75Gi
+    storageClass: local-bitmagnet-pg
+  resources:
+    requests:
+      cpu: 250m
+      memory: 2Gi
+    limits:
+      cpu: "2"
+      memory: 4Gi
+  postgresql:
+    parameters:
+      shared_buffers: "1536MB"
+      effective_cache_size: "4GB"
+      maintenance_work_mem: "512MB"
+      work_mem: "32MB"
+      checkpoint_completion_target: "0.9"
+      wal_keep_size: "256MB"
+      max_wal_size: "2GB"
+      max_worker_processes: "8"
+      max_parallel_workers: "4"
+      max_parallel_maintenance_workers: "2"
+      random_page_cost: "1.1"
+      effective_io_concurrency: "200"
+  monitoring:
+    enablePodMonitor: false
+  bootstrap:
+    initdb:
+      database: bitmagnet
+      encoding: UTF8
+      localeCType: C
+      localeCollate: C
+      owner: bitmagnet
+      secret:
+        name: bitmagnet-db-password
+      postInitApplicationSQL:
+        - CREATE EXTENSION IF NOT EXISTS btree_gin;
+        - CREATE EXTENSION IF NOT EXISTS pg_trgm;
+  affinity:
+    nodeSelector:
+      kubernetes.io/hostname: talos-truenas
+      tier: eco
+    tolerations:
+      - key: tier
+        operator: Equal
+        value: eco
+        effect: NoSchedule
+
+storageClass:
+  name: local-bitmagnet-pg
+  provisioner: kubernetes.io/no-provisioner
+  volumeBindingMode: WaitForFirstConsumer
+  reclaimPolicy: Retain
+
+staticPersistentVolume:
+  name: pv-postgres-bitmagnet-1
+  capacity: 75Gi
+  localPath: /var/mnt/bitmagnet-pg
+  hostname: talos-truenas
+  claimRef:
+    namespace: cnpg-system
+    name: postgres-bitmagnet-1

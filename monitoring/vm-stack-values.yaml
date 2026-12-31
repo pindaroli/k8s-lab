@@ -293,6 +293,10 @@ prometheus-node-exporter:
       operator: Equal
       value: h24
       effect: NoSchedule
+    - key: tier
+      operator: Equal
+      value: eco
+      effect: NoSchedule
     - key: node-role.kubernetes.io/control-plane
       operator: Exists
       effect: NoSchedule

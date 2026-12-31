@@ -344,12 +344,12 @@ services:
       - RADARR_API_KEY=${ARRSTACK_RADARR_API_KEY}
       - LIDARR_URL=https://lidarr-internal.pindaroli.org
       - LIDARR_API_KEY=${ARRSTACK_LIDARR_API_KEY}
-      - PROWLARR_URL=http://10.10.20.50:9696
+      - PROWLARR_URL=https://prowlarr-internal.pindaroli.org
       - PROWLARR_API_KEY=${ARRSTACK_PROWLARR_API_KEY}
-      - QBT_URL=http://10.10.20.50:8080
+      - QBT_URL=https://qbittorrent-internal.pindaroli.org
       - QBT_USER=admin
       - QBT_PASS=${ARRSTACK_QBT_PASS}
-      - BITMAGNET_GRAPHQL_URL=http://10.10.20.50:3333/graphql
+      - BITMAGNET_GRAPHQL_URL=https://bitmagnet-internal.pindaroli.org/graphql
       - BITMAGNET_TIMEOUT=30.0
       - MCP_ALLOWED_HOSTS=10.10.20.10:*,mcp.pindaroli.org:*,mcp-traefik:*,10.10.20.50:*,127.0.0.1:*,localhost:*
     command: ["--transport", "streamable-http", "--host", "0.0.0.0", "--port", "8080"]

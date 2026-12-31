@@ -1,0 +1,6 @@
+apiVersion: v2
+name: eco-storage
+description: NFS PersistentVolumes/Claims and StorageClass targeting TrueNAS br20 (10.10.20.50) for talos-truenas ECO workloads
+type: application
+version: 0.2.0
+appVersion: "1.0.0"
