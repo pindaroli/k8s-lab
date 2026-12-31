@@ -564,7 +564,7 @@ services:
   # 15. DOZZLE AGENT — Esposizione Log Container Read-Only verso Dozzle (TrueNAS)
   # ============================================================================
   dozzle-agent:
-    image: amir20/dozzle:v11.6.5
+    image: amir20/dozzle:v11.6.7
     container_name: mcp-dozzle-agent
     command: agent
     restart: unless-stopped
