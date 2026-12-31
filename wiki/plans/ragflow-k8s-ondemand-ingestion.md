@@ -1,10 +1,11 @@
 ---
 title: "Piano II: Gestione On-Demand User-Friendly, Auto-Sync e Auto-Shutdown dello Stack RAGFlow su K8s (FULL)"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-12-26
 last_updated: 2026-12-31
+archived_at: 2026-12-31
 tags:
   - "#ragflow"
   - "#kubernetes"

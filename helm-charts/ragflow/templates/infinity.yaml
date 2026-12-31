@@ -26,7 +26,7 @@ metadata:
     {{- include "ragflow.labels" . | nindent 4 }}
     app.kubernetes.io/component: infinity
 spec:
-  replicas: 1
+  replicas: {{ if hasKey .Values.infinity "replicas" }}{{ .Values.infinity.replicas }}{{ else }}1{{ end }}
   selector:
     matchLabels:
       {{- include "ragflow.selectorLabels" . | nindent 6 }}
@@ -43,6 +43,11 @@ spec:
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/env.yaml") . | sha256sum }}
     spec:
+      terminationGracePeriodSeconds: 120
+      {{- with .Values.infinity.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- if or .Values.global.imagePullSecrets .Values.infinity.image.pullSecrets }}
       imagePullSecrets:
         {{- with .Values.global.imagePullSecrets }}
@@ -81,6 +86,14 @@ spec:
               - "NET_BIND_SERVICE"
           seccompProfile:
             type: RuntimeDefault
+        readinessProbe:
+          httpGet:
+            path: /admin/node/current
+            port: 23820
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 36
         livenessProbe:
           httpGet:
             path: /admin/node/current

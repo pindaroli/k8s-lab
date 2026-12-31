@@ -51,6 +51,8 @@ global:
   imagePullSecrets: []
   repo: ''
 infinity:
+  replicas: 1
+  nodeSelector: {}
   deployment:
     resources:
       limits:
@@ -138,6 +140,8 @@ opensearch:
     capacity: 20Gi
     className:
 ragflow:
+  replicas: 1
+  nodeSelector: {}
   admin:
     enabled: true
     port: 9381
@@ -181,6 +185,11 @@ ragflow:
       secret_key: ''
       signature_version: v4
 redis:
+  enabled: true
+  replicas: 1
+  nodeSelector: {}
+  pdb:
+    enabled: false
   deployment:
     resources:
       limits:
@@ -190,7 +199,6 @@ redis:
         cpu: 200m
         memory: 512Mi
     strategy:
-  enabled: true
   image:
     pullPolicy: IfNotPresent
     pullSecrets: []
@@ -206,13 +214,20 @@ redis:
 
 snapshotExporter:
   enabled: true
-  schedule: "0 0 31 2 *"
+  schedule: "*/15 * * * *"
   suspend: true
+  startingDeadlineSeconds: 300
+  activeDeadlineSeconds: 600
+  nodeSelector: {}
+  skipIfDown: true
+  onlyIfDirty: true
+  autoShutdownIdle: "2h"
+  failIfBusy: false
   targetMode: "postgres"
   targetPgSecretName: "ragflow-ro-db-secrets"
   image:
     repository: ghcr.io/pindaroli/ragflow-snapshot-exporter
-    tag: "1.2.0"
+    tag: "1.3.0"
     pullPolicy: IfNotPresent
   infinityUrl: "http://ragflow-infinity.ragflow-system.svc.cluster.local:23820"
   targetSshHost: "olindo@10.10.20.10"
@@ -220,7 +235,7 @@ snapshotExporter:
   sourceRagflowVersion: "v0.27.1"
   sourceInfinityVersion: "v0.7.3-x64-v3"
   embedModel: "bge-m3"
-  ttlSecondsAfterFinished: 86400
+  ttlSecondsAfterFinished: 3600
   resources:
     requests:
       cpu: "200m"

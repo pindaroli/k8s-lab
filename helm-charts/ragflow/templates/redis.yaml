@@ -28,7 +28,7 @@ metadata:
     app.kubernetes.io/component: redis
 spec:
   serviceName: {{ include "ragflow.fullname" . }}-redis
-  replicas: 1
+  replicas: {{ if hasKey .Values.redis "replicas" }}{{ .Values.redis.replicas }}{{ else }}1{{ end }}
   selector:
     matchLabels:
       {{- include "ragflow.selectorLabels" . | nindent 6 }}
@@ -41,6 +41,10 @@ spec:
       annotations:
         checksum/config-env: {{ include (print $.Template.BasePath "/env.yaml") . | sha256sum }}
     spec:
+      {{- with .Values.redis.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- if or .Values.global.imagePullSecrets .Values.redis.image.pullSecrets }}
       imagePullSecrets:
         {{- with .Values.global.imagePullSecrets }}
@@ -67,6 +71,16 @@ spec:
           ports:
             - containerPort: 6379
               name: redis
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'redis-cli -a "$REDIS_PASSWORD" ping | grep -q PONG'
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 12
           {{- if .Values.redis.persistence.enabled }}
           volumeMounts:
             - name: redis-data
@@ -118,6 +132,7 @@ spec:
   selector:
     {{- include "ragflow.selectorLabels" . | nindent 4 }}
     app.kubernetes.io/component: redis
+{{- if and .Values.redis.pdb .Values.redis.pdb.enabled }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
@@ -132,4 +147,5 @@ spec:
     matchLabels:
       {{- include "ragflow.selectorLabels" . | nindent 6 }}
       app.kubernetes.io/component: redis
+{{- end }}
 {{- end }}

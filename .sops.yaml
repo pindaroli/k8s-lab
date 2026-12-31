@@ -1,4 +1,8 @@
 creation_rules:
+  # Overlay segreti Helm RAGFlow (cifra tutte le 8 chiavi segrete foglia)
+  - path_regex: secrets-sops/ragflow-values\.enc\.yaml$
+    age: age1x5pmv4jqhp99mzt089nrm4wn8cd6y4vlt88n8mq0xe30wngasuaqxl4ytl
+
   # Segreti Kubernetes (manifest completi)
   - path_regex: secrets-sops/.*\.yaml$
     encrypted_regex: ^(data|stringData|password|secret|token|key|apiKey|client.*)$

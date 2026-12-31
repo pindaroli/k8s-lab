@@ -1,4 +1,8 @@
-# RAGFlow Hybrid Deployment Values (Refer to secrets-sops/ragflow-secrets.enc.yaml for sensitive values)
+# RAGFlow Hybrid Deployment Values (SSoT in chiaro).
+# Segreti (8 chiavi) forniti via overlay SOPS:
+#   helm upgrade ragflow helm-charts/ragflow -n ragflow-system \
+#     -f ragflow/values-hybrid.yaml \
+#     -f <(sops -d secrets-sops/ragflow-values.enc.yaml)
 env:
   DOC_ENGINE: infinity
   DB_TYPE: postgres
@@ -7,15 +11,15 @@ env:
   DOC_BULK_SIZE: 4
   EMBEDDING_BATCH_SIZE: 16
   MYSQL_HOST: "postgres-main-rw.cnpg-system.svc.cluster.local"
-  MYSQL_PASSWORD: "<SOPS_ENCRYPTED>"
-  REDIS_PASSWORD: "<SOPS_ENCRYPTED>"
   POSTGRES_USER: ragflow
-  POSTGRES_PASSWORD: "<SOPS_ENCRYPTED>"
   POSTGRES_DBNAME: rag_flow
   POSTGRES_PORT: "5432"
   POSTGRES_HOST: "postgres-main-rw.cnpg-system.svc.cluster.local"
 
 ragflow:
+  replicas: 0
+  nodeSelector:
+    tier: full
   image:
     repository: infiniflow/ragflow
     tag: v0.27.1
@@ -25,19 +29,15 @@ ragflow:
     postgres:
       name: rag_flow
       user: ragflow
-      password: "<SOPS_ENCRYPTED>"
       host: "postgres-main-rw.cnpg-system.svc.cluster.local"
       port: 5432
       max_connections: 100
       stale_timeout: 30
     minio:
-      user: "<SOPS_ENCRYPTED>"
-      password: "<SOPS_ENCRYPTED>"
       host: "10.10.50.50:3900"
       bucket: "ragflow-docs"
+      region: "us-east-1"
     s3:
-      access_key: "<SOPS_ENCRYPTED>"
-      secret_key: "<SOPS_ENCRYPTED>"
       endpoint_url: "http://10.10.50.50:3900"
       bucket: "ragflow-docs"
       region: "us-east-1"
@@ -57,6 +57,9 @@ ragflow:
     type: ClusterIP
 
 infinity:
+  replicas: 0
+  nodeSelector:
+    tier: full
   storage:
     className: "local-postgres"
     capacity: 20Gi
@@ -73,8 +76,15 @@ infinity:
 
 redis:
   enabled: true
+  replicas: 0
+  nodeSelector:
+    tier: full
+  pdb:
+    enabled: false
   storage:
-    className: "csi-nfs-stripe-arr-conf"
+    # Campo immutabile volumeClaimTemplates dello StatefulSet live;
+    # il PVC esistente redis-data-ragflow-redis-0 è già bound su csi-nfs-stripe-arr-conf.
+    className: "local-postgres"
     capacity: 5Gi
   deployment:
     resources:
@@ -86,6 +96,37 @@ redis:
         memory: "1Gi"
   service:
     type: ClusterIP
+
+snapshotExporter:
+  enabled: true
+  schedule: "*/15 * * * *"
+  suspend: true
+  startingDeadlineSeconds: 300
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 3600
+  nodeSelector:
+    tier: full
+  skipIfDown: true
+  onlyIfDirty: true
+  autoShutdownIdle: "2h"
+  failIfBusy: false
+  targetMode: "postgres"
+  targetPgSecretName: "ragflow-ro-db-secrets"
+  image:
+    repository: ghcr.io/pindaroli/ragflow-snapshot-exporter
+    tag: "1.3.0"
+    pullPolicy: IfNotPresent
+  infinityUrl: "http://ragflow-infinity.ragflow-system.svc.cluster.local:23820"
+  sourceRagflowVersion: "v0.27.1"
+  sourceInfinityVersion: "v0.7.3-x64-v3"
+  embedModel: "bge-m3"
+  resources:
+    requests:
+      cpu: "200m"
+      memory: "256Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
 
 minio:
   enabled: false

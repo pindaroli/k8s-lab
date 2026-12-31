@@ -1,107 +1,29 @@
 env:
-    DOC_ENGINE: infinity
-    DB_TYPE: postgres
-    API_PROXY_SCHEME: python
-    POSTGRES_USER: ragflow
-    POSTGRES_PASSWORD: Pindaroli_RAGFlow_DB_2026_x8K!
-    POSTGRES_DBNAME: rag_flow
-    POSTGRES_PORT: "5432"
-    POSTGRES_HOST: postgres-main-rw.cnpg-system.svc.cluster.local
-    TZ: Europe/Rome
-    DOC_BULK_SIZE: 4
-    EMBEDDING_BATCH_SIZE: 16
-    MYSQL_HOST: postgres-main-rw.cnpg-system.svc.cluster.local
-    MYSQL_PASSWORD: Pindaroli_RAGFlow_DB_2026_x8K!
-    REDIS_PASSWORD: Pindaroli_Redis_RAGFlow_2026!
+    MYSQL_PASSWORD: ENC[AES256_GCM,data:iY3gfC04Rc3bEibcU+CHxa2mKYdI+8zJ6uBzBKwm,iv:cs91FLyX52o2P1olr3VmLO0WsPKh/M66pZt2g+xIF6w=,tag:hrX+wgMiC9tu88l/P0fWFQ==,type:str]
+    POSTGRES_PASSWORD: ENC[AES256_GCM,data:6TR0tYUz2sVZr3fUYnNy8opBFFQ1Hz6irRHdyG3H,iv:sm0NNiadgSWWduxLXlHjyao8glD3pEoczNASXFd3w4g=,tag:QOCi7VNneWRvMfduUnsiOw==,type:str]
+    REDIS_PASSWORD: ENC[AES256_GCM,data:qeqe9c0WOrVl46aCAm/U+ps3CfJhBmIg/9pmYfI=,iv:smbI+I/ikYp+D+SnehS1OZBxgOm0Yup23OjSKRwkRyw=,tag:pmqXUxDPmJZ1p0g/uDrldg==,type:str]
 ragflow:
-    image:
-        repository: infiniflow/ragflow
-        tag: v0.27.1
-        pullPolicy: IfNotPresent
     service_conf:
         postgres:
-            name: rag_flow
-            user: ragflow
-            password: ENC[AES256_GCM,data:u6p08pDaZJpv8v/7buchPMbdX5h2f7uvpTZpYNGn,iv:U60ycoeoeubild7kW0cVlp8zwe2UvG/vMtsgd4FKtYw=,tag:wh7HqS9ya5rVuTSvRvyV8Q==,type:str]
-            host: postgres-main-rw.cnpg-system.svc.cluster.local
-            port: 5432
-            max_connections: 100
-            stale_timeout: 30
-        s3:
-            access_key: QV0KC55MWYYAAQORHVCR
-            secret_key: 873PZoOWGp6Hs57L8UdQ8r4IOesldT2VEe8SXX6K
-            endpoint_url: http://10.10.50.50:3900
-            bucket: ragflow-docs
-            region: us-east-1
-            signature_version: v4
-            addressing_style: path
+            password: ENC[AES256_GCM,data:aMVtPqgzNAwM4jZIzzb27nDZ7EHCFsdzM5T4KEOc,iv:x0OQj+O+dQACI8KLKFKaI7T+7r10Qiy6LYq/6OxAtWY=,tag:4de/Jk5Bw6q4yp9RKjQ1sQ==,type:str]
         minio:
-            user: QV0KC55MWYYAAQORHVCR
-            password: ENC[AES256_GCM,data:NWZhLFcwo96Ne801TKd/hPWFq8dfXXEaz1tLJ/IGAAktfNUV78SmrA==,iv:ybhsGMFkBmy1xFhXnZExctCTJGs8ZYS0xJPNJ+7RukI=,tag:6ZF7AvKxR72L5SNpZN4OiA==,type:str]
-            host: 10.10.50.50:3900
-            bucket: ragflow-docs
-            region: us-east-1
-    deployment:
-        resources:
-            requests:
-                cpu: 1500m
-                memory: 3Gi
-            limits:
-                cpu: 6000m
-                memory: 6Gi
-    service:
-        type: ClusterIP
-infinity:
-    storage:
-        className: local-postgres
-        capacity: 20Gi
-    deployment:
-        resources:
-            requests:
-                cpu: 1000m
-                memory: 2Gi
-            limits:
-                cpu: 2000m
-                memory: 4Gi
-    service:
-        type: ClusterIP
-redis:
-    enabled: true
-    storage:
-        className: local-postgres
-        capacity: 5Gi
-    deployment:
-        resources:
-            requests:
-                cpu: 200m
-                memory: 512Mi
-            limits:
-                cpu: 500m
-                memory: 1Gi
-    service:
-        type: ClusterIP
-minio:
-    enabled: false
-mysql:
-    enabled: false
-elasticsearch:
-    enabled: false
-opensearch:
-    enabled: false
-ingress:
-    enabled: false
+            user: ENC[AES256_GCM,data:tT9fV4BxwKlgfpx02sRDnw6exPs=,iv:29JNPTxoN7T8cscojvdxGsbHYw4JBndIiBYZHjjgqC0=,tag:62PnoV/RzTCLAslpeI/bnA==,type:str]
+            password: ENC[AES256_GCM,data:8p2UfmLs5B+rwpYeNwd78J9gD+4/UNMoZ8xJ9yWURAdx9xttv0MjXw==,iv:vDdsyPwRtMPjOL/5Il5ga9+u9muzLhvAoHwCQVwDLLI=,tag:OkwrZcO3FkjEhjw5HsZ97g==,type:str]
+        s3:
+            access_key: ENC[AES256_GCM,data:PyVte4/1Ip5sBaQLDTFGx4eO7RE=,iv:uJOgth0GRzNJDWVCwIlD9aLu1xMyrDy9zI93IXJK7no=,tag:3xS2Kcim59kE82VooR8eLA==,type:str]
+            secret_key: ENC[AES256_GCM,data:QxTlh33fZNRX6v6OF/gDbJ4aCWeuqddLXrUHVqSbDFQdXTwuzfZH7w==,iv:mO3KtkpP2ut0I9nwk1wwAgfz4qB0R+P8mU27U4oiCD8=,tag:YQaFCmwwgJGSWLt7cXhy6w==,type:str]
 sops:
     age:
         - recipient: age1x5pmv4jqhp99mzt089nrm4wn8cd6y4vlt88n8mq0xe30wngasuaqxl4ytl
           enc: |
             -----BEGIN AGE ENCRYPTED FILE-----
-            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBJQXVESWRVRVZtQ3Q3bm8x
-            SmMrTlRHcVI0Mkhaazd4bkVLTmF0TUNxN3prClBlekVCekVyRVovTWpTOFY5clhB
-            bnREZUFob0hLV2VLcUw4T1duV3Z2Z2MKLS0tIHdUT3BwWUN4L2NyZXU1cGJKSFBo
-            bkdSclE3NXVOTU1pcy9BNzlqYkQ5UGMK7OvFX2r985yGJoKE4oO9GD8esZgA3wTG
-            UseifTuYgHtQWGNAlBLCpHalMTAo88Cd5qq7InkUaKRle/N4amuUAw==
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBQWk9RcTh5akhWOTVXNjFV
+            bDN1d29SVnRpZVlPemRubUpmWDRkOFU3NzFBCnlOU3N1MjhOQWJqdmZncVJMUXRH
+            N3FLQUR0bElySnFSVGt5VE5DRjJzU1EKLS0tIFVIdlhsWE1UZ2lweGFYbXk3dDZJ
+            b1hySlZ3ZFhacU9VRmF4ZkkxZ3hJS1kK6+SLmp3TiPIEVhLoYga4IgCI2LHz6ugX
+            tNRTVJJA8NPWhd6g1y0RNIxS663yozEsih6sy7I1/G7VfNbv6wIwLQ==
             -----END AGE ENCRYPTED FILE-----
-    lastmodified: "2026-12-28T11:25:21Z"
-    mac: ENC[AES256_GCM,data:adqMLuSjivNvhjtIhzdGTgFYCHq10QH2b5Use9BpWf+l0xCD+gyBqeaIxzYNCaug4nvFhXGhFDRdjAQlHov2ubpvOqt/vg1lLXetkh5Sh26aA6h+fnRY1lGslk4PZH6ra043CvZvfcoHhtfM3D4FRAKdqfGpGMYeTKO9d3iB9KQ=,iv:xL8OPffC/Z9o7oPyZza8nsM9kll5Ve0JrhEUg2OcUIU=,tag:JMit6OxzAYq0SsYEzsnaUg==,type:str]
-    encrypted_regex: ^(data|stringData|password|secret|token|key|apiKey|client.*)$
+    lastmodified: "2026-12-31T15:39:19Z"
+    mac: ENC[AES256_GCM,data:w61lVrqQib4r44fBPrse86SmMGXvP/dlzuPZHXsnK1aYeEq96qBUZAUHFPj4dJi8wMeMlZ35WOF4DqHnv9KtgTJ2X1gUSyz0P6JxXiE2PRvbUAemoWGiZ8EUpo917HGkpeqVrWDzNX2bimgCQQTP7ouPd+yVE+K2+iGSgLEHh0c=,iv:LKwQh6mmoGxtVBUt1tg8ki8Bl+esxZZOihE8nJpMUkw=,tag:zlugjO3WXVmsSd4iFTOZUA==,type:str]
+    unencrypted_suffix: _unencrypted
     version: 3.12.2

@@ -60,6 +60,22 @@ kubectl patch cronjob descheduler -n kube-system -p '{"spec":{"suspend":true}}'
 kubectl get jobs -n kube-system -o jsonpath='{range .items[?(@.metadata.ownerReferences[0].name=="descheduler")]}{.metadata.name}{" "}{.status.succeeded}{"\n"}{end}' \
     | awk '$2 != "1" {print $1}' | while read -r job; do [ -n "$job" ] && kubectl delete job "$job" -n kube-system --ignore-not-found; done
 
+# RAGFLOW ON-DEMAND: SYNC FINALE + SHUTDOWN ORDINATO + SUSPEND CRONJOB
+echo "🧠 [RAGFlow] Controllo stato ragflow-system prima dello spegnimento worker..."
+RAGFLOW_SUM=$(( $(kubectl get deploy ragflow -n ragflow-system -o jsonpath='{.spec.replicas}' 2>/dev/null || echo 0) \
+              + $(kubectl get sts ragflow-infinity -n ragflow-system -o jsonpath='{.spec.replicas}' 2>/dev/null || echo 0) \
+              + $(kubectl get sts ragflow-redis -n ragflow-system -o jsonpath='{.spec.replicas}' 2>/dev/null || echo 0) ))
+if [[ "${RAGFLOW_SUM}" -gt 0 ]]; then
+    echo ">>> RAGFlow attivo (repliche totali=${RAGFLOW_SUM}): esecuzione ragflow-ctl.sh down..."
+    "${SCRIPT_DIR}/../ragflow/ragflow-ctl.sh" down
+fi
+if kubectl get cronjob ragflow-snapshot-exporter -n ragflow-system >/dev/null 2>&1; then
+    kubectl patch cronjob ragflow-snapshot-exporter -n ragflow-system -p '{"spec":{"suspend":true}}'
+    kubectl get jobs -n ragflow-system -l app.kubernetes.io/component=snapshot-exporter \
+        -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.succeeded}{"\n"}{end}' \
+        | awk '$2 != "1" {print $1}' | while read -r job; do [ -n "$job" ] && kubectl delete job "$job" -n ragflow-system --ignore-not-found; done
+fi
+
 # FASE 1: GARANTISCE STORAGE TRUENAS BARE METAL ONLINE
 echo "▶️  [Fase 1/3] Esecuzione: ensure_storage_on..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_storage_on.yml

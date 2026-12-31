@@ -11,18 +11,25 @@ spec:
   schedule: {{ .Values.snapshotExporter.schedule | quote }}
   suspend: {{ .Values.snapshotExporter.suspend }}
   concurrencyPolicy: Forbid
-  successfulJobsHistoryLimit: 2
-  failedJobsHistoryLimit: 2
+  startingDeadlineSeconds: {{ .Values.snapshotExporter.startingDeadlineSeconds | default 300 }}
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
   jobTemplate:
     spec:
       backoffLimit: 0
-      ttlSecondsAfterFinished: {{ .Values.snapshotExporter.ttlSecondsAfterFinished | default 86400 }}
+      activeDeadlineSeconds: {{ .Values.snapshotExporter.activeDeadlineSeconds | default 600 }}
+      ttlSecondsAfterFinished: {{ .Values.snapshotExporter.ttlSecondsAfterFinished | default 3600 }}
       template:
         metadata:
           labels:
             {{- include "ragflow.labels" . | nindent 12 }}
             app.kubernetes.io/component: snapshot-exporter
         spec:
+          serviceAccountName: {{ include "ragflow.fullname" . }}-snapshot-exporter
+          {{- with .Values.snapshotExporter.nodeSelector }}
+          nodeSelector:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           restartPolicy: Never
           securityContext:
             fsGroup: 1000
@@ -44,6 +51,20 @@ spec:
                   value: {{ .Values.snapshotExporter.sourceInfinityVersion | quote }}
                 - name: EMBED_MODEL
                   value: {{ .Values.snapshotExporter.embedModel | quote }}
+                - name: POD_NAMESPACE
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.namespace
+                - name: CRONJOB_NAME
+                  value: {{ include "ragflow.fullname" . }}-snapshot-exporter
+                - name: SKIP_IF_DOWN
+                  value: {{ if hasKey .Values.snapshotExporter "skipIfDown" }}{{ .Values.snapshotExporter.skipIfDown | quote }}{{ else }}"true"{{ end }}
+                - name: ONLY_IF_DIRTY
+                  value: {{ if hasKey .Values.snapshotExporter "onlyIfDirty" }}{{ .Values.snapshotExporter.onlyIfDirty | quote }}{{ else }}"true"{{ end }}
+                - name: AUTO_SHUTDOWN_IDLE
+                  value: {{ if hasKey .Values.snapshotExporter "autoShutdownIdle" }}{{ .Values.snapshotExporter.autoShutdownIdle | quote }}{{ else }}"2h"{{ end }}
+                - name: FAIL_IF_BUSY
+                  value: {{ if hasKey .Values.snapshotExporter "failIfBusy" }}{{ .Values.snapshotExporter.failIfBusy | quote }}{{ else }}"false"{{ end }}
                 {{- if eq $targetMode "postgres" }}
                 - name: TARGET_PG_DSN
                   valueFrom:

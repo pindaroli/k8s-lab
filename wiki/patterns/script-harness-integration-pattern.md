@@ -29,6 +29,8 @@ in_use_by:
       - "scripts/truenas/collect_truenas_diag.py"
       - "scripts/truenas/collect_truenas_diag.sh"
       - "scripts/truenas/diag-ro/provision_diag_ro.sh"
+      - "scripts/ragflow/ragflow-ctl.sh"
+      - "scripts/ragflow/ragflow-sync.sh"
 tags:
   - "#pattern"
   - "#harness"

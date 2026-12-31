@@ -7,7 +7,7 @@ metadata:
     {{- include "ragflow.labels" . | nindent 4 }}
     app.kubernetes.io/component: ragflow
 spec:
-  replicas: 1
+  replicas: {{ if hasKey .Values.ragflow "replicas" }}{{ .Values.ragflow.replicas }}{{ else }}1{{ end }}
   selector:
     matchLabels:
       {{- include "ragflow.selectorLabels" . | nindent 6 }}
@@ -26,6 +26,11 @@ spec:
         checksum/config-env: {{ include (print $.Template.BasePath "/env.yaml") . | sha256sum }}
         checksum/config-ragflow: {{ include (print $.Template.BasePath "/ragflow_config.yaml") . | sha256sum }}
     spec:
+      terminationGracePeriodSeconds: 60
+      {{- with .Values.ragflow.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- if or .Values.global.imagePullSecrets .Values.ragflow.image.pullSecrets }}
       imagePullSecrets:
         {{- with .Values.global.imagePullSecrets }}
@@ -54,6 +59,14 @@ spec:
           - containerPort: 9381
             name: admin
           {{- end }}
+        readinessProbe:
+          httpGet:
+            path: /v1/system/healthz
+            port: http-api
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 48
         volumeMounts:
           - mountPath: /etc/nginx/conf.d/ragflow.conf.python
             subPath: ragflow.conf.python
