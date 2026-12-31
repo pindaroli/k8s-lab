@@ -31,6 +31,14 @@ mediaClaim: servarr-media-eco
 service:
   port: 9000
 
+ingressRoute:
+  enabled: true
+  host: normalizer-internal.pindaroli.org
+  tlsSecretName: pindaroli-wildcard-tls
+  allowList:
+    - 10.10.20.0/24
+    - 10.10.10.0/24
+
 resources:
   requests:
     cpu: 100m

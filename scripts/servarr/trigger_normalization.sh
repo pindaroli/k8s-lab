@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Innesco Normalizzazione Video/Audio su TrueNAS via webhook-normalizer
+# Innesco Normalizzazione Video/Audio via webhook-normalizer (LAN-only Traefik)
 # USO: ./trigger_normalization.sh "<PERCORSO_O_NOME_FILE>" [CATEGORIA] [--tail-logs]
 # =============================================================================
 
 set -euo pipefail
 
-TRUENAS_IP="${TRUENAS_IP:-10.10.20.50}"
-NORMALIZER_PORT="${NORMALIZER_PORT:-9000}"
+NORMALIZER_URL="${NORMALIZER_URL:-https://normalizer-internal.pindaroli.org/hooks/normalize}"
 TARGET_PATH="${1:-}"
 CATEGORY="${2:-video-filebot}"
 TAIL_LOGS=false
@@ -29,11 +28,11 @@ if [[ "${3:-}" == "--tail-logs" ]] || [[ "${2:-}" == "--tail-logs" ]]; then
     TAIL_LOGS=true
 fi
 
-echo "🚀 Innesco normalizzazione su TrueNAS ($TRUENAS_IP:$NORMALIZER_PORT)..."
+echo "🚀 Innesco normalizzazione via ${NORMALIZER_URL}..."
 echo "📂 Percorso: $TARGET_PATH"
 echo "🏷️ Categoria: $CATEGORY"
 
-RESPONSE=$(curl -s -w "\n%{http_code}" -X POST "http://${TRUENAS_IP}:${NORMALIZER_PORT}/hooks/normalize" \
+RESPONSE=$(curl -sS -w "\n%{http_code}" -X POST "${NORMALIZER_URL}" \
     --data-urlencode "path=${TARGET_PATH}" \
     --data-urlencode "category=${CATEGORY}")
 
@@ -48,6 +47,6 @@ else
 fi
 
 if [ "$TAIL_LOGS" = true ]; then
-    echo "📡 Connessione streaming log del container webhook-normalizer..."
-    ssh -o BatchMode=yes "olindo@${TRUENAS_IP}" "sudo -n docker logs -f --tail=30 webhook-normalizer"
+    echo "📡 Connessione streaming log del deployment webhook-normalizer (-n arr)..."
+    KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}" kubectl logs -f --tail=30 -n arr deploy/webhook-normalizer
 fi

@@ -35,14 +35,14 @@ La configurazione base è `talos-config/controlplane.yaml`.
 
 | Nodo | IP (VLAN 20 / Alt) | Ruolo | Stato | Risorse (vCPU/RAM) | Host |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **talos-fw** | `10.10.20.140` / `10.10.10.140` | **Control Plane / etcd single-leader H24** (`tier=h24:NoSchedule`) | **Ready** | **4 vCPU / 16 GB RAM** (`cpuunits: 1024`) | `pve-fw` (VM 104) |
+| **talos-fw** | `10.10.20.140` / `10.10.10.140` | **Control Plane / etcd single-leader H24** (`tier=h24:NoSchedule`) | **Ready** | **4 vCPU / 14 GiB RAM** (`cpuunits: 1024`, `balloon: 0`) | `pve-fw` (VM 104) |
 | **talos-pve1** | `10.10.20.141` / `10.10.50.141` | Worker puro (`tier=full`) | **Ready (OFF quando rack spento)** | **8 vCPU / 28 GB RAM** | `pve1` (VM 1300) |
 | **talos-pve2** | `10.10.20.142` / `10.10.50.142` | Worker puro (`tier=full`) | **Ready (OFF quando rack spento)** | **8 vCPU / 56 GB RAM** | `pve2` (VM 2300) |
 | **talos-truenas** | `10.10.20.144` | Worker puro (`tier=eco:NoSchedule`) | **Ready (`ECO`/`FULL`)** | **4 vCPU / 12 GiB RAM** | `truenas` (VM 2 `talostruenas`) |
 
 - **Virtual IP (VIP)**: `10.10.20.55` (Punto di ingresso per `kubectl`; `talosconfig` endpoint `10.10.20.140`).
 - **Storage Locale & CNPG**:
-  - `postgres-main` (`18.1-standard-trixie` con `pgvector`): `postgres-main-10` Primary su `talos-fw` (PV statico WAL `pv-postgres-main-10-wal` su `/var/mnt/postgres-wal`, **`plugin-barman-cloud` `0.7.1`** verso S3 `http://10.10.20.50:3900`, `ScheduledBackup` giornaliero `postgres-main-daily-s3` alle `02:30 UTC`), standbys `postgres-main-11` (`talos-pve1`) e `postgres-main-12` (`talos-pve2`).
+  - `postgres-main` (`18.1-standard-trixie` con `pgvector`): `postgres-main-10` Primary su `talos-fw` (PV statico WAL `pv-postgres-main-10-wal` su `/var/mnt/postgres-wal`, **`plugin-barman-cloud` `0.7.1`** verso S3 `http://10.10.20.50:3900`, `ScheduledBackup` giornaliero `postgres-main-daily-s3` alle `02:30 UTC`), standbys `postgres-main-11` (`talos-pve1`) e `postgres-main-12` (`talos-pve2`). Ospita anche i DB **`prowlarr`** (`MAINDB`) e **`prowlarr_log`** (`LOGDB`, owner `prowlarr`) di `servarr-prowlarr` H24 (`talos-fw`, migrati il `2026-12-31` con `[[prowlarr-flaresolverr-h24-talos-fw]]`).
   - `postgres-bitmagnet` (`17.12-standard-trixie`, `instances: 1`): dedicato su `talos-truenas` (`local-bitmagnet-pg` `/var/mnt/bitmagnet-pg`, Zvol NVMe `80 GiB` `stripe/k8s-bitmagnet-pg`).
 - **Snapshot `etcd` Orari**: cron `/etc/cron.d/etcd-snapshot` su `pve-fw` (`/zfs-sata/vzdump/etcd-snapshots/`, retention `72`).
 - **CoreDNS H24**: `Deployment/coredns` in `kube-system` con toleration `tier=h24:NoSchedule` e anti-affinity `preferredDuringSchedulingIgnoredDuringExecution`.

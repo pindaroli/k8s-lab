@@ -51,6 +51,11 @@
         description: BitTorrent client (Internal)
         icon: qbittorrent.png
         siteMonitor: http://servarr-qbittorrent-web.arr.svc.cluster.local:8080
+    - qBittorrent FW:
+        href: https://qbt-fw-internal.pindaroli.org
+        description: BitTorrent client H24 (VM 101 mcp-host)
+        icon: qbittorrent.png
+        siteMonitor: http://10.10.20.10:8085/
     - Radarr:
         href: https://radarr-internal.pindaroli.org
         description: Movie management (Internal)

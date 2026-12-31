@@ -96,3 +96,41 @@ spec:
   selector:
     app.kubernetes.io/name: webhook-normalizer
     app.kubernetes.io/instance: {{ .Release.Name }}
+{{- if .Values.ingressRoute.enabled }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: {{ .Release.Name }}-lan-only
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: webhook-normalizer
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  ipAllowList:
+    sourceRange:
+      {{- toYaml .Values.ingressRoute.allowList | nindent 6 }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: {{ .Release.Name }}-internal
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app.kubernetes.io/name: webhook-normalizer
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: Host(`{{ .Values.ingressRoute.host }}`)
+      middlewares:
+        - name: {{ .Release.Name }}-lan-only
+          namespace: {{ .Release.Namespace }}
+      services:
+        - name: {{ .Release.Name }}
+          port: {{ .Values.service.port }}
+  tls:
+    secretName: {{ .Values.ingressRoute.tlsSecretName }}
+{{- end }}

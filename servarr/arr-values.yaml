@@ -197,12 +197,12 @@ qbittorrent:
 flaresolverr:
   enabled: true
   nodeSelector:
-    kubernetes.io/hostname: talos-truenas
-    tier: eco
+    kubernetes.io/hostname: talos-fw
+    tier: h24
   tolerations:
     - key: tier
       operator: Equal
-      value: eco
+      value: h24
       effect: NoSchedule
   image:
     repository: ghcr.io/flaresolverr/flaresolverr
@@ -222,6 +222,14 @@ flaresolverr:
     periodSeconds: 10
   persistence:
     enabled: false
+    additionalVolumes:
+      - name: dshm
+        emptyDir:
+          medium: Memory
+          sizeLimit: 256Mi
+    additionalMounts:
+      - name: dshm
+        mountPath: /dev/shm
   resources:
     requests:
       cpu: 50m
@@ -234,21 +242,36 @@ flaresolverr:
 prowlarr:
   enabled: true
   nodeSelector:
-    kubernetes.io/hostname: talos-truenas
-    tier: eco
+    kubernetes.io/hostname: talos-fw
+    tier: h24
   tolerations:
     - key: tier
       operator: Equal
-      value: eco
+      value: h24
       effect: NoSchedule
+  initContainers:
+    - name: wait-for-db
+      image: busybox:1.36.1
+      command: ['sh', '-c', 'until nc -z -w 2 postgres-main-rw.cnpg-system.svc.cluster.local 5432; do echo "Waiting for PostgreSQL to be ready..."; sleep 2; done']
   image:
-    repository: lscr.io/linuxserver/prowlarr
-    tag: "3.2.1.5871-ls174"
+    repository: ghcr.io/hotio/prowlarr
+    tag: "release-3.2.1.5871"
+    pullPolicy: IfNotPresent
   env:
     PUID: "1000"
     PGID: "1000"
     TZ: Europe/Rome
     HOMEPAGE_ALLOWED_HOSTS: "*"
+    PROWLARR__POSTGRES__HOST: postgres-main-rw.cnpg-system.svc.cluster.local
+    PROWLARR__POSTGRES__PORT: "5432"
+    PROWLARR__POSTGRES__MAINDB: prowlarr
+    PROWLARR__POSTGRES__LOGDB: prowlarr_log
+    PROWLARR__POSTGRES__USER: prowlarr
+    PROWLARR__POSTGRES__PASSWORD:
+      valueFrom:
+        secretKeyRef:
+          name: servarr-db-secrets
+          key: PROWLARR__POSTGRES__PASSWORD
   resources:
     requests:
       cpu: 50m
@@ -266,18 +289,18 @@ prowlarr:
             APIKEY=$(sed -n 's/.*<ApiKey>\(.*\)<\/ApiKey>.*/\1/p' /config/config.xml)
             if [ -n "$APIKEY" ]; then
               curl -s -f -H "X-Api-Key: $APIKEY" http://localhost:9696/api/v1/indexer > /config/indexers_dump.json.tmp && \
-              mv /config/indexers_dump.json.tmp /config/indexers_dump.json
+              mv /config/indexers_dump.json.tmp /config/indexers_dump.json && \
+              (chown 1000:1000 /config/indexers_dump.json || true)
             fi
   persistence:
     enabled: true
-    storageClass: csi-nfs-eco-arr-conf
+    mountMedia: false
+    claimName: servarr-prowlarr-h24
+    storageClass: local-sata-bulk
+    size: 1Gi
     createInitContainer: false
     config:
       enabled: true
-    mediaClaim: servarr-media-eco
-    media:
-      enabled: true
-      existingClaim: servarr-media-eco
   monitoring:
     enabled: false
 

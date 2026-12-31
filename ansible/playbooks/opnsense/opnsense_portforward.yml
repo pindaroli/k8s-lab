@@ -10,6 +10,13 @@
 
   vars:
     opnsense_url: "https://192.168.100.1"
+    dnat_rules:
+      - descr: "qBittorrent P2P Port Forwarding"
+        port: "30661"
+        target: "10.10.20.60"
+      - descr: "qBittorrent FW P2P Port Forwarding"
+        port: "30662"
+        target: "10.10.20.10"
 
   tasks:
     - name: Search existing Destination NAT rules
@@ -27,15 +34,7 @@
       check_mode: no
       register: search_result
 
-    - name: Find qBittorrent rule if it exists
-      set_fact:
-        qbit_rule: "{{ search_result.json.rows | selectattr('descr', 'equalto', 'qBittorrent P2P Port Forwarding') | list }}"
-
-    - name: Debug rule status
-      debug:
-        msg: "Rule found: {{ qbit_rule | length > 0 }}"
-
-    - name: Add qBittorrent Port Forwarding rule
+    - name: Ensure missing qBittorrent DNAT rules are created
       uri:
         url: "{{ opnsense_url }}/api/firewall/d_nat/addRule"
         method: POST
@@ -56,18 +55,20 @@
             source_port: ""
             destination:
               network: "any"
-              port: "30661"
-            target: "10.10.20.50"
-            local-port: "30661"
+              port: "{{ item.port }}"
+            target: "{{ item.target }}"
+            local-port: "{{ item.port }}"
             pass: "rule"
             associated-rule-id: ""
-            descr: "qBittorrent P2P Port Forwarding"
-      register: create_result
-      when: qbit_rule | length == 0
+            descr: "{{ item.descr }}"
+      loop: "{{ dnat_rules }}"
+      when: (search_result.json.rows | selectattr('descr', 'equalto', item.descr) | list | length) == 0
+      changed_when: true
+      register: create_results
 
-    - name: Point the existing qBittorrent DNAT at VLAN 20
+    - name: Reconcile existing qBittorrent DNAT rules if target/port/state differs
       uri:
-        url: "{{ opnsense_url }}/api/firewall/d_nat/setRule/{{ qbit_rule[0].uuid }}"
+        url: "{{ opnsense_url }}/api/firewall/d_nat/setRule/{{ existing[0].uuid }}"
         method: POST
         user: "{{ api_key }}"
         password: "{{ api_secret }}"
@@ -84,14 +85,24 @@
             protocol: "tcp/udp"
             destination:
               network: "any"
-              port: "30661"
-            target: "10.10.20.50"
-            local-port: "30661"
+              port: "{{ item.port }}"
+            target: "{{ item.target }}"
+            local-port: "{{ item.port }}"
             pass: "rule"
-            descr: "qBittorrent P2P Port Forwarding"
-      when: qbit_rule | length > 0 and (qbit_rule[0].target | default('')) != '10.10.20.50'
+            descr: "{{ item.descr }}"
+      loop: "{{ dnat_rules }}"
+      vars:
+        existing: "{{ search_result.json.rows | selectattr('descr', 'equalto', item.descr) | list }}"
+      when:
+        - existing | length > 0
+        - >-
+          (existing[0].target | default('')) != item.target or
+          (existing[0]['local-port'] | default('') | string) != item.port or
+          (existing[0].disabled | default('0') | string) != '0'
+      changed_when: true
+      register: update_results
 
-    - name: Apply Firewall Configuration
+    - name: Apply Firewall Configuration when any rule changed
       uri:
         url: "{{ opnsense_url }}/api/firewall/filter/apply"
         method: POST
@@ -100,9 +111,11 @@
         force_basic_auth: yes
         validate_certs: no
         status_code: 200
-      when: qbit_rule | length == 0 or (qbit_rule[0].target | default('')) != '10.10.20.50'
+      when: >-
+        (create_results.results | selectattr('changed', 'defined') | selectattr('changed') | list | length) > 0 or
+        (update_results.results | selectattr('changed', 'defined') | selectattr('changed') | list | length) > 0
 
-    - name: Success message
+    - name: Show reconciled DNAT rules
       debug:
-        msg: "qBittorrent Destination NAT Port Forwarding configured and applied successfully!"
-      when: qbit_rule | length == 0
+        msg: "Ensured DNAT {{ item.port }}/tcp+udp -> {{ item.target }}:{{ item.port }} ({{ item.descr }})"
+      loop: "{{ dnat_rules }}"

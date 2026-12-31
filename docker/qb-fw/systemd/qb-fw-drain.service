@@ -1,0 +1,18 @@
+[Unit]
+Description=Drain completed torrents from qb-fw (VM 101) to TrueNAS servarr-qbittorrent
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=olindo
+Group=olindo
+WorkingDirectory=/opt/qb-fw
+EnvironmentFile=/opt/qb-fw/drain.env
+ExecStart=/usr/bin/flock -n /run/lock/qb-fw-drain.lock /usr/bin/python3 /opt/qb-fw/drain.py
+MemoryMax=512M
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=3600
+StandardOutput=journal
+StandardError=journal

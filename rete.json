@@ -728,7 +728,7 @@
           "subnet": "10.10.20.0/24",
           "vlan_tag": "20",
           "connected_to": "pve-fw vmbr1 (tag=20)",
-          "notes": "Host dedicato H24 per la flotta server MCP, homelab-executor 2.0.0 (EXECUTOR_PROFILE=ro, /executor), Bifrost AI & MCP Gateway (:4000), Hermes Agent (:9119) e mcp-traefik (:8100, :443)."
+          "notes": "Host dedicato H24 per la flotta server MCP, homelab-executor 2.0.0 (EXECUTOR_PROFILE=ro, /executor), Bifrost AI & MCP Gateway (:4000), Hermes Agent (:9119), mcp-traefik (:8100, :443) e qBittorrent H24 qb-fw (WebUI :8085 via Traefik qbt-fw/qbt-fw-internal, P2P :30662 TCP/UDP via OPNsense DNAT, drain systemd timer 5m verso TrueNAS)."
         }
       ]
     },
@@ -1293,10 +1293,10 @@
       "vip": "10.10.20.55",
       "role": "Kubernetes Control Plane + H24 Infrastructure (tier=h24:NoSchedule)",
       "os": "Talos Linux 1.13.5",
-      "resources": "4 vCPU host (cpuunits 1024) / 16 GB RAM (balloon=0)",
+      "resources": "4 vCPU host (cpuunits 1024) / 14 GiB RAM (balloon=0)",
       "network": "VLAN 20 (vmbr1 tag=20, ens18) + Server VLAN (vmbr1 tag=10, ens19: 10.10.10.140/24 no gw)",
       "host_node_sticky": true,
-      "notes": "Unico Control Plane / etcd leader H24 (2026-12-30). Zero mount NFS. Ospita postgres-main-10 (Primary), Traefik (.56), Cert-Manager, OAuth2-Proxy, Homepage, monitoring-h24 (.12 / 10.10.10.32), VictoriaLogs 30d (local-sata-bulk 20GiB cap). Disks: scsi0 35G NVMe (OS/etcd), scsi1 60G NVMe (/var/mnt/postgres), scsi2 15G NVMe (/var/mnt/postgres-wal), scsi3 120G SATA (/var/mnt/sata-bulk)."
+      "notes": "Unico Control Plane / etcd leader H24 (2026-12-30; RAM ridimensionata 16->14 GiB il 2026-12-31). Zero mount NFS. Ospita postgres-main-10 (Primary, incl. DB prowlarr/prowlarr_log), Traefik (.56), Cert-Manager, OAuth2-Proxy, Homepage, monitoring-h24 (.12 / 10.10.10.32), VictoriaLogs 30d (local-sata-bulk 20GiB cap), servarr-prowlarr (Hotio + PVC local-sata-bulk servarr-prowlarr-h24 1Gi) e servarr-flaresolverr (/dev/shm 256Mi). Disks: scsi0 35G NVMe (OS/etcd), scsi1 60G NVMe (/var/mnt/postgres), scsi2 15G NVMe (/var/mnt/postgres-wal), scsi3 120G SATA (/var/mnt/sata-bulk)."
     },
     {
       "id": "talos-pve1",
@@ -1375,7 +1375,7 @@
       "resources": "4 vCPU host (vcpus=1, cores=4, threads=1) / 12 GiB RAM",
       "network": "VLAN 20 (br20 MTU 1500, ens3)",
       "host_node_sticky": true,
-      "notes": "VM KVM talostruenas su TrueNAS bare metal (Fase 2 Parte 2, 2026-12-30). Zvol OS stripe/talos-truenas-os (35G) + Zvol PG stripe/k8s-bitmagnet-pg (80G, /var/mnt/bitmagnet-pg). Ospita postgres-bitmagnet-1 (CNPG PG 17.12), bitmagnet (hostNetwork 3334/udp), prowlarr, flaresolverr, qbittorrent (MetalLB 10.10.20.60:30661), minimserver (hostNetwork DLNA/SSDP) e webhook-normalizer. VM 2301 (talos-cp-03) eliminata in Fase 5 il 2026-12-31."
+      "notes": "VM KVM talostruenas su TrueNAS bare metal (Fase 2 Parte 2, 2026-12-30). Zvol OS stripe/talos-truenas-os (35G) + Zvol PG stripe/k8s-bitmagnet-pg (80G, /var/mnt/bitmagnet-pg). Ospita postgres-bitmagnet-1 (CNPG PG 17.12), bitmagnet (hostNetwork 3334/udp), qbittorrent (MetalLB 10.10.20.60:30661), minimserver (hostNetwork DLNA/SSDP) e webhook-normalizer. prowlarr e flaresolverr migrati su talos-fw (tier=h24) il 2026-12-31. VM 2301 (talos-cp-03) eliminata in Fase 5 il 2026-12-31."
     },
     {
       "id": "traefik-lb",
@@ -1400,6 +1400,8 @@
         "autobrr",
         "autobrr-internal",
         "qbittorrent",
+        "qbt-fw",
+        "normalizer-internal",
         "jellyfin",
         "home",
         "nas",

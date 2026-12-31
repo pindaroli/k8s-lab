@@ -2,5 +2,5 @@ apiVersion: v2
 name: webhook-normalizer
 description: Media post-processing webhook server (FileBot + SongKong) on talos-truenas (tier=eco), zero dead Jellyfin mounts
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "1.7.1"

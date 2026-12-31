@@ -178,6 +178,55 @@ extraObjects:
       rateLimit:
         average: 100
         burst: 200
+  - apiVersion: v1
+    kind: Service
+    metadata:
+      name: qb-fw-external
+    spec:
+      ports:
+        - name: http
+          port: 8085
+          targetPort: 8085
+          protocol: TCP
+  - apiVersion: discovery.k8s.io/v1
+    kind: EndpointSlice
+    metadata:
+      name: qb-fw-external-1
+      labels:
+        kubernetes.io/service-name: qb-fw-external
+    addressType: IPv4
+    ports:
+      - name: http
+        protocol: TCP
+        port: 8085
+    endpoints:
+      - addresses:
+          - "10.10.20.10"
+        conditions:
+          ready: true
+  - apiVersion: traefik.io/v1alpha1
+    kind: IngressRoute
+    metadata:
+      name: qb-fw-ingress-route
+    spec:
+      entryPoints:
+        - websecure
+      routes:
+        - kind: Rule
+          match: Host(`qbt-fw.pindaroli.org`) && (HeaderRegexp(`CF-Ray`, `.*`) || ClientIP(`10.0.0.0/8`) || ClientIP(`192.168.0.0/16`))
+          middlewares:
+            - name: oauth2-auth
+              namespace: traefik
+          services:
+            - name: qb-fw-external
+              port: 8085
+        - kind: Rule
+          match: Host(`qbt-fw`) || Host(`qbt-fw-internal.pindaroli.org`)
+          services:
+            - name: qb-fw-external
+              port: 8085
+      tls:
+        secretName: pindaroli-wildcard-tls
 
 # We will route with Gateway API instead.
 ingressClass:

@@ -53,6 +53,11 @@
         href: https://192.168.100.2:8006
         description: "Proxmox VE Firewall Host (pve-fw OOB)"
         siteMonitor: https://192.168.100.2:8006
+    - qBittorrent FW:
+        icon: qbittorrent.png
+        href: https://qbt-fw-internal.pindaroli.org
+        description: "BitTorrent client H24 (VM 101 mcp-host)"
+        siteMonitor: http://10.10.20.10:8085/
 
 - "Network Infrastructure":
     - Switch Letto:

@@ -7,6 +7,7 @@
 # 🗺️ Piani Aperti
 <!-- Sezione gestita automaticamente da scripts/wiki/sync_todo.py (SSoT: wiki/plans/) -->
 <!-- BEGIN:AUTO-PLANS -->
+- 🟢 **[ACTIVE]** Migrazione Prowlarr (Hotio + PostgreSQL CNPG) & FlareSolverr su talos-fw (tier=h24) [[prowlarr-flaresolverr-h24-talos-fw]] *(2026-12-31)*
 - 🟢 **[ACTIVE]** VictoriaLogs Full-Stack Observability (K8s + Hub & Spoke Vector H24 + MCP) [[victorialogs-full-stack]] *(2026-12-30)*
 - 🟢 **[ACTIVE]** arrstack-mcp v0.3.0 — Filtri nativi e metadati qBittorrent [[arrstack-mcp-qbt-filter-enrichment]] *(2026-12-27)*
 - 📝 **[DRAFT]** Refactoring Alerting Telegram su Supergruppo con Topic Dedicati [[telegram-topic-supergroup-alerting-refactoring]] *(2026-10-26)* — `[0/5]`
@@ -17,6 +18,10 @@
 # 📝 Task Standalone / Backlog Rapido
 > Sezione manuale per task veloci senza piano dedicato in `wiki/plans/`.
 > Non inserire riferimenti `[[slug]]` a piani o incidenti `archived` (bloccato dal pre-commit `sync-todo`).
+
+## [ ] Rimozione automazione residua categoria `lidarr` da `webhook-normalizer` (post-piano `qb-fw-off-staging-drain`)
+- [ ] A valle del completamento del piano `qb-fw-off-staging-drain`, rimuovere la voce inutilizzata `lidarr` (`/app/normalize.sh` -> `/media/music`) da `/app/categories.yaml` (via `ConfigMap` in `helm-charts/webhook-normalizer` o nuova release di `ghcr.io/pindaroli/custom-normalizer`) e dal fallback cablato in `/app/webhook_server.py`, lasciando su `webhook-normalizer` le sole categorie `video-filebot`, `lidarr-classical` e `autobrr-classical`.
+- [ ] Verificare con `curl -X POST .../hooks/normalize -d "path=/tmp/test&category=lidarr"` che la risposta sia `Category 'lidarr' ignored (no normalization configured)`.
 
 ## 🚀 [ ] Sincronizzazione & Allineamento TrueNAS NFS con storage.json [[truenas-storage-json-sync]]
 - [x] Analizzare discrepanze e duplicazioni tra TrueNAS e `storage.json`.

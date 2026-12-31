@@ -208,6 +208,10 @@
         "storage_id": "local-zfs-sata",
         "blocksize": "64k",
         "compression": "lz4",
+        "vm_101_mcp_host": {
+          "scsi1": "20G (/opt/hermes-backup)",
+          "scsi2": "500G (zfs-sata/vm-101-disk-1, volblocksize=16K, compression=lz4, sync=disabled, backup=0, discard=on, ssd=1 -> /srv/qb-fw ext4 noatime,commit=30,nofail per incomplete/downloads qb-fw)"
+        },
         "vm_104_talos_fw": {
           "scsi3": "120G (/var/mnt/sata-bulk -> local-sata-bulk: monitoring-h24 14d + VictoriaLogs 30d cap 20GiB + Vector Hub)"
         },

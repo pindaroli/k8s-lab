@@ -11,7 +11,10 @@ provenance:
 ---
 
 > [!NOTE]
-> **Aggiornamento `2026-12-31` (`[[k8s-elastic-h24-part2-truenas-eco]]`)**: i servizi `ECO` **`prowlarr`**, **`flaresolverr`**, **`qbittorrent`** (`qbt-p2p-pool` `10.10.20.60:30661`), **`minimserver`** (`hostNetwork` SSDP/DLNA), **`bitmagnet`** (`hostNetwork` `3334/udp`, `IngressRoute` OAuth2 + interno, DB dedicato `postgres-bitmagnet` CNPG `PG 17.12` su `stripe/k8s-bitmagnet-pg`) e **`webhook-normalizer`** (`custom-normalizer:1.7.1`, licenze e `JELLYFIN_TOKEN` in SOPS) sono ora eseguiti in **Kubernetes (`-n arr`) sul worker `talos-truenas` (`tier=eco:NoSchedule`)** con PV statici NFS su `10.10.20.50` (`helm-charts/eco-storage`). I container Docker corrispondenti su TrueNAS e `stripe/bitmagnet-postgres` sono stati dismessi in Fase 5. `arrstack-mcp` gira H24 su `VM 101` (`10.10.20.10`) e punta a `https://{prowlarr,qbittorrent,bitmagnet}-internal.pindaroli.org`.
+> **Aggiornamento `2026-12-31` (`[[prowlarr-flaresolverr-h24-talos-fw]]` & `[[k8s-elastic-h24-part2-truenas-eco]]`)**:
+> - **Tier `H24` (`talos-fw`, `tier=h24:NoSchedule`, zero NFS)**: **`servarr-prowlarr`** (`ghcr.io/hotio/prowlarr:release-3.2.1.5871`, DB PostgreSQL CNPG **`prowlarr`** + **`prowlarr_log`** su `postgres-main-10`, PVC locale `1Gi` `servarr-prowlarr-h24` su `local-sata-bulk`, `persistence.mountMedia: false`; vecchio PVC NFS `servarr-prowlarr` preservato `Bound` con `helm.sh/resource-policy: keep` fino a Fase 5) e **`servarr-flaresolverr`** (`ghcr.io/flaresolverr/flaresolverr:v3.5.2`, stateless, `/dev/shm` `emptyDir` `256Mi`).
+> - **Tier `ECO` (`talos-truenas`, `tier=eco:NoSchedule`)**: **`qbittorrent`** (`qbt-p2p-pool` `10.10.20.60:30661`), **`minimserver`** (`hostNetwork` SSDP/DLNA), **`bitmagnet`** (`hostNetwork` `3334/udp`, DB dedicato `postgres-bitmagnet` CNPG `PG 17.12` su `stripe/k8s-bitmagnet-pg`) e **`webhook-normalizer`** (`custom-normalizer:1.7.1`, licenze e `JELLYFIN_TOKEN` in SOPS) con PV statici NFS su `10.10.20.50` (`helm-charts/eco-storage`). I container Docker corrispondenti su TrueNAS e `stripe/bitmagnet-postgres` sono stati dismessi.
+> - **`arrstack-mcp`**: gira H24 su `VM 101` (`10.10.20.10`) e punta a `https://{prowlarr,qbittorrent,bitmagnet}-internal.pindaroli.org`.
 
 # Servarr Stack
 
@@ -50,9 +53,9 @@ La gestione musicale è affidata a una singola istanza Lidarr.
 
 *(Nota: L'architettura multi-istanza con `lidarr-classic` e `jellyfin-classic` è stata dismessa per semplificare la gestione).*
 
-## 4. MCP Server & Automazione (arrstack-mcp)
-Lo stack Servarr è governato tramite il server MCP `arrstack-mcp` (versione `1.2.0`), ospitato su TrueNAS SCALE bare-metal (`10.10.20.50:8100/arrstack/mcp` dietro Traefik Umbrella Gateway) e configurato centralmente in `~/.gemini/antigravity/mcp_config.json`.
-- **Servizi Abilitati**: Radarr, Lidarr, Prowlarr, qBittorrent, Bitmagnet (55 tool esposti: gestione librerie multimediali, indexer, client download e ricerca full-text/multi-filtro sul crawler DHT decentralizzato tramite l'endpoint GraphQL di Bitmagnet con `bitmagnet_simple_search` e `bitmagnet_complex_search`).
+## 4. MCP Server & Automazione (`arrstack-mcp`)
+Lo stack Servarr è governato tramite il server MCP `arrstack-mcp`, ospitato H24 su `VM 101` (`mcp-host`, `10.10.20.10:8100/arrstack/mcp` dietro Traefik Umbrella Gateway) e configurato centralmente in `~/.gemini/config/mcp_config.json`.
+- **Servizi Abilitati**: Radarr, Lidarr, Prowlarr (`https://prowlarr-internal.pindaroli.org`), qBittorrent (`https://qbittorrent-internal.pindaroli.org`), Bitmagnet (`https://bitmagnet-internal.pindaroli.org`) — gestione librerie multimediali, indexer, client download e ricerca full-text/multi-filtro sul crawler DHT decentralizzato GraphQL (`bitmagnet_simple_search`, `bitmagnet_complex_search`).
 - **Prompt MCP 2.0 (Template Operativi)**:
   - `audit_downloads`: Ispezione stato download, rilevamento torrent in stallo o con errori, calcolo spazio disco libero e riassunto code.
   - `search_and_grab`: Workflow guidato di ricerca multimediale (film/musica) tramite Prowlarr/Radarr/Lidarr e accodamento automatico su qBittorrent.
@@ -60,36 +63,40 @@ Lo stack Servarr è governato tramite il server MCP `arrstack-mcp` (versione `1.
 - **qBittorrent Security & Cookie Patch**: A seguito del breaking change introdotto da qBittorrent v5.2.x (rinomina cookie da `SID` a `QBT_SID_<PORT>`), qBittorrent adotta un `initContainer` dichiarativo in Helm (`qbt-config-security` in `servarr/arr-values.yaml`) e `arrstack-mcp` implementa il matching dinamico del cookie di sessione.
 - **Incidente Correlato**: [[2026-09-02-qbittorrent-5.2-auth-cookie-breaking-change]].
 
+## 4bis. qBittorrent H24 su `VM 101` (`qb-fw`) e Drain Fail-Safe verso TrueNAS
+Per consentire download BitTorrent anche in modalità `OFF` (rack spento), è attiva un'istanza H24 **`qb-fw`** (`lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls495`, `mem_limit: 1024m`, `MemoryWorkingSetLimit=384`) su **`VM 101` (`mcp-host`, `10.10.20.10`)**:
+- **Split Storage**: `/opt/qb-fw/config` su disco root NVMe (`/dev/sda1`, `sync=standard`, incluso in `vzdump`); `/srv/qb-fw/{incomplete,downloads}` su zvol thin `zfs-sata/vm-101-disk-1` (`500G`, `volblocksize=16K`, `compression=lz4`, `sync=disabled`, `scsi2` `backup=0,discard=on,ssd=1`, `ext4` montato con `defaults,noatime,commit=30,nofail 0 2`).
+- **Mount simmetrici & 10 categorie**: `/config`, `/data/incomplete`, `/media/downloads` allineati 1:1 con `servarr-qbittorrent` (tutte le 10 categorie reali sincronizzate via API).
+- **Rete & Hardening**: WebUI su `10.10.20.10:8085` e `127.0.0.1:8085` con `WebUI\AuthSubnetWhitelistEnabled=false`, `Network\PortForwardingEnabled=false`, `WebUI\UseUPnP=false`; P2P `30662` TCP/UDP (DNAT OPNsense `opnsense_portforward.yml`); Traefik H24 (`qbt-fw.pindaroli.org` con `oauth2-auth` + Cloudflare Orange Cloud, `qbt-fw-internal.pindaroli.org` LAN-only); Homepage aggiornata in tutte e 4 le modalità.
+- **Drain asincrono (`qb-fw-drain.timer` ogni 5 min)**: esegue `scripts/servarr/qb_fw_drain.py` (`/opt/qb-fw/drain.py`, `MemoryMax=512M`, `Nice=10`, `IOSchedulingClass=idle`, `TimeoutStartSec=3600`, segreti in `secrets-sops/qb-fw-drain.enc.yaml` → `/opt/qb-fw/drain.env`). Fast-exit locale su `127.0.0.1:8085` se coda completata vuota; `rsync -rltD --no-perms --chown=:k8s --partial --exclude='*.!qB'` (utente `olindo` nel gruppo TrueNAS `k8s` `id=111`/`gid=1000`, chiave SSH ristretta `from="10.10.20.10"`); import su `servarr-qbittorrent` con `stopped=true`, `useDownloadPath=false`, `contentLayout` esplicito, replica `filePrio` e `recheck()` esplicito; gate `state == "stoppedUP" and amount_left == 0`. Gli errori transitori non applicano `drain-failed` e riprendono il seeding su `qb-fw`; gli errori deterministici di integrità rimuovono solo il riferimento su TrueNAS (`deleteFiles=false`), taggano `drain-failed` su `qb-fw` e inviano alert Telegram.
+- **Deduplica `[AutoRun]` & `normalizer-internal`**: `webhook-normalizer` espone `https://normalizer-internal.pindaroli.org` (chart `0.2.0`, `ipAllowList` LAN-only, usato da `scripts/servarr/trigger_normalization.sh`). In Gate 4 è stato verificato che `[AutoRun]` di `servarr-qbittorrent` (`10.244.5.46`) scatta già automaticamente sui torrent importati al 100%, quindi `TRIGGER_NORMALIZER` resta disabilitato di default (`false`) in `qb_fw_drain.py` per evitare esecuzioni duplicate.
+- **Note API qBittorrent `5.3.1`**: `/api/v2/auth/login` restituisce `HTTP 204` + cookie `QBT_SID_<port>`; `/api/v2/torrents/add` restituisce JSON (`success_count`, `failure_count`); con `stopped=true` esegue solo `checkingResumeData` finché non viene invocato `recheck()`.
+- **Piano Archiviato**: [[qb-fw-off-staging-drain]].
+
 
 ## 5. Radarr, Video Ingestion & Normalizer (Pattern Metadati e Multi-Versione)
 L'ingestion dei film, la sanificazione delle versioni multiple e la gestione dei file multimediali su `/media/movies/` segue rigorosamente il pattern [[movie-metadata-and-artwork-architecture]] e il workflow [[media-normalization-pipeline]]:
 - **Radarr**: opera con il profilo metadati `Kodi (XBMC) / Emby` configurato con `movieMetadata: false` (nessun NFO generato) e `movieImages: true` (locandine `poster.jpg` e `fanart.jpg` salvate localmente).
-- **FileBot Normalizer (`webhook-normalizer`)**: container immutabile Docker su TrueNAS bare-metal (`ghcr.io/pindaroli/custom-normalizer:1.7.1`), auto-contenuto (senza bind-mount di codice da host) e governato dal workflow [[media-normalization-pipeline]]. Esegue FileBot AMC, auto-sanitizzazione multi-versione via `sanitize_movie_folder.py`, purge totale dei file `.nfo` e refresh automatico su Jellyfin.
+- **FileBot Normalizer (`webhook-normalizer`)**: pod Kubernetes su `talos-truenas` (`-n arr`, `tier=eco`, immagine immutabile `ghcr.io/pindaroli/custom-normalizer:1.7.1`), auto-contenuto e governato dal workflow [[media-normalization-pipeline]]. Esegue FileBot AMC, auto-sanitizzazione multi-versione via `sanitize_movie_folder.py`, purge totale dei file `.nfo` e refresh automatico su Jellyfin.
 - **Incidenti Correlati**: [[2026-09-13-jellyfin-duplicate-posters-and-nfo-metadata-conflict]].
 
-## 6. FlareSolverr & External Services Decoupling (Pattern Occam's Razor)
-Per superare i meccanismi di protezione anti-bot (Cloudflare Turnstile Challenge) su indexer come FileMood, e mantenere una netta separazione delle risorse computazionali tra Kubernetes e TrueNAS:
-- **FlareSolverr su TrueNAS Docker**: container `ghcr.io/flaresolverr/flaresolverr:v3.4.6` attivo nello stack Docker bare-metal su porta `8191` (`10.10.20.50:8191`), risolvibile internamente allo stack come `http://flaresolverr:8191`.
-- **Integrazione Prowlarr**: configurato proxy `FlareSolverr` associato al tag `flaresolverr` e agganciato all'indexer `FileMood` (ID: 4), consentendo scraping e ricerca torrent senza blocchi o errori HTTP 403.
-- **Decoupling Generico Kubernetes (Helm Project Chart)**: in `charts/servarr/templates/external-services.yaml` (`pindaroli-arr-helm` v1.10.2), i carichi disabilitati su cluster (`flaresolverr`, `prowlarr`, `qbittorrent`) vengono materializzati come `Service` ed `Endpoints` standard via oggetto generico:
-  ```yaml
-  <component>:
-    enabled: false
-    external:
-      ip: "10.10.20.50"
-      port: <port>
-  ```
-  Questo consente a tutti i pod K8s di raggiungere i servizi esterni attraverso i canonici FQDN del cluster DNS (`http://servarr-flaresolverr:8191`, `http://servarr-prowlarr:9696`, `http://servarr-qbittorrent-web:8080`) senza cablaggi hardcoded nei template né consumo di risorse computazionali sui nodi Talos.
-## 7. Bitmagnet DHT Crawler & Torznab Indexer (Sovranità Locale e Anti-Censura)
+## 6. Prowlarr & FlareSolverr H24 su `talos-fw` (Zero NFS)
+Dal `2026-12-31` (`[[prowlarr-flaresolverr-h24-talos-fw]]`), `servarr-prowlarr` e `servarr-flaresolverr` girano in **Kubernetes (`-n arr`) su `talos-fw` (`tier=h24:NoSchedule`)** per restare pienamente operativi anche in modalità `OFF` (rack e TrueNAS spenti):
+- **Prowlarr (`servarr-prowlarr`)**: immagine pinnata `ghcr.io/hotio/prowlarr:release-3.2.1.5871`, `initContainer: wait-for-db`, database PostgreSQL CNPG su `postgres-main-10` con due DB separati **`prowlarr`** (`MAINDB`, 15 indexer migrati da SQLite) e **`prowlarr_log`** (`LOGDB`, owner `prowlarr`), password via `valueFrom.secretKeyRef` (`servarr-db-secrets`), `persistence.mountMedia: false` (zero mount NFS), config statica (`config.xml`, `asp/`, `Definitions/`) su PVC locale `1Gi` **`servarr-prowlarr-h24`** (`local-sata-bulk`).
+- **FlareSolverr (`servarr-flaresolverr`)**: immagine `ghcr.io/flaresolverr/flaresolverr:v3.5.2`, stateless, volume `emptyDir` (`medium: Memory`, `sizeLimit: 256Mi`) su `/dev/shm` per stabilità Chromium; raggiunto internamente via `http://servarr-flaresolverr.arr.svc.cluster.local:8191` (`indexerproxy` tag `1`: `FileMood` ID 4, `RuTracker.org` ID 13, `Il Corsaro Blu` ID 14).
+- **Helm Chart**: `pindaroli-common` `1.1.0` introduce `persistence.mountMedia` (default `true`) e `persistence.claimName`; `servarr` `1.12.0`.
+- **Rollback temporaneo**: vecchio PVC NFS `servarr-prowlarr` (`pv-servarr-prowlarr-eco`, SQLite `2.4 MB`) mantenuto `Bound` con `helm.sh/resource-policy: keep` in attesa del cleanup Fase 5 (24–48h). Backup off-node una tantum di `config.xml` + `asp/` necessario per decifrare le credenziali DB in caso di perdita `scsi3`.
+
+## 7. Bitmagnet DHT Crawler & Torznab Indexer (`talos-truenas`, `tier=eco`)
 Per superare la dipendenza dai tracker pubblici soggetti a blocchi DNS, sequestri di dominio, rate limiting e protezioni Cloudflare, lo stack multimediale integra un crawler DHT autonomo e indicizzatore Torznab locale:
-- **Bitmagnet su TrueNAS Docker**: container `ghcr.io/bitmagnet-io/bitmagnet:v0.10.1` affiancato da un'istanza dedicata e isolata di **PostgreSQL 16** (`postgres:16-alpine`), attestati sullo storage NVMe ad alte prestazioni `/mnt/stripe/truenas-docker/bitmagnet/` di TrueNAS SCALE bare-metal (`10.10.20.50`).
+- **Bitmagnet su Kubernetes (`-n arr`, `talos-truenas`)**: pod `bitmagnet` (`hostNetwork`, `3334/udp` DHT, `tier=eco:NoSchedule`) affiancato dal cluster CNPG dedicato **`postgres-bitmagnet`** (`17.12-standard-trixie`, zvol `stripe/k8s-bitmagnet-pg` `80G`).
 - **Porte ed Endpoint**:
-  - `3333`: WebUI e Torznab API (`http://10.10.20.50:3333/webui/torrents`, `http://bitmagnet:3333/torznab`).
-  - `3334`: Porta TCP/UDP per il crawling e l'interrogazione della rete BitTorrent DHT globale (outbound stateful).
-- **GraphQL API & SDL Schema**: endpoint `http://10.10.20.50:3333/graphql`. Lo Schema Definition Language (SDL) completo di BitMagnet è estratto e persistito dichiarativamente nel repository in `servarr/bitmagnet/schema.graphql`, unitamente ai sorgenti modulari `servarr/bitmagnet/schema/` e alle operazioni client (queries, mutazioni, frammenti) in `servarr/bitmagnet/operations/`.
-- **Integrazione Prowlarr**: indicizzatore Torznab custom integrato via API REST (`baseUrl: http://bitmagnet:3333/torznab`, ID 15) con mappatura nativa per Film (2000), Serie TV (5000), Musica (3000), PC/Software (4000) ed eBook (7000).
-- **Arricchimento Metadati**: integrazione API TMDb con chiave cifrata via SOPS (`secrets-sops/tmdb-credentials.enc.yaml`), che permette la classificazione automatica e l'arricchimento con metadati e codici `tmdbid` per il matching trasparente su Radarr.
-- **Piano di Riferimento**: [[bitmagnet-truenas-docker-integration]].
+  - `3333`: WebUI e Torznab API (`http://bitmagnet:3333/torznab`, `https://bitmagnet-internal.pindaroli.org`, `https://bitmagnet.pindaroli.org` con OAuth2).
+  - `3334`: Porta TCP/UDP per il crawling e l'interrogazione della rete BitTorrent DHT globale.
+- **GraphQL API & SDL Schema**: Lo Schema Definition Language (SDL) completo di BitMagnet è persistito in `servarr/bitmagnet/schema.graphql`, unitamente ai sorgenti modulari `servarr/bitmagnet/schema/` e alle operazioni client in `servarr/bitmagnet/operations/`.
+- **Integrazione Prowlarr**: indicizzatore Torznab custom (ID `15`, `http://bitmagnet:3333/torznab`). In modalità `OFF` entra in backoff automatico (warning atteso in `prowlarr_health` solo in `OFF`).
+- **Arricchimento Metadati**: integrazione API TMDb con chiave cifrata via SOPS (`secrets-sops/tmdb-credentials.enc.yaml`).
+- **Piano di Riferimento**: [[bitmagnet-truenas-docker-integration]], [[k8s-elastic-h24-part2-truenas-eco]].
 
 ## Relazioni
 - Namespace: `arr`

@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: qb-fw-drain
+    namespace: default
+type: Opaque
+stringData:
+    QBFW_USER: ENC[AES256_GCM,data:sdGLONE=,iv:MiXKEmugnyba9pabFhXQVJnuNAtzB+Xc7LYl33e5UkY=,tag:bLRvt3qXyjK1b+jGU383yA==,type:str]
+    QBFW_PASS: ENC[AES256_GCM,data:0XRdqIBjP9lLDbr/deSpg0BDnAHJlzhoXc/oXA==,iv:WKgeYeNlqV4fmQHTPROSuRSihLmEoOsdzv+D076Fl7c=,tag:tHqbsTHSQi2kvbbp2SgJjg==,type:str]
+    QBT_TN_USER: ENC[AES256_GCM,data:tNpMW+E=,iv:P2SsaHP7RY5yf0nOTd0BN3cXv077kCjbpq43w+zuodk=,tag:+BVZE0lIeiTJUAh2/L8eqA==,type:str]
+    QBT_TN_PASS: ENC[AES256_GCM,data:ika+6MVE7+/Z,iv:4PQBx7yhi+FS4q750JF2M7YTvL1fnnfGtQveKI1LB9I=,tag:CyuPUPbjmW1/cjqo7TVz5g==,type:str]
+    TELEGRAM_TOKEN: ENC[AES256_GCM,data:/37gZTbVzmlyaKbF27Zmxfx2qLMVJ7+4nBNko5gmcqJCGzgOP0GnkRjTgsgw/w==,iv:NovG1slfgvbcFwcZQAf/dNIOGtm8EXNIQvQi4oq043c=,tag:7hF7AG3mRaSPg7JBxHditw==,type:str]
+    TELEGRAM_CHAT_ID: ENC[AES256_GCM,data:yaZrCYf+b67D,iv:UVp5bNK+xzT3uH3JrIC1mgd/SUkPfbJ9aFbu1XW9U7M=,tag:1TOWrCnmin0m3EeyLPZ9gQ==,type:str]
+    TRUENAS_SSH_PRIVATE_KEY: ENC[AES256_GCM,data:yPqQA1IN9xmiZM6LAYmq6x3hb+Pks/egz9Gl88b1pNH93o41zQcr6mWIyUXeTM09hlWNaqFR//Vh3lC2QEn/0rnjHeHpMV/66rRKaqEshp0ioqXdAZ9bGXs/hwAReuhitQO+m6cNUu1Y7zFuUSk3BFNOOgITAgzy6L+LEiDnxbsSX2OJF/4/pxzEt1JyxLP4HckPEbjjOePJNvaTlCw671Jxpz3B6XUJ45kXgjQ3NldUXMN6CUmWTvwfqQwwvC0yXb+dMBBMx7TzsurShSBrJTDiX2BLGt6SEDTSlmrGxtl9u3eTeaxSALwbZ5fBGONegANs7/ndpgDnO97KdWX7nxM++N3U5Nu9IUNLjv0FFeCNlqQbQpC7HUrMjb18+qK2naajcFGlPgIL3JopralSZVUeUXQ+q05zDDIV46X8524x8VptLoiCFEx0+Sy8I4GGyKVQ219JxGvtg6No9H5vH5Ohz6kOW0mdckdrpozNjm0BtPwPKrvDvc3aB5U4/Opdbhj/patleAUuuQne7tK6aoVsmVXROlWAF7T+,iv:fBVLKOGTu+V0chk1IJR+eiXdo285RbVuDszj3FgpaiQ=,tag:D81RkuMqKG3bnSanDiaqgA==,type:str]
+sops:
+    age:
+        - recipient: age1x5pmv4jqhp99mzt089nrm4wn8cd6y4vlt88n8mq0xe30wngasuaqxl4ytl
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBhZzdkbEFBcnF5MHZBUWdI
+            b3NDSUQ0Mml4R0daZmFGeHU2MXJITlI3bUdjCmc2VnM2VFd0Ums2SU1HVnFHcnFT
+            QzRLYXdDbWFFMWt4Z20ycE5YSE9YazQKLS0tIEM3bTAzSDRGSkMvcnpONkNnV3BS
+            SGo1RW41MmdNa1lxVUVHOFg1cjRSbVUKlU40bF+8bkk9ipmXmQmce5rR9Ioc4ndR
+            S1LBEHOoPjWHzhm9kRAHhPkSqdDt2mRZLbuURy9LVrs9J82TQd3ooA==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-12-31T17:07:19Z"
+    mac: ENC[AES256_GCM,data:aby99/nTkJtIbw02oryi1ReIMTjLY0W5ugCHqZpgFU8TbZEBk0OnDXBVjiPi9lwNJVFz5uK+qs/f9RkDMUi44oAeRCG6NvCTf3ZY33mymOMaexMZwpiWyBisuV2L2AVyvdQztPa3/mbbi+mya62qHZPcASnnmZeXW5et8Ttgy7Y=,iv:KQyebERb3mGfEibSJed2a7eTTWkNoI91G/77ua+kywc=,tag:2gT9x8GB2wm98Vq4yqJSmQ==,type:str]
+    encrypted_regex: ^(data|stringData|password|secret|token|key|apiKey|client.*)$
+    version: 3.12.2
