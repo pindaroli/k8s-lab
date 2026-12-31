@@ -40,6 +40,8 @@ MCP_MODE_MATRIX: dict[str, list[str]] = {
         "kubernetes",
         "talos",
         "victorialogs_k8s",
+        "victoriametrics_k8s",
+        "victoriametrics_h24",
         "ragflow",
     ],
     "truenas": [

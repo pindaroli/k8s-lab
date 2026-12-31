@@ -1,10 +1,10 @@
 # ============================================================
 # Victoria Metrics K8s Stack — Helm Values
-# Homelab: pindaroli / Talos Linux v1.12.0
+# Homelab: pindaroli / Talos Linux v1.13.5
 # Chart: vm/victoria-metrics-k8s-stack v0.72.5 (VM v1.138.0)
 # Namespace: monitoring
-# Storage: csi-nfs-stripe-arr-conf (TrueNAS stripe NVMe) — evacuated from talos-cp-03
-# Retention: 30 days
+# Storage: local-sata-bulk (talos-fw SATA bulk — zero NFS on H24)
+# Retention: 30 days (cap 15GiB)
 # ============================================================
 
 global:
@@ -101,8 +101,8 @@ defaultRules:
       create: true
 
 # ============================================================
-# VMSINGLE — storage delle metriche (single-node mode)
-# Persistenza su TrueNAS stripe NVMe via NFS CSI (evacuato da talos-cp-03)
+# VMSINGLE — storage delle metriche (single-node mode, H24)
+# Persistenza locale SATA su talos-fw (zero mount NFS su H24)
 # ============================================================
 vmsingle:
   enabled: true
@@ -112,13 +112,21 @@ vmsingle:
     replicaCount: 1
     extraArgs:
       dedup.minScrapeInterval: "30s"
+      storage.minFreeDiskSpaceBytes: "15GiB"
     nodeSelector:
-      tier: full
-    tolerations: []
+      kubernetes.io/hostname: talos-fw
+    tolerations:
+      - key: tier
+        operator: Equal
+        value: h24
+        effect: NoSchedule
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
     storage:
       accessModes:
         - ReadWriteOnce
-      storageClassName: csi-nfs-stripe-arr-conf
+      storageClassName: local-sata-bulk
       resources:
         requests:
           storage: 20Gi
@@ -162,8 +170,15 @@ vmagent:
         cpu: 500m
         memory: 512Mi
     nodeSelector:
-      tier: full
-    tolerations: []
+      kubernetes.io/hostname: talos-fw
+    tolerations:
+      - key: tier
+        operator: Equal
+        value: h24
+        effect: NoSchedule
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
 
 # ============================================================
 # VMALERT — motore di valutazione delle regole di alerting
@@ -176,6 +191,7 @@ vmalert:
     evaluationInterval: 30s
     extraArgs:
       http.pathPrefix: "/"
+      external.url: "https://grafana-internal.pindaroli.org"
     resources:
       requests:
         cpu: 50m
@@ -184,13 +200,19 @@ vmalert:
         cpu: 200m
         memory: 256Mi
     nodeSelector:
-      tier: full
-    tolerations: []
+      kubernetes.io/hostname: talos-fw
+    tolerations:
+      - key: tier
+        operator: Equal
+        value: h24
+        effect: NoSchedule
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
 
 # ============================================================
-# ALERTMANAGER — routing degli alert verso Telegram
-# Config Telegram verrà completata in Fase 4
-# Il token Telegram è in ansible/vars/secrets.yml (vault)
+# ALERTMANAGER — routing degli alert verso Telegram (H24)
+# Persistenza silence su local-sata-bulk (talos-fw)
 # ============================================================
 alertmanager:
   enabled: true
@@ -203,9 +225,25 @@ alertmanager:
     routePrefix: /
     secrets:
       - alertmanager-telegram-secret
+    storage:
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          storageClassName: local-sata-bulk
+          resources:
+            requests:
+              storage: 1Gi
     nodeSelector:
-      tier: full
-    tolerations: []
+      kubernetes.io/hostname: talos-fw
+    tolerations:
+      - key: tier
+        operator: Equal
+        value: h24
+        effect: NoSchedule
+      - key: node-role.kubernetes.io/control-plane
+        operator: Exists
+        effect: NoSchedule
   useManagedConfig: false
   # Configurazione Telegram: token proiettato da Secret SOPS alertmanager-telegram-secret
   config:
@@ -215,10 +253,32 @@ alertmanager:
       group_wait: 30s
       group_interval: 5m
       repeat_interval: 12h
+      routes:
+        - matchers:
+            - 'alertname=~"Watchdog|InfoInhibitor"'
+          receiver: "null"
+        - matchers:
+            - 'severity="none"'
+          receiver: "null"
+    inhibit_rules:
+      - source_matchers:
+          - 'alertname="InfoInhibitor"'
+        target_matchers:
+          - 'severity="info"'
+        equal:
+          - "namespace"
+      - source_matchers:
+          - 'severity="critical"'
+        target_matchers:
+          - 'severity="warning"'
+        equal:
+          - "namespace"
+          - "alertname"
     receivers:
+      - name: "null"
       - name: "telegram-homelab"
         telegram_configs:
-          - bot_token_file: /etc/alertmanager/secrets/alertmanager-telegram-secret/token
+          - bot_token_file: /etc/vm/secrets/alertmanager-telegram-secret/token
             chat_id: 554585346
             send_resolved: true
             message: '{{ template "telegram.default.message" . }}'
@@ -256,14 +316,23 @@ grafana:
   # Plugin VictoriaMetrics nativo + VictoriaLogs
   plugins:
     - victoriametrics-logs-datasource
-  # Persistenza Grafana (configurazioni dashboard, utenti, etc.)
+  # Persistenza Grafana (configurazioni dashboard, utenti, plugin)
+  deploymentStrategy:
+    type: Recreate
   persistence:
     enabled: true
-    storageClassName: csi-nfs-stripe-arr-conf
+    storageClassName: local-sata-bulk
     size: 5Gi
   nodeSelector:
-    tier: full
-  tolerations: []
+    kubernetes.io/hostname: talos-fw
+  tolerations:
+    - key: tier
+      operator: Equal
+      value: h24
+      effect: NoSchedule
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
   resources:
     requests:
       cpu: 50m
@@ -449,9 +518,156 @@ kubeProxy:
   enabled: false
 
 # ============================================================
-# EXTRA OBJECTS — IngressRoute Traefik LAN-only per remoteWrite H24 da CT 103
+# EXTRA OBJECTS — IngressRoute Traefik LAN-only per query RO da mcp-host (talos-fw H24)
+# + 5 VMStaticScrape H24 migrati da monitoring-h24 (vmagent-h24 rimosso)
 # ============================================================
 extraObjects:
+  - apiVersion: operator.victoriametrics.com/v1beta1
+    kind: VMStaticScrape
+    metadata:
+      name: cadvisor-truenas
+      namespace: monitoring
+      labels:
+        app.kubernetes.io/instance: victoria-monitoring
+    spec:
+      jobName: cadvisor-truenas
+      targetEndpoints:
+        - targets:
+            - "10.10.20.50:9180"
+          path: /metrics
+          interval: 30s
+          scrapeTimeout: 10s
+          honorLabels: false
+          labels:
+            host: truenas
+            source: docker-h24
+          relabelConfigs:
+            - targetLabel: host
+              replacement: truenas
+            - targetLabel: source
+              replacement: docker-h24
+  - apiVersion: operator.victoriametrics.com/v1beta1
+    kind: VMStaticScrape
+    metadata:
+      name: node-exporter-truenas
+      namespace: monitoring
+      labels:
+        app.kubernetes.io/instance: victoria-monitoring
+    spec:
+      jobName: node-exporter-truenas
+      targetEndpoints:
+        - targets:
+            - "10.10.20.50:9180"
+          path: /node-metrics
+          interval: 30s
+          scrapeTimeout: 10s
+          honorLabels: false
+          labels:
+            host: truenas
+            source: docker-h24
+          relabelConfigs:
+            - targetLabel: host
+              replacement: truenas
+            - targetLabel: source
+              replacement: docker-h24
+  - apiVersion: operator.victoriametrics.com/v1beta1
+    kind: VMStaticScrape
+    metadata:
+      name: cadvisor-mcp-host
+      namespace: monitoring
+      labels:
+        app.kubernetes.io/instance: victoria-monitoring
+    spec:
+      jobName: cadvisor-mcp-host
+      targetEndpoints:
+        - targets:
+            - "10.10.20.10:9180"
+          path: /metrics
+          interval: 30s
+          scrapeTimeout: 10s
+          honorLabels: false
+          labels:
+            host: mcp-host
+            source: docker-h24
+          relabelConfigs:
+            - targetLabel: host
+              replacement: mcp-host
+            - targetLabel: source
+              replacement: docker-h24
+  - apiVersion: operator.victoriametrics.com/v1beta1
+    kind: VMStaticScrape
+    metadata:
+      name: pve-cluster
+      namespace: monitoring
+      labels:
+        app.kubernetes.io/instance: victoria-monitoring
+    spec:
+      jobName: pve-cluster
+      targetEndpoints:
+        - targets:
+            - "pve-fw.pindaroli.org"
+          path: /pve
+          params:
+            module:
+              - default
+            cluster:
+              - "1"
+            node:
+              - "0"
+          interval: 30s
+          scrapeTimeout: 10s
+          honorLabels: false
+          labels:
+            source: docker-h24
+          relabelConfigs:
+            - sourceLabels:
+                - __address__
+              targetLabel: __param_target
+            - sourceLabels:
+                - __param_target
+              targetLabel: instance
+            - targetLabel: __address__
+              replacement: pve-exporter-h24.monitoring.svc.cluster.local:9221
+            - targetLabel: source
+              replacement: docker-h24
+  - apiVersion: operator.victoriametrics.com/v1beta1
+    kind: VMStaticScrape
+    metadata:
+      name: pve-nodes
+      namespace: monitoring
+      labels:
+        app.kubernetes.io/instance: victoria-monitoring
+    spec:
+      jobName: pve-nodes
+      targetEndpoints:
+        - targets:
+            - "pve-fw.pindaroli.org"
+            - "pve1.pindaroli.org"
+            - "pve2.pindaroli.org"
+          path: /pve
+          params:
+            module:
+              - default
+            cluster:
+              - "0"
+            node:
+              - "1"
+          interval: 30s
+          scrapeTimeout: 10s
+          honorLabels: false
+          labels:
+            source: docker-h24
+          relabelConfigs:
+            - sourceLabels:
+                - __address__
+              targetLabel: __param_target
+            - sourceLabels:
+                - __param_target
+              targetLabel: instance
+            - targetLabel: __address__
+              replacement: pve-exporter-h24.monitoring.svc.cluster.local:9221
+            - targetLabel: source
+              replacement: docker-h24
   - apiVersion: traefik.io/v1alpha1
     kind: IngressRoute
     metadata:
@@ -461,11 +677,6 @@ extraObjects:
       entryPoints:
         - websecure
       routes:
-        - kind: Rule
-          match: "Host(`vmsingle-internal.pindaroli.org`) && Path(`/api/v1/write`) && Method(`POST`) && ClientIP(`10.10.20.12/32`)"
-          services:
-            - name: vmsingle-vm
-              port: 8428
         - kind: Rule
           match: "Host(`vmsingle-internal.pindaroli.org`) && Method(`GET`) && ClientIP(`10.10.20.10/32`) && (Path(`/api/v1/query`) || Path(`/api/v1/query_range`) || Path(`/api/v1/labels`) || PathRegexp(`^/api/v1/label/[^/]+/values$`) || Path(`/api/v1/series`) || Path(`/api/v1/metadata`) || Path(`/api/v1/status/tsdb`) || Path(`/api/v1/status/metric_names_stats`) || Path(`/api/v1/status/top_queries`) || Path(`/api/v1/status/active_queries`) || Path(`/prettify-query`) || Path(`/vmalert/api/v1/alerts`) || Path(`/vmalert/api/v1/rules`))"
           services:

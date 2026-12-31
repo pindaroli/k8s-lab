@@ -1,6 +1,6 @@
 apiVersion: v2
 name: monitoring-h24
-description: Project Chart for H24 Monitoring & Vector Hub on talos-fw (replaces CT 103)
+description: Project Chart for H24 Monitoring & Vector Hub on talos-fw (unified with victoria-monitoring)
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "v1.138.0"

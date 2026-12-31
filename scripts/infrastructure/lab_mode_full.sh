@@ -60,6 +60,12 @@ ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensur
 echo "▶️  [Fase 2/3] Esecuzione: ensure_compute_on..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_compute_on.yml
 
+# POST-BOOT: RIPRISTINO DESCHEDULER & RIMOZIONE SILENCE ALERTMANAGER
+echo "🔔 [Alerting] Ripristino descheduler & rimozione silence Alertmanager -> FULL..."
+export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
+kubectl patch cronjob descheduler -n kube-system -p '{"spec":{"suspend":false}}'
+python3 "${SCRIPT_DIR}/../monitoring/sync_alertmanager_silences.py" --mode full
+
 # FASE 3: ALLINEAMENTO DNS FULL (VIP H24 10.10.20.56)
 echo "🌐 [Fase 3/3] Allineamento DNS Unbound -> FULL (K8s Ingress 10.10.20.56)..."
 python3 "${SCRIPT_DIR}/../network/switch_failover_dns.py" --target full

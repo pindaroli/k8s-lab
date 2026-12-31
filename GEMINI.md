@@ -43,6 +43,7 @@ Non fare assunzioni su IP, nodi, VM, storage o stato del cluster: consulta sempr
 - **RAGFlow Knowledge Base Policy**: usa `ragflow_retrieval_by_name` sui dataset `opnsense`, `truenas` e `k8s-lab` per manuali ufficiali, datasheet hardware, parametri OPNsense/TrueNAS e telecomando WHY EVO (citando sempre dataset e documento). Non usare RAGFlow per stato live (usa MCP) o codice Git locale.
 - **Validazione & Rigenerazione Wiki/Rete**: dopo ogni modifica a `rete.json` o alla `wiki/`, esegui prima del commit:
   `python3 scripts/network/validate_network.py && python3 scripts/wiki/build_wiki_context.py`
+- **Monitoring & Alerting Mode-Aware Rule**: ogni piano che aggiunge nuovi workload K8s (`Deployment`/`StatefulSet`/`DaemonSet`/`CNPG Cluster`/`CronJob`) o `VMRule` deve dichiararne esplicitamente il tier (`h24`, `eco`, `full`) tramite `nodeSelector`/tolerations coerenti e verificare nei Gate `python3 scripts/monitoring/sync_alertmanager_silences.py --mode <mode> --dry-run` (gestendo eventuali `WARNING`).
 
 ---
 

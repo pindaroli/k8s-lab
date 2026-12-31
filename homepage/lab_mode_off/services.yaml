@@ -10,6 +10,11 @@
         description: Centralized Logs K8s & H24 (local-sata-bulk)
         icon: victorialogs.png
         siteMonitor: http://vlogs.monitoring.svc.cluster.local:9428/health
+    - Grafana:
+        href: https://grafana-internal.pindaroli.org
+        description: Observability Dashboards & Alerting (H24 talos-fw)
+        icon: grafana.png
+        siteMonitor: http://victoria-monitoring-grafana.monitoring.svc.cluster.local:80/api/health
 
 - "AI & Agenti":
     - Hermes Agent:

@@ -4,97 +4,6 @@ metadata:
   name: monitoring-h24-config
   namespace: {{ .Release.Namespace }}
 data:
-  scrape.yml: |-
-    global:
-      scrape_interval: 30s
-      scrape_timeout: 10s
-      external_labels:
-        source: docker-h24
-        collector: talos-fw-h24
-
-    scrape_configs:
-      - job_name: cadvisor-truenas
-        metrics_path: /metrics
-        static_configs:
-          - targets: ["10.10.20.50:9180"]
-            labels:
-              host: truenas
-              source: docker-h24
-        relabel_configs:
-          - target_label: host
-            replacement: truenas
-          - target_label: source
-            replacement: docker-h24
-
-      - job_name: node-exporter-truenas
-        metrics_path: /node-metrics
-        static_configs:
-          - targets: ["10.10.20.50:9180"]
-            labels:
-              host: truenas
-              source: docker-h24
-        relabel_configs:
-          - target_label: host
-            replacement: truenas
-          - target_label: source
-            replacement: docker-h24
-
-      - job_name: cadvisor-mcp-host
-        metrics_path: /metrics
-        static_configs:
-          - targets: ["10.10.20.10:9180"]
-            labels:
-              host: mcp-host
-              source: docker-h24
-        relabel_configs:
-          - target_label: host
-            replacement: mcp-host
-          - target_label: source
-            replacement: docker-h24
-
-      - job_name: pve-cluster
-        metrics_path: /pve
-        params:
-          module: [default]
-          cluster: ["1"]
-          node: ["0"]
-        static_configs:
-          - targets: ["pve-fw.pindaroli.org"]
-        relabel_configs:
-          - source_labels: [__address__]
-            target_label: __param_target
-          - source_labels: [__param_target]
-            target_label: instance
-          - target_label: __address__
-            replacement: 127.0.0.1:9221
-
-      - job_name: pve-nodes
-        metrics_path: /pve
-        params:
-          module: [default]
-          cluster: ["0"]
-          node: ["1"]
-        static_configs:
-          - targets:
-              - "pve-fw.pindaroli.org"
-              - "pve1.pindaroli.org"
-              - "pve2.pindaroli.org"
-        relabel_configs:
-          - source_labels: [__address__]
-            target_label: __param_target
-          - source_labels: [__param_target]
-            target_label: instance
-          - target_label: __address__
-            replacement: 127.0.0.1:9221
-
-      - job_name: vmagent-self
-        static_configs:
-          - targets: ["127.0.0.1:8429"]
-
-      - job_name: vmsingle-self
-        static_configs:
-          - targets: ["127.0.0.1:8428"]
-
   vector.yaml: |-
     data_dir: /vector-data-dir
 
@@ -322,35 +231,6 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       containers:
-        - name: vmsingle-h24
-          image: {{ .Values.images.vmsingle }}
-          args:
-            - "-httpListenAddr=0.0.0.0:8428"
-            - "-storageDataPath=/storage"
-            - "-retentionPeriod={{ .Values.retentionPeriod }}"
-            - "-memory.allowedBytes=320MB"
-            - "-search.maxQueryDuration=10s"
-            - "-search.maxSamplesPerQuery=5000000"
-            - "-search.maxUniqueTimeseries=10000"
-            - "-search.maxConcurrentRequests=4"
-          resources:
-            requests:
-              cpu: 50m
-              memory: 128Mi
-            limits:
-              cpu: 500m
-              memory: 480Mi
-          readinessProbe:
-            httpGet:
-              path: /health
-              port: 8428
-            initialDelaySeconds: 5
-            periodSeconds: 10
-          volumeMounts:
-            - name: data
-              mountPath: /storage
-              subPath: vmsingle-h24
-
         - name: vmauth-h24
           image: {{ .Values.images.vmauth }}
           args:
@@ -378,7 +258,11 @@ spec:
           image: {{ .Values.images.pveExporter }}
           args:
             - "--config.file=/etc/pve-exporter/pve.yml"
-            - "--web.listen-address=127.0.0.1:9221"
+            - "--web.listen-address=0.0.0.0:9221"
+          ports:
+            - name: metrics
+              containerPort: 9221
+              protocol: TCP
           resources:
             requests:
               cpu: 10m
@@ -395,34 +279,6 @@ spec:
               mountPath: /etc/pve-exporter/pve-root-ca.pem
               subPath: pve-root-ca.pem
               readOnly: true
-
-        - name: vmagent-h24
-          image: {{ .Values.images.vmagent }}
-          args:
-            - "-httpListenAddr=127.0.0.1:8429"
-            - "-promscrape.config=/etc/vmagent/scrape.yml"
-            - "-memory.allowedBytes=128MB"
-            - "-remoteWrite.tmpDataPath=/buffer"
-            - "-remoteWrite.maxDiskUsagePerURL=2GB"
-            - "-remoteWrite.queues=2"
-            - "-remoteWrite.rateLimit=2097152"
-            - "-remoteWrite.url=http://127.0.0.1:8428/api/v1/write"
-            - "-remoteWrite.url={{ .Values.vmsingleFullUrl }}"
-          resources:
-            requests:
-              cpu: 25m
-              memory: 64Mi
-            limits:
-              cpu: 300m
-              memory: 192Mi
-          volumeMounts:
-            - name: config
-              mountPath: /etc/vmagent/scrape.yml
-              subPath: scrape.yml
-              readOnly: true
-            - name: data
-              mountPath: /buffer
-              subPath: vmagent-buffer
 
         - name: vector-hub
           image: {{ .Values.images.vector }}
@@ -471,6 +327,23 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: monitoring-h24-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pve-exporter-h24
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: monitoring-h24
+spec:
+  type: ClusterIP
+  ports:
+    - name: metrics
+      port: 9221
+      targetPort: 9221
+      protocol: TCP
+  selector:
+    app: monitoring-h24
 {{- if .Values.enableLoadBalancers }}
 ---
 apiVersion: v1

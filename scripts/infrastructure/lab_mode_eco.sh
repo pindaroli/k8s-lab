@@ -52,6 +52,14 @@ fi
 echo "▶️  [Pre-Flight] Esecuzione: ensure_core_network_on..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_core_network_on.yml
 
+# PRE-SILENCE ANTI-RACE & DESCHEDULER SUSPEND (PRIMA DEGLI SPEGNIMENTI)
+echo "🔕 [Alerting] Pre-silence Alertmanager -> ECO & suspend descheduler..."
+python3 "${SCRIPT_DIR}/../monitoring/sync_alertmanager_silences.py" --mode eco
+export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
+kubectl patch cronjob descheduler -n kube-system -p '{"spec":{"suspend":true}}'
+kubectl get jobs -n kube-system -o jsonpath='{range .items[?(@.metadata.ownerReferences[0].name=="descheduler")]}{.metadata.name}{" "}{.status.succeeded}{"\n"}{end}' \
+    | awk '$2 != "1" {print $1}' | while read -r job; do [ -n "$job" ] && kubectl delete job "$job" -n kube-system --ignore-not-found; done
+
 # FASE 1: GARANTISCE STORAGE TRUENAS BARE METAL ONLINE
 echo "▶️  [Fase 1/3] Esecuzione: ensure_storage_on..."
 ansible-playbook -i ansible/inventory.ini ansible/playbooks/infrastructure/ensure_storage_on.yml

@@ -1,10 +1,11 @@
 ---
 title: "Piano Operativo: Unificazione Monitoring, Grafana e Alerting Dinamico H24 su talos-fw"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-12-31
 last_updated: 2026-12-31
+completed_at: 2026-12-31
 tags:
   - "#plan"
   - "#observability"
