@@ -77,7 +77,7 @@ La documentazione ufficiale di OPNsense allineata alla versione in esecuzione ne
     - `nic3` → TrueNAS `enp1s0f1np1` failover (PVID `20` + tagged `10` per PBS, NO `100`).
   - **NIC OOB**: Realtek RTL8111H onboard (`nic0`, `vmbr0`, `192.168.100.2/24` su Horaco P4, fisicamente isolata da `vmbr1`).
 - **VM `100` (`opnsense`, OPNsense 26.7)**:
-  - 4 vCPU `host`, 6 GB RAM (`balloon=0`), 40 GB VirtIO SCSI ZFS (`atime=off`, `compression=lz4`, `vfs.zfs.arc.max="1073741824"`), MFS RAM disk per `/var/log` (1024 MB) e `/tmp` (512 MB), `os-qemu-guest-agent` attivo, backup snapshot giornalieri su PBS (`pbs-truenas` alle `03:00`).
+  - 4 vCPU `host`, 5 GB RAM (`balloon=0`), 40 GB VirtIO SCSI ZFS (`atime=off`, `compression=lz4`, `vfs.zfs.arc.max="1073741824"`), MFS RAM disk per `/var/log` (1024 MB) e `/tmp` (512 MB), `os-qemu-guest-agent` attivo, backup snapshot giornalieri su PBS (`pbs-truenas` alle `03:00`).
   - **`vtnet0`**: Trunk VirtIO (`queues=4`) su `vmbr1` (`trunks=1;10;20;30;99`), offloading disabilitato lato OPNsense.
   - **`vtnet1`**: WAN Eolo (`queues=4`) su `vmbr1` (`tag=100`, DHCP `128.116.132.183/28`).
 - **Vecchio Firewall Mini PC (Cold-Spare)**: Mini PC 4x 2.5GbE Intel i225/i226 conservato spento con configurazione intatta come backup fisico di disaster recovery.

@@ -609,7 +609,7 @@
       "type": "VM (Firewall/Router)",
       "host_node": "pve-fw",
       "vm_id": "100",
-      "model": "OPNsense 26.7 VM on pve-fw (4 vCPU host / 6 GB RAM / 40 GB ZFS)",
+      "model": "OPNsense 26.7 VM on pve-fw (4 vCPU host / 5 GB RAM / 40 GB ZFS)",
       "management_ip": "192.168.100.1",
       "aliases": [],
       "configuration_notes": [
@@ -707,7 +707,7 @@
       "vm_id": "101",
       "hostname": "mcp-host",
       "domain": "pindaroli.org",
-      "model": "Debian 13 Trixie VM on pve-fw (4 vCPU host / 5 GB RAM / 50 GB LVM-thin)",
+      "model": "Debian 13 Trixie VM on pve-fw (4 vCPU host / 6 GB RAM / 50 GB LVM-thin)",
       "management_ip": "10.10.20.10",
       "default_gateway": "10.10.20.1",
       "dns": "192.168.2.254",
