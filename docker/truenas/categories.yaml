@@ -11,10 +11,5 @@ categories:
     target: /media/movies
     jellyfin_refresh: true
 
-  # Categoria Musica standard
-  lidarr:
-    script: /app/normalize.sh
-    target: /media/music
-
 # ATTENZIONE (Strict Allowlist): Qualsiasi categoria non censita in 'categories'
-# (es. pirn, radarr, sonarr, ecc.) viene ignorata e NON viene normalizzata.
+# (es. lidarr, pirn, radarr, sonarr, ecc.) viene ignorata e NON viene normalizzata.

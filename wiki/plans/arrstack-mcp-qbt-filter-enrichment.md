@@ -1,10 +1,10 @@
 ---
 title: "Piano: arrstack-mcp v0.3.0 — Filtri nativi e metadati qBittorrent"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: "2026-12-27"
-updated_at: "2026-12-27"
+updated_at: "2027-01-01"
 tags:
   - "#plan"
   - "#mcp"

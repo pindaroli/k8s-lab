@@ -313,6 +313,11 @@ grafana:
       multicluster: false
   initChownData:
     enabled: false
+  # Durata estesa della sessione di login per evitare disconnessioni frequenti
+  grafana.ini:
+    auth:
+      login_maximum_inactive_lifetime_duration: 30d
+      login_maximum_lifetime_duration: 90d
   # Plugin VictoriaMetrics nativo + VictoriaLogs
   plugins:
     - victoriametrics-logs-datasource

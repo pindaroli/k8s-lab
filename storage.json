@@ -11,6 +11,7 @@
         "path": "/mnt/stripe/k8s-arr",
         "description": "Kubernetes PVCs for Arr stack (Config / SQLite)",
         "protocol": "nfs",
+        "maproot": "root:wheel",
         "mount_options": [
           "nfsvers=4.1",
           "soft",
@@ -19,17 +20,22 @@
           "noatime"
         ],
         "networks": [
+          "10.10.10.0/24",
           "10.10.20.141",
           "10.10.20.142",
+          "10.10.20.143",
           "10.10.20.144",
           "10.10.20.100",
-          "10.10.10.0/24"
+          "10.10.50.141",
+          "10.10.50.142",
+          "10.10.50.143"
         ]
       },
       "media": {
         "path": "/mnt/oliraid/arrdata/media",
         "description": "Mass Storage for Media Library",
         "protocol": "nfs",
+        "maproot": "root:wheel",
         "mount_options": [
           "nfsvers=4.1",
           "soft",
@@ -38,17 +44,22 @@
           "noatime"
         ],
         "networks": [
+          "10.10.10.0/24",
           "10.10.20.141",
           "10.10.20.142",
+          "10.10.20.143",
           "10.10.20.144",
           "10.10.20.100",
-          "10.10.10.0/24"
+          "10.10.50.141",
+          "10.10.50.142",
+          "10.10.50.143"
         ]
       },
       "qbittorrent_temp": {
         "path": "/mnt/stripe/qb_temp",
         "description": "NVMe Optimized temporary storage for qBittorrent",
         "protocol": "nfs",
+        "maproot": "root:wheel",
         "mount_options": [
           "nfsvers=4.1",
           "soft",
@@ -58,17 +69,31 @@
           "resvport"
         ],
         "networks": [
+          "10.10.10.0/24",
           "10.10.20.141",
           "10.10.20.142",
+          "10.10.20.143",
           "10.10.20.144",
           "10.10.20.100",
-          "10.10.10.0/24"
+          "10.10.50.141",
+          "10.10.50.142",
+          "10.10.50.143"
         ]
       },
       "backup_proxmox": {
         "path": "/mnt/oliraid/backup-proxmox",
         "description": "Legacy Proxmox VZDump Backups (Archive)",
         "protocol": "nfs",
+        "mapall_user": "truenas_admin",
+        "networks": [
+          "10.10.10.0/24"
+        ]
+      },
+      "pbs_store_legacy": {
+        "path": "/mnt/oliraid/pbs-store",
+        "description": "Legacy PBS NFS export (id=7); active PBS datastore uses local zvol oliraid/pbs-store-vol",
+        "protocol": "nfs",
+        "maproot": "root:",
         "networks": [
           "10.10.10.0/24"
         ]
@@ -77,6 +102,10 @@
         "path": "/mnt/stripe/k8s-n8n",
         "description": "NFS PVCs for n8n stack (Config / Database / Workflows)",
         "protocol": "nfs",
+        "maproot": "olindo:olindo",
+        "security": [
+          "SYS"
+        ],
         "mount_options": [
           "nfsvers=4.1",
           "soft",
@@ -87,9 +116,12 @@
         "networks": [
           "10.10.20.141",
           "10.10.20.142",
+          "10.10.20.143",
           "10.10.20.144",
           "10.10.20.100",
-          "10.10.10.0/24"
+          "10.10.50.141",
+          "10.10.50.142",
+          "10.10.50.143"
         ]
       },
       "k8s_victorialogs_removed": {
@@ -100,6 +132,7 @@
         "path": "/mnt/stripe/games",
         "description": "NFS Share for Games / Steam Library in Proxmox",
         "protocol": "nfs",
+        "maproot": "root:wheel",
         "mount_options": [
           "nfsvers=4.2",
           "soft",
@@ -108,7 +141,8 @@
           "noatime"
         ],
         "networks": [
-          "*"
+          "10.10.10.0/24",
+          "10.10.20.0/24"
         ]
       },
       "truenas_s3": {
@@ -151,8 +185,9 @@
       },
       "jellyfin_trickplay": {
         "path": "/mnt/oliraid/jellyfin-trickplay",
-        "description": "Specialized ZFS Dataset for Jellyfin Trickplay (BIF) files",
+        "description": "Specialized ZFS Dataset for Jellyfin Trickplay (BIF) files (non esportato via NFS su TrueNAS al 2027-01-01)",
         "protocol": "nfs",
+        "status": "not_exported",
         "mount_options": [
           "nfsvers=4.1",
           "soft",
@@ -172,6 +207,7 @@
         "path": "/mnt/oliraid/k8s-sn",
         "description": "NFS Storage per ServiceNow MID Server (Cache Workdir, Download & Logs)",
         "protocol": "nfs",
+        "maproot": "root:wheel",
         "mount_options": [
           "nfsvers=4.1",
           "soft",
@@ -180,11 +216,15 @@
           "noatime"
         ],
         "networks": [
+          "10.10.10.0/24",
           "10.10.20.141",
           "10.10.20.142",
+          "10.10.20.143",
           "10.10.20.144",
           "10.10.20.100",
-          "10.10.10.0/24"
+          "10.10.50.141",
+          "10.10.50.142",
+          "10.10.50.143"
         ]
       }
     },

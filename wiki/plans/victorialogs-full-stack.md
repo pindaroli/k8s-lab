@@ -1,10 +1,11 @@
 ---
 title: "Piano: VictoriaLogs Full-Stack Observability (K8s + Hub & Spoke Vector H24 + MCP)"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
+superseded_by: "[[k8s-elastic-h24-part1-pve-fw]]"
 created_at: "2026-12-29"
-last_updated: "2026-12-30"
+last_updated: "2027-01-01"
 tags:
   - "#plan"
   - "#monitoring"
