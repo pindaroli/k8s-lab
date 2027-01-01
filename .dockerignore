@@ -3,6 +3,7 @@
 wiki
 docs
 tests
+scripts/unit-test
 **/*.md
 **/*.pyc
 **/__pycache__
