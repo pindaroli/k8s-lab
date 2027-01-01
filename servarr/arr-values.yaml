@@ -73,20 +73,46 @@ qbittorrent:
       lidarr-classical: "classical audio"
       video-filebot: "movies video"
   initContainers:
-    - name: qbt-config-security
-      image: busybox:latest
-      command:
-        - sh
-        - -c
-        - |
-          CONF="/config/qBittorrent/qBittorrent.conf"
-          if [ -f "$CONF" ]; then
-            echo "Patching qBittorrent.conf security settings..."
-            sed -i '/WebUI\\CSRFProtection/d; /WebUI\\HostHeaderValidation/d; /WebUI\\AuthSubnetWhitelist/d' "$CONF"
-            sed -i '/\[Preferences\]/a WebUI\\AuthSubnetWhitelist=10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8\nWebUI\\AuthSubnetWhitelistEnabled=true\nWebUI\\CSRFProtection=false\nWebUI\\HostHeaderValidation=false' "$CONF"
-            chown 1000:1000 "$CONF"
-            echo "qBittorrent.conf patched successfully."
-          fi
+    - name: qbt-config-bundle
+      image: ghcr.io/pindaroli/qbt-config-bundle:1.0.0
+      imagePullPolicy: IfNotPresent
+      env:
+        - name: QBT_PROFILE
+          value: "qb"
+        - name: QBT_UID
+          value: "1000"
+        - name: QBT_GID
+          value: "1000"
+        - name: PROWLARR_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: servarr-api-keys
+              key: prowlarr-api-key
+        - name: SMTP_HOST
+          valueFrom:
+            secretKeyRef:
+              name: smtp-creds
+              key: smtp-host
+        - name: SMTP_PORT
+          valueFrom:
+            secretKeyRef:
+              name: smtp-creds
+              key: smtp-port
+        - name: SMTP_USER
+          valueFrom:
+            secretKeyRef:
+              name: smtp-creds
+              key: smtp-user
+        - name: SMTP_PASS
+          valueFrom:
+            secretKeyRef:
+              name: smtp-creds
+              key: smtp-pass
+        - name: SMTP_FROM
+          valueFrom:
+            secretKeyRef:
+              name: smtp-creds
+              key: smtp-from
       volumeMounts:
         - name: config
           mountPath: /config
@@ -99,9 +125,6 @@ qbittorrent:
     TZ: Europe/Rome
     HOMEPAGE_ALLOWED_HOSTS: "*"
     WEBUI_PORT: "8080"
-    # Subnet bypass for OAuth2 proxy integration
-    WEBUI_BYPASS_AUTH_SUBNET_WHITELIST_ENABLED: "true"
-    WEBUI_AUTH_SUBNET_WHITELIST: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
   extraEnv:
     - name: TELEGRAM_BOT_TOKEN
       valueFrom:
@@ -182,16 +205,6 @@ qbittorrent:
         subPath: downloads
       - name: media
         mountPath: /media
-  # Ottimizzazione I/O interna per bypassare la Page Cache dell'host Linux
-  qbittorrentConf:
-    enabled: true
-    entries:
-      BitTorrent:
-        Session\BTProtocol: "Both"
-        Session\DiskIOType: "Posix"
-        Session\DiskIOReadMode: "DisableOSCache"
-        Session\DiskIOWriteMode: "DisableOSCache"
-        Session\MaxActiveCheckingTorrents: "1"
 
 
 flaresolverr:

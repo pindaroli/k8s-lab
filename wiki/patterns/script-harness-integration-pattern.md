@@ -26,6 +26,7 @@ in_use_by:
       - "scripts/infrastructure/lab_mode_eco.sh"
       - "scripts/infrastructure/lab_mode_off.sh"
       - "scripts/servarr/audit_movie_duplicates.sh"
+      - "scripts/servarr/rollout_qbt_bundle.sh"
       - "scripts/antigravity/clean_conversations.sh"
       - "scripts/servarr/cleanup_torrents.sh"
       - "scripts/truenas/collect_truenas_diag.py"

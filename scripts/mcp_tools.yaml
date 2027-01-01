@@ -466,6 +466,68 @@ tools:
       properties: {}
       required: []
 
+  - name: "rollout_qbt_bundle"
+    description: "Gestione e rollout dichiarativo dell'immagine init qbt-config-bundle tra qb-fw (VM 101) e servarr-qbittorrent (K8s) con pre-check GHCR OCI v2, default read-only e proiezione init.env da SOPS"
+    type: "bash"
+    path: "scripts/servarr/rollout_qbt_bundle.sh"
+    profiles: ["mac_local"]
+    read_only: false
+    async_capable: false
+    executionType: "direct"
+    taskOptions:
+      supported: false
+      defaultMode: "sync"
+      asyncTriggerThresholdSeconds: 0
+      maxTtlSeconds: 3600
+    timeout_seconds: 300
+    parameters:
+      type: object
+      properties:
+        status:
+          type: boolean
+          description: "Mostra lo stato read-only allineato tra VERSION, GHCR, qb-fw e servarr-qbittorrent"
+          default: true
+        sync_env:
+          type: boolean
+          description: "Proietta /opt/qb-fw/init.env (0600) da SOPS via SSH stdin su VM 101"
+          default: false
+        mode:
+          type: string
+          description: "Modalita rollout guidato (canary)"
+          enum: ["canary"]
+        target:
+          type: string
+          description: "Rollout singolo verso qb-fw oppure qb"
+          enum: ["qb-fw", "qb"]
+        tag:
+          type: string
+          description: "Tag SemVer su GHCR da verificare e promuovere"
+        assume_yes:
+          type: boolean
+          description: "Conferma automatica della promozione dopo canary OK"
+          default: false
+      required: []
+    cli_mapping:
+      args:
+        - flag: "--status"
+          bind: "status"
+          type: "boolean_flag"
+        - flag: "--sync-env"
+          bind: "sync_env"
+          type: "boolean_flag"
+        - flag: "--mode"
+          bind: "mode"
+          type: "option"
+        - flag: "--target"
+          bind: "target"
+          type: "option"
+        - flag: "--tag"
+          bind: "tag"
+          type: "option"
+        - flag: "--yes"
+          bind: "assume_yes"
+          type: "boolean_flag"
+
   # ============================================================================
   # MONITORING H24 (CT 103 pve-fw — vmauth RO)
   # ============================================================================
@@ -804,6 +866,43 @@ go_menus:
             prompt: "Generare anche report HTML (--html)?"
             default: false
             flag: "--html"
+
+  "scripts/servarr/rollout_qbt_bundle.sh":
+    title: "Rollout qbt-config-bundle (qb-fw & servarr-qbittorrent)"
+    items:
+      - label: "Status (read-only)"
+        description: "Confronta VERSION, GHCR, qb-fw e servarr-qbittorrent"
+        args: ["--status"]
+      - label: "Rollout Canary (qb-fw poi qb)"
+        args: ["--mode", "canary"]
+        confirm_before_run: "Confermi rollout canary di qbt-config-bundle (ferma qb-fw prima di init)?"
+        prompts:
+          - name: tag
+            type: text
+            prompt: "Tag SemVer (vuoto = docker/qbt-config-bundle/VERSION):"
+            flag: "--tag"
+            optional: true
+      - label: "Rollout solo qb-fw (VM 101)"
+        args: ["--target", "qb-fw"]
+        confirm_before_run: "Confermi rollout su qb-fw (stop qb-fw -> qb-fw-init -> start)?"
+        prompts:
+          - name: tag
+            type: text
+            prompt: "Tag SemVer (vuoto = docker/qbt-config-bundle/VERSION):"
+            flag: "--tag"
+            optional: true
+      - label: "Rollout solo servarr-qbittorrent (K8s)"
+        args: ["--target", "qb"]
+        confirm_before_run: "Confermi helm upgrade servarr per aggiornare qbt-config-bundle?"
+        prompts:
+          - name: tag
+            type: text
+            prompt: "Tag SemVer (vuoto = docker/qbt-config-bundle/VERSION):"
+            flag: "--tag"
+            optional: true
+      - label: "Sincronizza /opt/qb-fw/init.env (--sync-env)"
+        args: ["--sync-env"]
+        confirm_before_run: "Confermi proiezione /opt/qb-fw/init.env (0600) da SOPS su VM 101?"
 
   "scripts/servarr/fix_movie_posters.sh":
     title: "Bonifica Locandine Jellyfin"

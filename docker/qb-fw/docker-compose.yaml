@@ -1,9 +1,25 @@
 services:
+  qb-fw-init:
+    image: ghcr.io/pindaroli/qbt-config-bundle:1.0.0
+    container_name: qb-fw-init
+    restart: "no"
+    environment:
+      - QBT_PROFILE=qb-fw
+      - QBT_UID=1000
+      - QBT_GID=1000
+    env_file:
+      - /opt/qb-fw/init.env
+    volumes:
+      - /opt/qb-fw/config:/config
+
   qb-fw:
     image: lscr.io/linuxserver/qbittorrent:5.3.1_v2.1.3-ls495
     container_name: qb-fw
     restart: unless-stopped
     mem_limit: 1024m
+    depends_on:
+      qb-fw-init:
+        condition: service_completed_successfully
     environment:
       - PUID=1000
       - PGID=1000
