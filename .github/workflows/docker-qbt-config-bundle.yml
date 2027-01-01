@@ -31,9 +31,6 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Run Unit Tests
-        run: python3 -m unittest discover -s docker/qbt-config-bundle/tests -v
-
       - name: Blocking Anti-Secrets and Anti-PII Audit
         run: |
           python3 - <<'EOF'
@@ -87,6 +84,11 @@ jobs:
 
           print(f"AUDIT PASS: engines={len(py_files)}py + {non_py}, zero secrets/PII")
           EOF
+
+      - name: Run Unit Tests
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 -m unittest discover -s docker/qbt-config-bundle/tests -v
 
   build-and-push:
     name: Build & Push qbt-config-bundle to GHCR
