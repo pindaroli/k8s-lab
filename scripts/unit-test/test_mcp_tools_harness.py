@@ -63,9 +63,9 @@ class TestRealCatalog(unittest.TestCase):
         errors = validate_catalog(REAL_CATALOG, REAL_SCHEMA, REPO_ROOT)
         self.assertEqual(errors, [], f"Unexpected validation errors: {errors}")
 
-    def test_real_catalog_has_22_tools(self) -> None:
+    def test_real_catalog_has_23_tools(self) -> None:
         data = load_raw_catalog(REAL_CATALOG)
-        self.assertEqual(len(data["tools"]), 22)
+        self.assertEqual(len(data["tools"]), 23)
 
     def test_ro_profile_exposes_only_expected_tools(self) -> None:
         tools = load_tools_catalog(REAL_CATALOG, "ro")
