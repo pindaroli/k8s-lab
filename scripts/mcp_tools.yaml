@@ -509,3 +509,373 @@ tools:
       type: object
       properties: {}
       required: []
+
+go_menus:
+  # ==========================================================================
+  # Gruppo 1 — Menu statici esistenti (6 script)
+  # ==========================================================================
+  "scripts/ragflow/ragflow-ctl.sh":
+    title: "RAGFlow On-Demand Controller"
+    items:
+      - label: "Status"
+        description: "Stato cluster, pod e sync ragflow_ro"
+        args: ["status"]
+      - label: "Avvia (up)"
+        args: ["up"]
+      - label: "Sync & Spegni (down)"
+        args: ["down"]
+      - label: "Solo Sync (sync)"
+        args: ["sync"]
+      - label: "Opzioni avanzate..."
+        submenu:
+          title: "RAGFlow — Opzioni Avanzate"
+          items:
+            - label: "Avvia e apri browser (up --open)"
+              args: ["up", "--open"]
+            - label: "Spegni forzato (down --force)"
+              args: ["down", "--force"]
+              confirm_before_run: "Confermi lo spegnimento forzato di RAGFlow?"
+            - label: "Spegni senza sync (down --no-sync)"
+              args: ["down", "--no-sync"]
+              confirm_before_run: "Confermi lo spegnimento di RAGFlow SENZA sincronizzare?"
+
+  "scripts/benchmarks/strata-tune.sh":
+    title: "Strata Tune Wrapper"
+    items:
+      - label: "Mac Studio (Metal)"
+        submenu:
+          title: "Strata Tune — mac-studio"
+          items:
+            - label: "Plan (sola lettura)"
+              args: ["--node", "mac-studio", "--action", "plan"]
+            - label: "Report (ultimo report)"
+              args: ["--node", "mac-studio", "--action", "report"]
+            - label: "Auto (sweep ~20 min)"
+              args: ["--node", "mac-studio", "--action", "auto"]
+              confirm_before_run: "Sweep intensivo GPU (~20 min) su mac-studio. Confermi?"
+            - label: "Apply (applica raccomandazione)"
+              args: ["--node", "mac-studio", "--action", "apply"]
+              confirm_before_run: "Confermi apply della configurazione Strata su mac-studio?"
+            - label: "Rollback (ripristina precedente)"
+              args: ["--node", "mac-studio", "--action", "rollback"]
+              confirm_before_run: "Confermi rollback della configurazione Strata su mac-studio?"
+      - label: "PVE3 lxc-strata (ROCm HIP)"
+        submenu:
+          title: "Strata Tune — lxc-strata"
+          items:
+            - label: "Plan (sola lettura)"
+              args: ["--node", "lxc-strata", "--action", "plan"]
+            - label: "Report (ultimo report)"
+              args: ["--node", "lxc-strata", "--action", "report"]
+            - label: "Auto (sweep ~20 min)"
+              args: ["--node", "lxc-strata", "--action", "auto"]
+              confirm_before_run: "Sweep intensivo GPU (~20 min) su lxc-strata. Confermi?"
+            - label: "Apply (applica raccomandazione)"
+              args: ["--node", "lxc-strata", "--action", "apply"]
+              confirm_before_run: "Confermi apply della configurazione Strata su lxc-strata?"
+            - label: "Rollback (ripristina precedente)"
+              args: ["--node", "lxc-strata", "--action", "rollback"]
+              confirm_before_run: "Confermi rollback della configurazione Strata su lxc-strata?"
+      - label: "Documentazione (--doc)"
+        args: ["--doc"]
+
+  "scripts/benchmarks/strata-bench-run.sh":
+    title: "Strata Benchmark Runner"
+    items:
+      - label: "Mac Studio (Metal)"
+        description: "127.0.0.1:8080"
+        args: ["--node", "mac-studio"]
+        prompts:
+          - name: suite
+            type: choice
+            prompt: "Suite benchmark:"
+            choices: ["serving-smoke", "standard-v1"]
+            default: "serving-smoke"
+            flag: "--suite"
+          - name: concurrency
+            type: int
+            prompt: "Concurrency:"
+            default: "1"
+            flag: "--concurrency"
+          - name: repeat
+            type: int
+            prompt: "Repeat:"
+            default: "1"
+            flag: "--repeat"
+          - name: condition
+            type: text
+            prompt: "Condition label:"
+            default: "baseline"
+            flag: "--condition"
+      - label: "PVE3 lxc-strata (ROCm HIP)"
+        description: "10.10.20.33:8080 via SSH"
+        args: ["--node", "lxc-strata"]
+        prompts:
+          - name: suite
+            type: choice
+            prompt: "Suite benchmark:"
+            choices: ["serving-smoke", "standard-v1"]
+            default: "serving-smoke"
+            flag: "--suite"
+          - name: concurrency
+            type: int
+            prompt: "Concurrency:"
+            default: "1"
+            flag: "--concurrency"
+          - name: repeat
+            type: int
+            prompt: "Repeat:"
+            default: "1"
+            flag: "--repeat"
+          - name: condition
+            type: text
+            prompt: "Condition label:"
+            default: "baseline"
+            flag: "--condition"
+      - label: "Documentazione (--doc)"
+        args: ["--doc"]
+
+  "scripts/strata-mac/strata-mac-monitor.sh":
+    title: "Strata Monitor"
+    items:
+      - label: "Mac Studio"
+        description: "127.0.0.1:8080"
+        args: ["--node", "mac-studio"]
+      - label: "PVE3 CT 300 lxc-strata"
+        description: "10.10.20.33:8080 via tunnel SSH :18080"
+        args: ["--node", "lxc-strata"]
+
+  "scripts/infrastructure/lab_mode_status.sh":
+    title: "Diagnostica Stato Homelab"
+    items:
+      - label: "Status standard"
+        description: "Riepilogo FULL / ECO / OFF"
+        args: []
+      - label: "Status verbose"
+        description: "Dettaglio di tutti i controlli"
+        args: ["--verbose"]
+      - label: "Output raw"
+        description: "Solo parola di stato"
+        args: ["--raw"]
+
+  "scripts/strata-mac/strata-mac-pause-for-gui.sh":
+    title: "Strata Mac — Sospendi launchd"
+    items:
+      - label: "Sospendi e chiedi avvio Strata.app"
+        args: []
+      - label: "Solo sospendi (--no-gui)"
+        args: ["--no-gui"]
+
+  # ==========================================================================
+  # Gruppo 3 — Script CLI multi-flag (13 script)
+  # ==========================================================================
+  "scripts/network/wake_node.sh":
+    title: "Wake-on-LAN Homelab (VLAN 99 OOB)"
+    items:
+      - label: "Elenca nodi WoL (--list)"
+        args: ["--list"]
+      - label: "Sveglia nodo..."
+        args: ["{{ node }}"]
+        prompts:
+          - name: node
+            type: choice
+            prompt: "Seleziona nodo da svegliare:"
+            choices: ["pve1", "pve2", "truenas", "all"]
+          - name: dry_run
+            type: confirm
+            prompt: "Eseguire in modalità simulazione (--dry-run)?"
+            default: true
+            flag: "--dry-run"
+
+  "scripts/truenas/diag-ro/provision_diag_ro.sh":
+    title: "TrueNAS diag-ro Provisioning"
+    items:
+      - label: "Verifica drift (--check)"
+        args: ["--check"]
+      - label: "Applica provisioning (--apply)"
+        args: ["--apply"]
+        confirm_before_run: "Confermi provisioning identità diag-ro su TrueNAS?"
+      - label: "Rimuovi identità (--remove)"
+        args: ["--remove"]
+        confirm_before_run: "ATTENZIONE: confermi rimozione identità diag-ro su TrueNAS?"
+
+  "scripts/truenas/collect_truenas_diag.sh":
+    title: "Diagnostica Read-Only TrueNAS"
+    items:
+      - label: "Via homelab-executor RO (default)"
+        description: "HTTPS TLS executor-internal"
+        args: []
+      - label: "Locale su Mac (--local)"
+        description: "Esegue collect_truenas_diag.py --stateless --no-notify"
+        args: ["--local"]
+
+  "scripts/infrastructure/sync_homepage_mode.sh":
+    title: "Sync Dashboard Homepage K8s"
+    items:
+      - label: "Modalità FULL (--mode full)"
+        args: ["--mode", "full"]
+      - label: "Modalità ECO (--mode eco)"
+        args: ["--mode", "eco"]
+      - label: "Modalità OFF (--mode off)"
+        args: ["--mode", "off"]
+
+  "scripts/hermes/deploy-telegram-ro.sh":
+    title: "Hermes telegram-ro GitOps Deploy"
+    items:
+      - label: "Drift check (--check)"
+        args: ["--check"]
+      - label: "Applica deploy (--apply)"
+        args: ["--apply"]
+        confirm_before_run: "Confermi deploy profilo telegram-ro su mcp-host?"
+
+  "scripts/mcp/project_executor_secrets.sh":
+    title: "Proiezione Segreti homelab-executor"
+    items:
+      - label: "Verifica profilo ro (--profile ro --check)"
+        args: ["--profile", "ro", "--check"]
+      - label: "Applica profilo ro (--profile ro --apply)"
+        args: ["--profile", "ro", "--apply"]
+        confirm_before_run: "Confermi scrittura segreti profilo ro su mcp-host?"
+
+  "scripts/infrastructure/update_homelab_executor.sh":
+    title: "Rollout homelab-executor su mcp-host"
+    items:
+      - label: "Rollout standard (con drain check)"
+        args: []
+        confirm_before_run: "Confermi rollout di homelab-executor su mcp-host?"
+      - label: "Rollout forzato (--force)"
+        args: ["--force"]
+        confirm_before_run: "ATTENZIONE: rollout forzato senza attendere active_jobs=0. Confermi?"
+
+  "scripts/infrastructure/check_proxmox_smart.sh":
+    title: "Audit SMART Dischi Proxmox"
+    items:
+      - label: "Audit completo (tutti i nodi)"
+        args: []
+      - label: "Audit verbose (-v)"
+        args: ["--verbose"]
+      - label: "Solo syntax check (--check)"
+        args: ["--check"]
+      - label: "Ultimo report (--report)"
+        args: ["--report"]
+
+  "scripts/docker/check_docker_updates.sh":
+    title: "Controllo Aggiornamenti Docker (OCI V2)"
+    items:
+      - label: "Tutti i container running (default)"
+        args: []
+      - label: "Tutti (running + compose, --all)"
+        args: ["--all"]
+      - label: "Output JSON (--json)"
+        args: ["--json"]
+      - label: "Filtra per target..."
+        args: []
+        prompts:
+          - name: target
+            type: choice
+            prompt: "Stack target:"
+            choices: ["all", "truenas", "mcp-host", "orbstack"]
+            flag: "--target"
+          - name: all_mode
+            type: confirm
+            prompt: "Includere servizi compose (--all)?"
+            default: false
+            flag: "--all"
+
+  "scripts/ragflow/ingestion_stats.sh":
+    title: "Statistiche Ingestion RAGFlow"
+    items:
+      - label: "Report CLI (tutti i dataset)"
+        args: []
+      - label: "Report HTML (--html)"
+        args: ["--html"]
+      - label: "Output JSON (--json)"
+        args: ["--json"]
+      - label: "Filtra dataset (--dataset)"
+        args: []
+        prompts:
+          - name: dataset
+            type: text
+            prompt: "Nome dataset:"
+            flag: "--dataset"
+            optional: true
+          - name: html
+            type: confirm
+            prompt: "Generare anche report HTML (--html)?"
+            default: false
+            flag: "--html"
+
+  "scripts/servarr/fix_movie_posters.sh":
+    title: "Bonifica Locandine Jellyfin"
+    items:
+      - label: "Dry-run (simulazione)"
+        args: ["--dry-run"]
+      - label: "Filtra titolo (dry-run)"
+        args: ["--dry-run"]
+        prompts:
+          - name: filter
+            type: text
+            prompt: "Testo filtro nome cartella film:"
+            flag: "--filter"
+      - label: "Applica modifiche reali (--apply)"
+        args: ["--apply"]
+        confirm_before_run: "ATTENZIONE: modifica artwork reali su TrueNAS. Confermi --apply?"
+
+  "scripts/servarr/trigger_normalization.sh":
+    title: "Innesco Normalizzazione webhook-normalizer"
+    items:
+      - label: "Normalizza file/cartella..."
+        args: ["{{ target }}"]
+        prompts:
+          - name: target
+            type: text
+            prompt: "Percorso o nome cartella film:"
+          - name: tail_logs
+            type: confirm
+            prompt: "Seguire log in streaming (--tail-logs)?"
+            default: true
+            flag: "--tail-logs"
+
+  "scripts/benchmarks/run_promptfoo_ocr.sh":
+    title: "Promptfoo OCR Benchmark Runner"
+    items:
+      - label: "Dry-run configurato"
+        args: ["--dry-run"]
+        prompts:
+          - name: node
+            type: text
+            prompt: "Nodo (es. lxc-strata, mac-local):"
+            flag: "--node"
+            optional: true
+          - name: backend
+            type: text
+            prompt: "URL backend OpenAI-compatibile (opzionale):"
+            flag: "--backend"
+            optional: true
+          - name: all_models
+            type: confirm
+            prompt: "Mostrare tutti i modelli (--all-models)?"
+            default: false
+            flag: "--all-models"
+      - label: "Esegui eval (guidato)"
+        args: []
+        prompts:
+          - name: node
+            type: text
+            prompt: "Nodo (es. lxc-strata, mac-local):"
+            flag: "--node"
+            optional: true
+          - name: backend
+            type: text
+            prompt: "URL backend OpenAI-compatibile (opzionale):"
+            flag: "--backend"
+            optional: true
+          - name: all_models
+            type: confirm
+            prompt: "Mostrare tutti i modelli (--all-models)?"
+            default: false
+            flag: "--all-models"
+      - label: "Apri Web Dashboard (view)"
+        args: ["view"]
+      - label: "Documentazione (--doc)"
+        args: ["--doc"]

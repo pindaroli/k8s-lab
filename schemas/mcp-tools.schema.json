@@ -158,6 +158,126 @@
           }
         }
       }
+    },
+    "go_menus": {
+      "type": "object",
+      "description": "Configurazione dichiarativa opzionale dei menu e sottomenu interattivi del launcher ./go",
+      "additionalProperties": {
+        "$ref": "#/$defs/menuNode"
+      }
+    }
+  },
+  "$defs": {
+    "menuNode": {
+      "type": "object",
+      "required": ["title", "items"],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/menuItem"
+          }
+        }
+      }
+    },
+    "menuPrompt": {
+      "type": "object",
+      "required": ["name", "type", "prompt"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-zA-Z_][a-zA-Z0-9_]*$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["text", "int", "choice", "confirm"]
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1
+        },
+        "default": {},
+        "choices": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "flag": {
+          "type": "string",
+          "minLength": 1
+        },
+        "optional": {
+          "type": "boolean"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "type": { "const": "choice" } }
+          },
+          "then": {
+            "required": ["choices"]
+          }
+        }
+      ]
+    },
+    "menuItem": {
+      "type": "object",
+      "required": ["label"],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "submenu": {
+          "$ref": "#/$defs/menuNode"
+        },
+        "prompts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/menuPrompt"
+          }
+        },
+        "confirm_before_run": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "oneOf": [
+        {
+          "required": ["args"],
+          "not": { "required": ["submenu"] }
+        },
+        {
+          "required": ["submenu"],
+          "not": {
+            "anyOf": [
+              { "required": ["args"] },
+              { "required": ["prompts"] },
+              { "required": ["confirm_before_run"] }
+            ]
+          }
+        }
+      ]
     }
   }
 }

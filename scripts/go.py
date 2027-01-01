@@ -12,14 +12,24 @@ import platform
 import re
 import subprocess
 import sys
+from pathlib import Path
 
-# Aggiungi scripts/ al path per poter importare utils.common
+# Aggiungi scripts/ al path per poter importare utils.common e utils.menu
 _base = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, _base)
 from utils.common import Colors
+from utils.menu import (
+    BackToMenu,
+    choose,
+    load_go_menus,
+    run_declarative_menu,
+    wait_return_or_exit,
+)
 
-# Determina la cartella degli script basandosi sulla posizione di questo file
+# Determina la cartella degli script e la root del repository
 SCRIPT_DIR = _base
+REPO_ROOT = Path(SCRIPT_DIR).parent
+CATALOG_PATH = REPO_ROOT / "scripts" / "mcp_tools.yaml"
 
 _REQUIRES_RE = re.compile(r"^#\s*@requires:\s*([a-zA-Z0-9_-]+)\s*$", re.IGNORECASE)
 
@@ -97,9 +107,10 @@ def get_script_description(filepath):
     return desc
 
 
-def print_menu(scripts):
+def print_menu(scripts, go_menus=None):
     """Stampa il menu ad albero raggruppato per sottocartella."""
-    print(f"\n{Colors.HEADER}{Colors.BOLD}🚀 HOMELAB SCRIPT LAUNCHER 🚀{Colors.ENDC}")
+    go_menus = go_menus or {}
+    print(f"\n{Colors.HEADER}{Colors.BOLD}HOMELAB SCRIPT LAUNCHER{Colors.ENDC}")
     print(f"[{SCRIPT_DIR}]\n")
 
     current_dir = None
@@ -118,9 +129,50 @@ def print_menu(scripts):
             print(f"\n{Colors.HEADER}📁 {display_dir}/{Colors.ENDC}")
 
         indent = "  " if current_dir else ""
-        print(f"{indent}{Colors.OKGREEN}[{idx:2d}]{Colors.ENDC} {Colors.OKCYAN}{file_name:<30}{Colors.ENDC} - {s['desc']}")
+        badge = f"{Colors.OKGREEN}▸{Colors.ENDC} " if s['repo_rel'] in go_menus else "  "
+        print(f"{indent}{Colors.OKGREEN}[{idx:2d}]{Colors.ENDC} {badge}{Colors.OKCYAN}{file_name:<30}{Colors.ENDC} - {s['desc']}")
 
     print(f"\n{Colors.WARNING}[ 0]{Colors.ENDC} {Colors.BOLD}Esci{Colors.ENDC}")
+
+
+def _build_env():
+    """Prepara l'ambiente di esecuzione con PATH robusto e PYTHONPATH su scripts/."""
+    env = os.environ.copy()
+    common_paths = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
+    current_path = env.get("PATH", "")
+    parts = [p for p in current_path.split(os.pathsep) if p]
+    for p in reversed(common_paths):
+        if p not in parts:
+            parts.insert(0, p)
+    env["PATH"] = os.pathsep.join(parts)
+    env["PYTHONPATH"] = f"{SCRIPT_DIR}:{env.get('PYTHONPATH', '')}".strip(':')
+
+    for var in ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"]:
+        env.pop(var, None)
+    return env
+
+
+def _execute_script(choice_idx, selected, extra_args, env):
+    """Esegue lo script selezionato e restituisce il returncode."""
+    args_str = " ".join(extra_args)
+    suffix = f" {args_str}" if args_str else ""
+    print(f"\n{Colors.BOLD}Eseguo [{choice_idx}]: {selected['name']}{suffix}...{Colors.ENDC}")
+    print("-" * 50)
+    rc = 0
+    try:
+        if selected['path'].endswith('.py'):
+            cmd = [sys.executable, selected['path']] + extra_args
+        else:
+            cmd = [selected['path']] + extra_args
+        rc = subprocess.call(cmd, env=env)
+    except KeyboardInterrupt:
+        print(f"\n{Colors.WARNING}Esecuzione di {selected['name']} interrotta dall'utente.{Colors.ENDC}")
+        rc = 130
+    except Exception as e:
+        print(f"\n{Colors.WARNING}Errore nell'esecuzione: {e}{Colors.ENDC}")
+        rc = 1
+    print("-" * 50)
+    return rc
 
 
 def main():
@@ -142,85 +194,96 @@ def main():
                     if not is_compatible_platform(full_path):
                         continue
                     rel_path = os.path.relpath(full_path, SCRIPT_DIR)
+                    repo_rel = os.path.relpath(full_path, str(REPO_ROOT)).replace(os.sep, "/")
                     scripts.append({
                         'name': rel_path,
+                        'repo_rel': repo_rel,
                         'path': full_path,
-                        'desc': get_script_description(full_path)
+                        'desc': get_script_description(full_path),
                     })
 
     # Ordina gli script in base al percorso relativo
     scripts.sort(key=lambda x: x['name'])
 
+    # Carica eventuali submenu dichiarativi da scripts/mcp_tools.yaml
+    try:
+        go_menus = load_go_menus(CATALOG_PATH)
+    except Exception:
+        go_menus = {}
+
     # Modalità non-interattiva --list
     if len(sys.argv) > 1 and sys.argv[1] == "--list":
-        print_menu(scripts)
+        print_menu(scripts, go_menus)
         sys.exit(0)
 
-    choice_idx = None
-    extra_args = []
+    env = _build_env()
 
-    # Controllo se è stato passato un numero come argomento da CLI (es. ./go 5)
+    # Modalità CLI con numero: ./go <N> [args...]
     if len(sys.argv) > 1 and sys.argv[1].isdigit():
         choice_idx = int(sys.argv[1])
         extra_args = sys.argv[2:]
-    else:
-        print_menu(scripts)
+        if choice_idx == 0:
+            print("Uscita.")
+            sys.exit(0)
+        if not (1 <= choice_idx <= len(scripts)):
+            print(f"{Colors.WARNING}Scelta non valida: {choice_idx}. Inserisci un numero tra 1 e {len(scripts)}.{Colors.ENDC}")
+            sys.exit(1)
 
+        selected = scripts[choice_idx - 1]
+        # Pass-through diretto se ci sono extra args o terminale non interattivo
+        if extra_args or not sys.stdin.isatty():
+            rc = _execute_script(choice_idx, selected, extra_args, env)
+            print(f"{Colors.BOLD}Esecuzione terminata.{Colors.ENDC}")
+            sys.exit(rc)
+
+        # ./go <N> interattivo senza extra args: entra nel submenu (se presente) o esegue
+        pending_idx = choice_idx
+    else:
         if not sys.stdin.isatty():
+            print_menu(scripts, go_menus)
             print(f"\n{Colors.FAIL}ATTENZIONE: Il terminale attuale non è interattivo.{Colors.ENDC}")
             print("Esegui lo script direttamente in un terminale reale usando: ./go o ./go <numero>")
             sys.exit(1)
+        pending_idx = None
 
-        # Chiedi Input interattivo
-        try:
-            choice = input(f"\n{Colors.HEADER}Seleziona lo script da lanciare [0-{len(scripts)}]: {Colors.ENDC}")
-            choice_idx = int(choice.strip())
-        except (ValueError, EOFError):
-            print("\nInput non valido o terminale non interattivo. Uscita.")
-            sys.exit(1)
-        except KeyboardInterrupt:
-            print("\nUscita.")
-            sys.exit(0)
+    # Prepara le righe per il selettore principale navigabile
+    max_name_len = max((len(s['name']) for s in scripts), default=20)
+    options = []
+    for idx, s in enumerate(scripts, start=1):
+        badge = "[▸]" if s['repo_rel'] in go_menus else "   "
+        options.append(f"[{idx:2d}] {badge} {s['name']:<{max_name_len}} — {s['desc']}")
 
-    if choice_idx == 0:
-        print("Uscita.")
-        sys.exit(0)
+    # Loop interattivo principale (Esc risale sempre di 1 livello; da root esce)
+    while True:
+        if pending_idx is not None:
+            choice_idx = pending_idx
+            pending_idx = None
+        else:
+            try:
+                sel_pos = choose(
+                    "HOMELAB SCRIPT LAUNCHER (↑/↓ muovi, digita per filtrare, Enter apre, Esc esci)",
+                    options,
+                    searchable=True,
+                )
+            except (BackToMenu, KeyboardInterrupt):
+                print("Uscita.")
+                sys.exit(0)
+            choice_idx = sel_pos + 1
 
-    if choice_idx is not None and 1 <= choice_idx <= len(scripts):
         selected = scripts[choice_idx - 1]
-        print(f"\n{Colors.BOLD}Eseguo [{choice_idx}]: {selected['name']}...{Colors.ENDC}")
-        print("-" * 50)
+        menu_def = go_menus.get(selected['repo_rel'])
+        if menu_def:
+            try:
+                run_args = run_declarative_menu(menu_def)
+            except (BackToMenu, KeyboardInterrupt):
+                continue
+        else:
+            run_args = []
 
-        # Prepara l'ambiente con PATH robusto
-        env = os.environ.copy()
-        common_paths = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
-        current_path = env.get("PATH", "")
-        for p in common_paths:
-            if p not in current_path:
-                current_path = f"{p}:{current_path}"
-        env["PATH"] = current_path
-        env["PYTHONPATH"] = f"{SCRIPT_DIR}:{env.get('PYTHONPATH', '')}".strip(':')
-
-        for var in ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"]:
-            if var in env:
-                del env[var]
-
-        # Esegui script
-        try:
-            if selected['path'].endswith('.py'):
-                cmd = [sys.executable, selected['path']] + extra_args
-            else:
-                cmd = [selected['path']] + extra_args
-            subprocess.call(cmd, env=env)
-        except KeyboardInterrupt:
-            print(f"\n{Colors.WARNING}Esecuzione di {selected['name']} interrotta dall'utente.{Colors.ENDC}")
-        except Exception as e:
-            print(f"\n{Colors.WARNING}Errore nell'esecuzione: {e}{Colors.ENDC}")
-
-        print("-" * 50)
-        print(f"{Colors.BOLD}Esecuzione terminata.{Colors.ENDC}")
-    else:
-        print(f"{Colors.WARNING}Scelta non valida: {choice_idx}. Inserisci un numero tra 1 e {len(scripts)}.{Colors.ENDC}")
+        _execute_script(choice_idx, selected, run_args, env)
+        if not wait_return_or_exit():
+            print("Uscita.")
+            sys.exit(0)
 
 
 if __name__ == "__main__":

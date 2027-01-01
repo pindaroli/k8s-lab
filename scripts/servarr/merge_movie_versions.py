@@ -21,6 +21,17 @@ import urllib.error
 from pathlib import Path
 from collections import defaultdict
 
+_SCRIPTS_PARENT = os.path.abspath(os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
+if _SCRIPTS_PARENT not in sys.path:
+    sys.path.insert(0, _SCRIPTS_PARENT)
+os.environ["PATH"] = f"/opt/homebrew/bin:/usr/local/bin:{os.environ.get('PATH', '')}"
+try:
+    from utils.menu import BackToMenu, choose_multi as menu_choose_multi, confirm as menu_confirm
+except ImportError:
+    BackToMenu = KeyboardInterrupt  # type: ignore[misc,assignment]
+    menu_choose_multi = None  # type: ignore[assignment]
+    menu_confirm = None  # type: ignore[assignment]
+
 MEDIA_DIR = os.environ.get("MEDIA_DIR", "/mnt/oliraid/arrdata/media/movies")
 JELLYFIN_URL = os.environ.get("JELLYFIN_URL", "http://10.10.20.50:8096")
 JELLYFIN_TOKEN = os.environ.get("JELLYFIN_TOKEN", "7c80240c7a9b4326a8690ce140265a14")
@@ -509,11 +520,22 @@ def main():
     else:
         if sys.stdin.isatty():
             try:
-                print("------------------------------------------------------------------")
-                prompt_text = f"👉 Inserisci i numeri dei film da unificare (es. '1, 3-4', 'all', 'q' per uscire): "
-                user_input = input(prompt_text)
-                selected_indices = parse_selection(user_input, total_candidates)
-            except (KeyboardInterrupt, EOFError):
+                if menu_choose_multi is not None:
+                    labels = [
+                        f"[{i:2d}] {p['movie_name']} ({len(p['items'])} versioni)"
+                        for i, p in enumerate(plans, 1)
+                    ]
+                    picked = menu_choose_multi(
+                        "Seleziona i film da unificare (Spazio seleziona, Enter conferma, Esc annulla)",
+                        labels,
+                    )
+                    selected_indices = {i + 1 for i in picked}
+                else:
+                    print("------------------------------------------------------------------")
+                    prompt_text = f"👉 Inserisci i numeri dei film da unificare (es. '1, 3-4', 'all', 'q' per uscire): "
+                    user_input = input(prompt_text)
+                    selected_indices = parse_selection(user_input, total_candidates)
+            except (BackToMenu, KeyboardInterrupt, EOFError):
                 print("\nOperazione annullata.")
                 sys.exit(0)
         else:
@@ -550,10 +572,16 @@ def main():
         execute_now = True
     elif sys.stdin.isatty() and not args.dry_run:
         try:
-            confirm = input(f"\n🚀 Vuoi procedere con l'unificazione reale di questi {len(selected_plans)} film? [s/N]: ")
-            if confirm.strip().lower() in ['s', 'si', 'y', 'yes']:
-                execute_now = True
-        except (KeyboardInterrupt, EOFError):
+            if menu_confirm is not None:
+                execute_now = menu_confirm(
+                    f"Procedere con l'unificazione reale di questi {len(selected_plans)} film?",
+                    default=False,
+                )
+            else:
+                confirm = input(f"\n🚀 Vuoi procedere con l'unificazione reale di questi {len(selected_plans)} film? [s/N]: ")
+                if confirm.strip().lower() in ['s', 'si', 'y', 'yes']:
+                    execute_now = True
+        except (BackToMenu, KeyboardInterrupt, EOFError):
             execute_now = False
 
     if not execute_now:

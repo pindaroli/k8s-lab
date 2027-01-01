@@ -41,19 +41,28 @@ if [[ -z "$BASELINE" || -z "$CANDIDATE" ]]; then
     exit 1
   fi
   echo "=== Strata Benchmark Compare ==="
-  for i in "${!runs[@]}"; do
-    echo "  $((i+1))) $(basename "${runs[$i]}")"
-  done
-  echo "  D) Mostra documentazione (--doc)"
-  read -r -p "Seleziona BASELINE [1]: " b_sel
-  b_sel="${b_sel:-1}"
-  if [[ "$b_sel" =~ ^[Dd]$ ]]; then show_doc; exit 0; fi
-  read -r -p "Seleziona CANDIDATE [2]: " c_sel
-  c_sel="${c_sel:-2}"
-  if [[ "$c_sel" =~ ^[Dd]$ ]]; then show_doc; exit 0; fi
-
-  BASELINE="${runs[$((b_sel-1))]}"
-  CANDIDATE="${runs[$((c_sel-1))]}"
+  export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+  SCRIPTS_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+  mapfile -t picked < <(
+    SCRIPTS_DIR="$SCRIPTS_DIR" REPORTS_BASE="$REPORTS_BASE" python3 - <<'PY'
+import os, sys
+from pathlib import Path
+sys.path.insert(0, os.environ["SCRIPTS_DIR"])
+from utils.menu import BackToMenu, choose
+base = Path(os.environ["REPORTS_BASE"])
+runs = sorted([p for p in base.iterdir() if p.is_dir()], reverse=True)
+labels = [p.name for p in runs]
+try:
+    b_idx = choose("Seleziona BASELINE (Esc per uscire)", labels, searchable=len(labels) > 10)
+    c_idx = choose("Seleziona CANDIDATE (Esc per uscire)", labels, searchable=len(labels) > 10)
+except BackToMenu:
+    sys.exit(130)
+print(str(runs[b_idx]))
+print(str(runs[c_idx]))
+PY
+  ) || exit 0
+  BASELINE="${picked[0]}"
+  CANDIDATE="${picked[1]}"
 fi
 
 echo "📊 Confronto:"

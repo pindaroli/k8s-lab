@@ -12,17 +12,21 @@ if [[ ${#profiles[@]} -eq 0 ]]; then
   exit 1
 fi
 
-for i in "${!profiles[@]}"; do
-  echo "  $((i+1))) ${profiles[$i]}"
-done
-
-read -r -p "Seleziona numero profilo: " sel
-if ! [[ "$sel" =~ ^[0-9]+$ ]] || (( sel < 1 || sel > ${#profiles[@]} )); then
-  echo "❌ Selezione non valida."
-  exit 1
-fi
-
-chosen="${profiles[$((sel-1))]}"
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+chosen="$(
+  SCRIPTS_DIR="$SCRIPTS_DIR" python3 - "${profiles[@]}" <<'PY'
+import os, sys
+sys.path.insert(0, os.environ["SCRIPTS_DIR"])
+from utils.menu import BackToMenu, choose
+opts = sys.argv[1:]
+try:
+    idx = choose("Seleziona profilo Strata (Esc per uscire)", opts)
+except BackToMenu:
+    sys.exit(130)
+print(opts[idx])
+PY
+)" || exit 0
 echo "🔄 Switch profilo a: ${chosen}"
 
 python3 -c '

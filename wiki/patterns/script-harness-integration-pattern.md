@@ -5,11 +5,13 @@ type: pattern
 status: active
 certified_for_ai: true
 created_at: 2026-12-28
-last_updated: 2026-12-28
+last_updated: 2027-01-01
 in_use_by:
   - project: "k8s-lab"
     paths:
       - "scripts/go.py"
+      - "scripts/utils/menu.py"
+      - "scripts/unit-test/test_go_menu_engine.py"
       - "scripts/mcp_tools.yaml"
       - "schemas/mcp-tools.schema.json"
       - "docker/homelab-executor/"
@@ -30,7 +32,6 @@ in_use_by:
       - "scripts/truenas/collect_truenas_diag.sh"
       - "scripts/truenas/diag-ro/provision_diag_ro.sh"
       - "scripts/ragflow/ragflow-ctl.sh"
-      - "scripts/ragflow/ragflow-sync.sh"
 tags:
   - "#pattern"
   - "#harness"
@@ -196,6 +197,16 @@ fi
 exec python3 "$SCRIPT_DIR/diag-ro/provision_diag_ro.py" "$@"
 ```
 
+### 3.3 Standard Menu & Submenu Interattivi (`go_menus:` + `scripts/utils/menu.py`)
+
+Ogni nuovo comando o modifica a un comando esistente in `./go` con scelte o flag multipli **DEVE** seguire uno dei due canali unificati:
+1. **Menu statico / parametrizzato**: dichiarare l'alberatura nella sezione top-level **`go_menus:`** di `scripts/mcp_tools.yaml` (validata da `schemas/mcp-tools.schema.json` e `scripts/mcp/validate_mcp_tools.py`; ignorata dal loader container `catalog.py`).
+   - Supporta `submenu` ricorsivi, `args`, `prompts` (`text`, `int`, `choice`, `confirm`) e `confirm_before_run` (sempre con `default=False` per azioni mutanti o distruttive).
+2. **Menu dinamico *data-driven***: importare le primitive condivise da **`scripts/utils/menu.py`** (`choose`, `choose_multi`, `ask`, `confirm`, `BackToMenu`), basate su `gum` (Homebrew) con fallback automatico `termios`/`tty`.
+   - Ogni script migrato deve risolvere autonomamente `scripts/` in `sys.path` e includere `/opt/homebrew/bin` nel `PATH` così da funzionare anche fuori da `./go`.
+
+> **Divieto esplicito**: è vietato introdurre nuovi menu ad hoc con `read -p` o `input()` grezzi per comandi esposti in `./go`.
+
 ---
 
 ## 4. Standard Catalogo Unificato (`scripts/mcp_tools.yaml`) & Modello Multi-Profilo
@@ -248,8 +259,9 @@ exec python3 "$SCRIPT_DIR/diag-ro/provision_diag_ro.py" "$@"
 ### Nuovo script operativo / wrapper `./go`
 - [ ] Creare lo script in `scripts/<area>/`.
 - [ ] Se lanciabile da Mac via `./go`: creare wrapper `.sh` eseguibile (`chmod +x`), descrizione sintetica in riga 2, eventuale `# @requires: darwin|linux`, CWD independence e default sicuro read-only.
+- [ ] Se ha scelte o flag multipli: dichiarare la voce in `go_menus:` dentro `scripts/mcp_tools.yaml` (se statico/parametrizzato) oppure usare `scripts/utils/menu.py` (se dinamico *data-driven*). Niente menu ad hoc con `read -p`/`input()`.
 - [ ] Se *target-only*: non aggiungere wrapper in `./go`.
-- [ ] Verificare che `./go` lo elenchi correttamente con descrizione leggibile.
+- [ ] Verificare che `./go --list` lo elenchi correttamente e che `scripts/mcp/validate_mcp_tools.py` passi.
 
 ### Nuova voce in `scripts/mcp_tools.yaml`
 - [ ] Determinare la destinazione: default `profiles: ["mac_local"]`.

@@ -242,5 +242,83 @@ class TestBuildToolCommand(unittest.TestCase):
         )
 
 
+class TestGoMenusValidation(unittest.TestCase):
+    def test_valid_go_menus_ignored_by_ro_profile_loader(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "ro_tool.py").write_text("", encoding="utf-8")
+            script = root / "scripts" / "demo.sh"
+            script.parent.mkdir(parents=True)
+            script.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+            script.chmod(0o755)
+            cat = root / "mcp_tools.yaml"
+            payload = {
+                "version": "2.0",
+                "server": {"name": "test-mcp", "description": "test"},
+                "tools": [_base_tool("ro_sensor", path="ro_tool.py", profiles=["ro"], read_only=True)],
+                "go_menus": {
+                    "scripts/demo.sh": {
+                        "title": "Demo",
+                        "items": [
+                            {"label": "Status", "args": ["status"]},
+                            {
+                                "label": "Adv",
+                                "submenu": {
+                                    "title": "Adv",
+                                    "items": [
+                                        {
+                                            "label": "Force",
+                                            "args": ["--force"],
+                                            "confirm_before_run": "Sicuro?",
+                                        }
+                                    ],
+                                },
+                            },
+                        ],
+                    }
+                },
+            }
+            cat.write_text(yaml.safe_dump(payload), encoding="utf-8")
+            self.assertEqual(validate_catalog(cat, REAL_SCHEMA, root), [])
+            self.assertEqual([t["name"] for t in load_tools_catalog(cat, "ro")], ["ro_sensor"])
+
+    def test_invalid_go_menus_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "ok.py").write_text("", encoding="utf-8")
+            non_exec = root / "scripts" / "nonexec.sh"
+            non_exec.parent.mkdir(parents=True)
+            non_exec.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+            non_exec.chmod(0o644)
+            cat = root / "mcp_tools.yaml"
+            payload = {
+                "version": "2.0",
+                "server": {"name": "test-mcp", "description": "test"},
+                "tools": [_base_tool("ro_sensor", path="ok.py", profiles=["ro"], read_only=True)],
+                "go_menus": {
+                    "scripts/missing.sh": {
+                        "title": "Missing",
+                        "items": [
+                            {
+                                "label": "Both",
+                                "args": ["a"],
+                                "submenu": {"title": "Sub", "items": [{"label": "X", "args": []}]},
+                            }
+                        ],
+                    },
+                    "scripts/nonexec.sh": {
+                        "title": "NonExec",
+                        "items": [{"label": "Run", "args": []}],
+                    },
+                },
+            }
+            cat.write_text(yaml.safe_dump(payload), encoding="utf-8")
+            errors = validate_catalog(cat, REAL_SCHEMA, root)
+            joined = "\n".join(errors)
+            self.assertIn("does not exist", joined)
+            self.assertIn("not executable", joined)
+            self.assertIn("cannot define both 'submenu' and 'args'", joined)
+
+
 if __name__ == "__main__":
     unittest.main()

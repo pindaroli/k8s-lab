@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -147,6 +148,39 @@ def validate_catalog(
                     errors.append(
                         f"Tool '{name}' declares parameter '{param_name}' without cli_mapping/ansible_mapping binding"
                     )
+
+    # Validate optional `go_menus` section
+    go_menus = data.get("go_menus")
+    if isinstance(go_menus, dict):
+        for rel_script, menu_def in go_menus.items():
+            if not isinstance(rel_script, str) or not rel_script.endswith(".sh"):
+                errors.append(f"go_menus key must end with '.sh': '{rel_script}'")
+                continue
+            target = _resolve_within_root(repo_root, rel_script)
+            if target is None:
+                errors.append(f"go_menus path escapes repository root: '{rel_script}'")
+            elif not target.is_file():
+                errors.append(f"go_menus script does not exist: '{rel_script}'")
+            elif not os.access(target, os.X_OK):
+                errors.append(f"go_menus script is not executable: '{rel_script}'")
+
+            def _check_node(node: Any, ctx: str) -> None:
+                if not isinstance(node, dict):
+                    return
+                for idx, item in enumerate(node.get("items") or []):
+                    if not isinstance(item, dict):
+                        continue
+                    item_ctx = f"{ctx}.items[{idx}]"
+                    has_sub = "submenu" in item
+                    has_args = "args" in item
+                    if has_sub and has_args:
+                        errors.append(f"go_menus node {item_ctx} cannot define both 'submenu' and 'args'")
+                    elif not has_sub and not has_args:
+                        errors.append(f"go_menus node {item_ctx} must define either 'submenu' or 'args'")
+                    if has_sub:
+                        _check_node(item["submenu"], f"{item_ctx}.submenu")
+
+            _check_node(menu_def, f"go_menus['{rel_script}']")
 
     return errors
 

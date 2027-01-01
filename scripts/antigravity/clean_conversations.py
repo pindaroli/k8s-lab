@@ -16,6 +16,11 @@ import argparse
 
 # CWD independence conformemente a go-launcher-script-pattern
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
+_SCRIPTS_PARENT = os.path.abspath(os.path.join(SCRIPT_DIR, ".."))
+if _SCRIPTS_PARENT not in sys.path:
+    sys.path.insert(0, _SCRIPTS_PARENT)
+os.environ["PATH"] = f"/opt/homebrew/bin:/usr/local/bin:{os.environ.get('PATH', '')}"
+from utils.menu import BackToMenu, ask as menu_ask, choose as menu_choose, confirm as menu_confirm  # noqa: E402
 ROOT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
 os.chdir(ROOT_DIR)
 
@@ -147,28 +152,40 @@ def main():
     # 1. Selezione Progetto
     project_filter = args.project
     if not project_filter:
-        print("\n📁 Workspace / Progetti rilevati:")
-        for i, ws in enumerate(available_ws, 1):
-            print(f"  [{i}] {ws}")
-        choice = input("\nSeleziona progetto (numero o nome) [default: k8s-lab]: ").strip()
-        if not choice:
-            project_filter = "k8s-lab"
-        elif choice.isdigit() and 1 <= int(choice) <= len(available_ws):
-            project_filter = available_ws[int(choice) - 1]
-        else:
-            project_filter = choice
+        try:
+            ws_options = list(available_ws)
+            ws_idx = menu_choose(
+                "Seleziona workspace / progetto",
+                ws_options,
+                searchable=len(ws_options) > 10,
+            )
+            project_filter = ws_options[ws_idx]
+        except BackToMenu:
+            print("\nOperazione annullata.")
+            conn.close()
+            sys.exit(0)
 
     print(f"🎯 Progetto selezionato: '{project_filter}'")
 
     # 2. Selezione Date (Inizio e Fine)
     start_input = args.start_date
     if not start_input:
-        start_input = input("\n📅 Data inizio (es: 2026-09-14, 'today', '1m') [default: today]: ").strip()
+        try:
+            start_input = menu_ask("📅 Data inizio (es: 2026-09-14, 'today', '1m')", default="today").strip()
+        except BackToMenu:
+            print("\nOperazione annullata.")
+            conn.close()
+            sys.exit(0)
     dt1 = parse_flexible_date(start_input or "today", is_end_date=True)
 
     end_input = args.end_date
     if not end_input:
-        end_input = input("📅 Data fine limite nel passato (es: 2026-01-01, 'beginning', '6m') [default: beginning]: ").strip()
+        try:
+            end_input = menu_ask("📅 Data fine limite nel passato (es: 2026-01-01, 'beginning', '6m')", default="beginning").strip()
+        except BackToMenu:
+            print("\nOperazione annullata.")
+            conn.close()
+            sys.exit(0)
     dt2 = parse_flexible_date(end_input or "beginning", is_end_date=False)
 
     # Normalizzazione temporale: fine più vecchia di inizio, oppure intervallo automatico [min, max]
@@ -241,12 +258,16 @@ def main():
         excluded_indices = parse_index_list(args.exclude, len(matching_convs))
         to_delete = [c for i, c in enumerate(matching_convs, 1) if i not in excluded_indices]
     elif not args.yes:
-        has_exceptions = input("\n❓ Ci sono eccezioni da NON cancellare? (yes/no) [default: no]: ").strip().lower()
-        if has_exceptions in ("yes", "y", "s", "si"):
-            ex_input = input("   Inserisci gli indici da ESCLUDERE (es: 1, 3, 5-8): ").strip()
-            excluded_indices = parse_index_list(ex_input, len(matching_convs))
-            to_delete = [c for i, c in enumerate(matching_convs, 1) if i not in excluded_indices]
-            print(f"\n   Esclusi {len(excluded_indices)} elementi. Nuova lista di cancellazione: {len(to_delete)} conversazioni.")
+        try:
+            if menu_confirm("Ci sono eccezioni da NON cancellare?", default=False):
+                ex_input = menu_ask("Inserisci gli indici da ESCLUDERE (es: 1, 3, 5-8)", default="").strip()
+                excluded_indices = parse_index_list(ex_input, len(matching_convs))
+                to_delete = [c for i, c in enumerate(matching_convs, 1) if i not in excluded_indices]
+                print(f"\n   Esclusi {len(excluded_indices)} elementi. Nuova lista di cancellazione: {len(to_delete)} conversazioni.")
+        except BackToMenu:
+            print("\nOperazione annullata.")
+            conn.close()
+            sys.exit(0)
 
     if not to_delete:
         print("\n⚠️ Tutte le conversazioni sono state escluse. Nessuna operazione eseguita.")
@@ -258,8 +279,14 @@ def main():
 
     # 6. Conferma Definitiva
     if not args.yes and not args.dry_run:
-        confirm = input("Procedere con la cancellazione? Digita 'yes' per confermare: ").strip().lower()
-        if confirm != "yes":
+        try:
+            confirmed = menu_confirm(
+                f"Cancellare DEFINITIVAMENTE {len(to_delete)} conversazioni?",
+                default=False,
+            )
+        except BackToMenu:
+            confirmed = False
+        if not confirmed:
             print("❌ Operazione annullata dall'utente.")
             conn.close()
             sys.exit(0)

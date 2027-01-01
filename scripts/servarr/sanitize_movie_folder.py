@@ -24,6 +24,17 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 
+_SCRIPTS_PARENT = os.path.abspath(os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
+if _SCRIPTS_PARENT not in sys.path:
+    sys.path.insert(0, _SCRIPTS_PARENT)
+os.environ["PATH"] = f"/opt/homebrew/bin:/usr/local/bin:{os.environ.get('PATH', '')}"
+try:
+    from utils.menu import BackToMenu, ask as menu_ask, confirm as menu_confirm
+except ImportError:
+    BackToMenu = KeyboardInterrupt  # type: ignore[misc,assignment]
+    menu_ask = None  # type: ignore[assignment]
+    menu_confirm = None  # type: ignore[assignment]
+
 MEDIA_DIR = os.environ.get("MEDIA_DIR", "/mnt/oliraid/arrdata/media/movies")
 JELLYFIN_URL = os.environ.get("JELLYFIN_URL", "http://10.10.20.50:8096")
 JELLYFIN_TOKEN = os.environ.get("JELLYFIN_TOKEN", "7c80240c7a9b4326a8690ce140265a14")
@@ -391,8 +402,14 @@ def main():
                 print("==================================================================")
                 print("  🎬 Sanificazione Versioni Multiple & Cartelle Film Jellyfin     ")
                 print("==================================================================")
-                user_input = input("👉 Inserisci il nome della cartella o del file film con estensione: ").strip()
-            except (KeyboardInterrupt, EOFError):
+                if menu_ask is not None:
+                    user_input = menu_ask(
+                        "Inserisci il nome della cartella o del file film con estensione",
+                        default="",
+                    ).strip()
+                else:
+                    user_input = input("👉 Inserisci il nome della cartella o del file film con estensione: ").strip()
+            except (BackToMenu, KeyboardInterrupt, EOFError):
                 print("\nOperazione annullata.")
                 sys.exit(0)
         else:
@@ -465,10 +482,16 @@ def main():
         execute_now = True
     elif sys.stdin.isatty() and not args.dry_run:
         try:
-            confirm = input("\n🚀 Vuoi procedere con l'applicazione reale delle modifiche? [s/N]: ")
-            if confirm.strip().lower() in ['s', 'si', 'y', 'yes']:
-                execute_now = True
-        except (KeyboardInterrupt, EOFError):
+            if menu_confirm is not None:
+                execute_now = menu_confirm(
+                    "Procedere con l'applicazione reale delle modifiche?",
+                    default=False,
+                )
+            else:
+                confirm = input("\n🚀 Vuoi procedere con l'applicazione reale delle modifiche? [s/N]: ")
+                if confirm.strip().lower() in ['s', 'si', 'y', 'yes']:
+                    execute_now = True
+        except (BackToMenu, KeyboardInterrupt, EOFError):
             execute_now = False
 
     if not execute_now:

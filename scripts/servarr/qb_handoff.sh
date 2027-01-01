@@ -77,6 +77,12 @@ import shlex
 import subprocess
 import sys
 from collections import Counter
+from pathlib import Path
+
+_SCRIPTS_DIR = Path(os.environ.get("SCRIPTS_DIR", Path.cwd() / "scripts"))
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+from utils.menu import BackToMenu, ask, confirm as menu_confirm  # noqa: E402
 
 REMOTE_HOST = os.environ["REMOTE_HOST"]
 
@@ -145,14 +151,6 @@ def render_list(data: dict, queued_only: bool) -> list[dict]:
     print("-" * 92)
     return cands
 
-def ask(prompt: str, default: str = "") -> str:
-    try:
-        ans = input(prompt).strip()
-    except (EOFError, KeyboardInterrupt):
-        print("\nAnnullato.")
-        sys.exit(0)
-    return ans if ans else default
-
 def main() -> int:
     queued_only = False
     while True:
@@ -174,9 +172,13 @@ def main() -> int:
             print("  • [t] Tag         : nessun tag presente ora (es. to-fw)")
         toggle_lbl = "mostra anche stalledDL/metaDL" if queued_only else "filtra solo queuedDL"
         print(f"  • [q] {toggle_lbl}")
-        print("  • [a] Tutti       |  [0 / Invio] Esci")
+        print("  • [a] Tutti       |  [Esc / 0 / Invio] Esci")
 
-        choice = ask("\nScelta: ", "0")
+        try:
+            choice = ask("\nScelta: ", "0")
+        except BackToMenu:
+            print("Uscita.")
+            return 0
         low = choice.lower()
 
         if low in {"0", "exit", "quit", "esci"}:
@@ -186,62 +188,70 @@ def main() -> int:
             queued_only = not queued_only
             continue
 
-        cli_args: list[str] = []
-        if low == "n":
-            num = ask(f"Quanti torrent (più vecchi, 1-{len(cands)}): ")
-            if not num.isdigit() or not (1 <= int(num) <= len(cands)):
-                print("❌ Numero non valido.")
-                continue
-            cli_args = ["--limit", num]
-        elif low == "c":
-            cat_list = list(cats.keys())
-            print("\nCategorie disponibili:")
-            for idx, (ck, cv) in enumerate(cats.most_common(), start=1):
-                print(f"  [{idx}] {ck} ({cv})")
-            pick = ask("Numero categoria (o nome esatto): ")
-            if pick.isdigit() and 1 <= int(pick) <= len(cat_list):
-                cat_name = cats.most_common()[int(pick) - 1][0]
+        try:
+            cli_args: list[str] = []
+            if low == "n":
+                num = ask(f"Quanti torrent (più vecchi, 1-{len(cands)}) [Esc=indietro]: ")
+                if not num.isdigit() or not (1 <= int(num) <= len(cands)):
+                    print("❌ Numero non valido.")
+                    continue
+                cli_args = ["--limit", num]
+            elif low == "c":
+                cat_list = list(cats.keys())
+                while True:
+                    print("\nCategorie disponibili:")
+                    for idx, (ck, cv) in enumerate(cats.most_common(), start=1):
+                        print(f"  [{idx}] {ck} ({cv})")
+                    pick = ask("Numero categoria (o nome esatto) [Esc=indietro]: ")
+                    if pick.isdigit() and 1 <= int(pick) <= len(cat_list):
+                        cat_name = cats.most_common()[int(pick) - 1][0]
+                    else:
+                        cat_name = pick
+                    if cat_name == "(senza categoria)":
+                        cat_name = ""
+                    try:
+                        lim = ask("Quanti torrent spostare (Invio = tutti, Esc=indietro): ")
+                    except BackToMenu:
+                        continue
+                    cli_args = ["--category", cat_name]
+                    if lim.isdigit() and int(lim) > 0:
+                        cli_args += ["--limit", lim]
+                    else:
+                        cli_args += ["--all"]
+                    break
+            elif low == "t":
+                tag_name = ask("Nome tag [to-fw] (Esc=indietro): ", "to-fw")
+                cli_args = ["--tag", tag_name]
+            elif low == "a":
+                cli_args = ["--all"]
             else:
-                cat_name = pick
-            if cat_name == "(senza categoria)":
-                cat_name = ""
-            lim = ask("Quanti torrent spostare (Invio = tutti della categoria): ")
-            cli_args = ["--category", cat_name]
-            if lim.isdigit() and int(lim) > 0:
-                cli_args += ["--limit", lim]
-            else:
-                cli_args += ["--all"]
-        elif low == "t":
-            tag_name = ask("Nome tag [to-fw]: ", "to-fw")
-            cli_args = ["--tag", tag_name]
-        elif low == "a":
-            cli_args = ["--all"]
-        else:
-            idxs = parse_selection(choice, len(cands))
-            if not idxs:
-                print(f"❌ Selezione non valida: {choice!r}. Usa numeri (es. 1,3-5), n, c, t, q, a o 0.")
-                continue
-            selected_hashes = [cands[i - 1]["hash"] for i in idxs]
-            cli_args = ["--hashes", ",".join(selected_hashes)]
+                idxs = parse_selection(choice, len(cands))
+                if not idxs:
+                    print(f"❌ Selezione non valida: {choice!r}. Usa numeri (es. 1,3-5), n, c, t, q, a o 0.")
+                    continue
+                selected_hashes = [cands[i - 1]["hash"] for i in idxs]
+                cli_args = ["--hashes", ",".join(selected_hashes)]
 
-        if queued_only and "--hashes" not in cli_args:
-            cli_args.append("--queued-only")
+            if queued_only and "--hashes" not in cli_args:
+                cli_args.append("--queued-only")
 
-        stopped_ans = ask("Aggiungere fermi (stopped) su qb-fw? [s/N]: ", "n")
-        if stopped_ans.lower().startswith(("s", "y")):
-            cli_args.append("--stopped")
+            if menu_confirm("Aggiungere fermi (stopped) su qb-fw?", default=False):
+                cli_args.append("--stopped")
 
-        print("\n=== Anteprima (dry-run) ===")
-        ssh_handoff(cli_args + ["--dry-run"])
-        print("")
-        confirm = ask("Confermi lo spostamento REALE verso qb-fw? [s/N]: ", "n")
-        if confirm.lower().startswith(("s", "y")):
-            return ssh_handoff(cli_args).returncode
-        print("Annullato (nessuna modifica effettuata).")
-        return 0
+            print("\n=== Anteprima (dry-run) ===")
+            ssh_handoff(cli_args + ["--dry-run"])
+            print("")
+            if menu_confirm("Confermi lo spostamento REALE verso qb-fw?", default=False):
+                return ssh_handoff(cli_args).returncode
+            print("Annullato (nessuna modifica effettuata).")
+            return 0
+        except BackToMenu:
+            continue
 
 if __name__ == "__main__":
     sys.exit(main())
 PY
 )
-REMOTE_HOST="$REMOTE_HOST" python3 -c "$PY_CODE"
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCRIPTS_DIR="$SCRIPTS_DIR" REMOTE_HOST="$REMOTE_HOST" python3 -c "$PY_CODE"

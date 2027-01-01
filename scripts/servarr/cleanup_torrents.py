@@ -23,6 +23,11 @@ import argparse
 
 # Risoluzione dinamica della root per CWD independence (go-launcher-script-pattern)
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
+_SCRIPTS_PARENT = os.path.abspath(os.path.join(SCRIPT_DIR, ".."))
+if _SCRIPTS_PARENT not in sys.path:
+    sys.path.insert(0, _SCRIPTS_PARENT)
+os.environ["PATH"] = f"/opt/homebrew/bin:/usr/local/bin:{os.environ.get('PATH', '')}"
+from utils.menu import BackToMenu, ask as menu_ask, choose as menu_choose, confirm as menu_confirm  # noqa: E402
 ROOT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", ".."))
 os.chdir(ROOT_DIR)
 
@@ -306,9 +311,14 @@ def run_interactive_wizard(
             print(f"{Colors.RED}Data inizio specificata da CLI non valida: {e}{Colors.RESET}")
 
     while dt_start is None:
-        raw_start = input(
-            f"{Colors.YELLOW}[1] Inserisci data di inizio <data start>{Colors.RESET} (es. 2026-01-01, 7d, today) [default: 30d]: "
-        ).strip()
+        try:
+            raw_start = menu_ask(
+                "[1] Data di inizio <data start> (es. 2026-01-01, 7d, today)",
+                default="30d",
+            ).strip()
+        except BackToMenu:
+            print(f"\n{Colors.YELLOW}Operazione annullata.{Colors.RESET}")
+            return
         if not raw_start:
             raw_start = "30d"
         try:
@@ -331,9 +341,14 @@ def run_interactive_wizard(
             print(f"{Colors.RED}Data fine specificata da CLI non valida: {e}{Colors.RESET}")
 
     while dt_end is None:
-        raw_end = input(
-            f"{Colors.YELLOW}[2] Inserisci data di fine <data end>{Colors.RESET} (più recente di <data start>, es. today, now) [default: today]: "
-        ).strip()
+        try:
+            raw_end = menu_ask(
+                "[2] Data di fine <data end> (es. today, now)",
+                default="today",
+            ).strip()
+        except BackToMenu:
+            print(f"\n{Colors.YELLOW}Operazione annullata.{Colors.RESET}")
+            return
         if not raw_end:
             raw_end = "today"
         try:
@@ -356,9 +371,14 @@ def run_interactive_wizard(
             print(f"• Percentuale massima di scaricamento (da CLI): {Colors.BOLD}{max_perc}%{Colors.RESET}")
 
     while max_perc is None:
-        raw_perc = input(
-            f"{Colors.YELLOW}[3] Inserisci percentuale massima di scaricamento <perc>{Colors.RESET} (0-100) [default: 100]: "
-        ).strip()
+        try:
+            raw_perc = menu_ask(
+                "[3] Percentuale massima di scaricamento <perc> (0-100)",
+                default="100",
+            ).strip()
+        except BackToMenu:
+            print(f"\n{Colors.YELLOW}Operazione annullata.{Colors.RESET}")
+            return
         if not raw_perc:
             max_perc = 100.0
             print(f"  {Colors.GREEN}✓ Percentuale impostata a: 100%{Colors.RESET}\n")
@@ -387,30 +407,14 @@ def run_interactive_wizard(
             print(f"{Colors.YELLOW}⚠️ Categoria '{cli_args.category}' non trovata tra quelle censite. Procedo interattivamente.{Colors.RESET}")
 
     while selected_category is None:
-        print(f"\n{Colors.YELLOW}[4] Seleziona la Categoria:{Colors.RESET}")
-        print(f"  [{Colors.BOLD}0{Colors.RESET}] Tutte (tutte le categorie) {Colors.GREEN}[DEFAULT]{Colors.RESET}")
-        for idx, cat_name in enumerate(categories, 1):
-            print(f"  [{Colors.BOLD}{idx}{Colors.RESET}] {cat_name}")
-
-        raw_cat = input(f"\nScegli il numero della categoria [default: 0 - Tutte]: ").strip()
-        if not raw_cat or raw_cat == "0":
-            selected_category = "Tutte"
-            print(f"  {Colors.GREEN}✓ Categoria selezionata: Tutte{Colors.RESET}\n")
-            break
-        if raw_cat.isdigit():
-            c_idx = int(raw_cat)
-            if 1 <= c_idx <= len(categories):
-                selected_category = categories[c_idx - 1]
-                print(f"  {Colors.GREEN}✓ Categoria selezionata: {selected_category}{Colors.RESET}\n")
-                break
-            else:
-                print(f"  {Colors.RED}❌ Indice non valido.{Colors.RESET}")
-        elif raw_cat in categories:
-            selected_category = raw_cat
-            print(f"  {Colors.GREEN}✓ Categoria selezionata: {selected_category}{Colors.RESET}\n")
-            break
-        else:
-            print(f"  {Colors.RED}❌ Scelta non valida.{Colors.RESET}")
+        cat_options = ["Tutte (tutte le categorie)"] + list(categories)
+        try:
+            cat_idx = menu_choose("[4] Seleziona la Categoria", cat_options)
+        except BackToMenu:
+            print(f"\n{Colors.YELLOW}Operazione annullata.{Colors.RESET}")
+            return
+        selected_category = "Tutte" if cat_idx == 0 else categories[cat_idx - 1]
+        print(f"  {Colors.GREEN}✓ Categoria selezionata: {selected_category}{Colors.RESET}\n")
 
     # 4 bis. Ricerca torrent e filtraggio
     print(f"🔍 Ricerca torrent in corso con filtri applicati:")
@@ -490,14 +494,21 @@ def run_interactive_wizard(
         excluded_indices = parse_index_list(cli_args.exclude, len(matched_torrents))
         print(f"• Esclusioni impostate da CLI: {sorted(list(excluded_indices))}")
     else:
-        has_exclusions = input(
-            f"{Colors.YELLOW}[5] Ci sono esclusioni da non cancellare?{Colors.RESET} (y/N) [default: no]: "
-        ).strip().lower()
+        try:
+            has_excl = menu_confirm("[5] Ci sono esclusioni da NON cancellare?", default=False)
+        except BackToMenu:
+            print(f"\n{Colors.YELLOW}Operazione annullata.{Colors.RESET}")
+            return
 
-        if has_exclusions in ("y", "yes", "s", "si"):
-            raw_excl = input(
-                f"  Inserisci gli indici da escludere separati da virgola (es: 1, 3, 5-8): "
-            ).strip()
+        if has_excl:
+            try:
+                raw_excl = menu_ask(
+                    "Indici da escludere separati da virgola (es: 1, 3, 5-8)",
+                    default="",
+                ).strip()
+            except BackToMenu:
+                print(f"\n{Colors.YELLOW}Operazione annullata.{Colors.RESET}")
+                return
             excluded_indices = parse_index_list(raw_excl, len(matched_torrents))
             if excluded_indices:
                 print(f"  {Colors.GREEN}✓ Torrent esclusi salvati ({len(excluded_indices)}):{Colors.RESET}")
@@ -538,11 +549,13 @@ def run_interactive_wizard(
         confirmed = True
         print("• Conferma automatica via flag --yes.")
     else:
-        conf_input = input(
-            f"{Colors.YELLOW}[6] Confermi la cancellazione definitiva?{Colors.RESET} (Digitare {Colors.BOLD}'yes'{Colors.RESET} per confermare): "
-        ).strip().lower()
-        if conf_input in ("yes", "si"):
-            confirmed = True
+        try:
+            confirmed = menu_confirm(
+                f"[6] Confermi la cancellazione DEFINITIVA di {len(final_to_delete)} torrent e dei relativi file?",
+                default=False,
+            )
+        except BackToMenu:
+            confirmed = False
 
     if not confirmed:
         print(f"\n{Colors.YELLOW}❌ Operazione annullata dall'utente. Nessun dato eliminato o modificato.{Colors.RESET}")
