@@ -700,10 +700,10 @@ services:
       start_period: 5s
 
   # ============================================================================
-  # 20. VICTORIAMETRICS MCP (K8s FULL) — Read-Only vmsingle-vm + vmalert (30d)
+  # 20. VICTORIAMETRICS MCP (H24) — Read-Only vmsingle-vm + vmalert (30d, FULL/ECO/OFF)
   # ============================================================================
-  vm-k8s-mcp:
-    container_name: mcp-vm-k8s
+  vm-mcp:
+    container_name: mcp-vm
     image: ghcr.io/victoriametrics/mcp-victoriametrics:v1.23.0@sha256:b3a829204e7e3e900b8c10adff8d956598ecced54d13ceb5a109638c046348cc
     restart: unless-stopped
     user: "1000:1000"
@@ -722,61 +722,17 @@ services:
       - MCP_DISABLE_LOCALHOST_PROTECTION=true
       - VM_INSTANCE_ENTRYPOINT=https://vmsingle-internal.pindaroli.org
       - VM_INSTANCE_TYPE=single
-      - MCP_INSTRUCTIONS_OVERRIDE=VictoriaMetrics K8s cluster instance (vmsingle-vm in monitoring namespace, 30d retention). Contains all Kubernetes/Talos/Traefik/CNPG/Servarr metrics, vmalert alerts and rules, plus dual-written H24 Docker (truenas, mcp-host) and Proxmox VE (pve-fw, pve1, pve2) metrics. Available only in FULL lab mode.
+      - "MCP_INSTRUCTIONS_OVERRIDE=VictoriaMetrics H24 single-node instance (vmsingle-vm on talos-fw local-sata-bulk, 30d retention). Contains all Kubernetes/Talos/Traefik/CNPG/Servarr metrics, vmalert alerts and rules, plus unified H24 Docker (truenas, mcp-host; source=docker-h24), TrueNAS host, and Proxmox VE (pve-fw, pve1, pve2; job=pve-cluster) metrics. Available H24 in FULL, ECO, and OFF lab modes."
     networks:
       - mcp-network
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.mcp-vm-k8s.entrypoints=mcp"
-      - "traefik.http.routers.mcp-vm-k8s.rule=PathPrefix(`/vm-k8s`)"
-      - "traefik.http.middlewares.strip-vm-k8s.stripprefix.prefixes=/vm-k8s"
-      - "traefik.http.routers.mcp-vm-k8s.middlewares=strip-vm-k8s"
-      - "traefik.http.services.mcp-vm-k8s.loadbalancer.server.port=8080"
-      - "traefik.http.services.mcp-vm-k8s.loadbalancer.responseforwarding.flushinterval=-1ms"
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/health/readiness || exit 1"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-
-  # ============================================================================
-  # 21. VICTORIAMETRICS MCP (H24) — Read-Only CT 103 vmauth (14d, FULL/ECO/OFF)
-  # ============================================================================
-  vm-h24-mcp:
-    container_name: mcp-vm-h24
-    image: ghcr.io/victoriametrics/mcp-victoriametrics:v1.23.0@sha256:b3a829204e7e3e900b8c10adff8d956598ecced54d13ceb5a109638c046348cc
-    restart: unless-stopped
-    user: "1000:1000"
-    read_only: true
-    mem_limit: 128m
-    pids_limit: 128
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    tmpfs:
-      - /tmp
-    env_file: .env
-    environment:
-      - MCP_SERVER_MODE=http
-      - MCP_LISTEN_ADDR=0.0.0.0:8080
-      - MCP_DISABLE_LOCALHOST_PROTECTION=true
-      - VM_INSTANCE_ENTRYPOINT=http://10.10.20.12:8427
-      - VM_INSTANCE_TYPE=single
-      - VM_INSTANCE_BEARER_TOKEN=${VMAUTH_RO_BEARER_TOKEN}
-      - MCP_DISABLED_TOOLS=export,flags,metric_relabel_debug,downsampling_filters_debug,retention_filters_debug,test_rules,alerts,rules
-      - MCP_INSTRUCTIONS_OVERRIDE=VictoriaMetrics H24 instance (CT 103 on pve-fw, 14d retention). Contains Docker cAdvisor metrics for truenas and mcp-host (source=docker-h24) and Proxmox VE metrics (job=pve-cluster for pve-fw, pve1, pve2). Always available in FULL, ECO, and OFF lab modes. Does not contain Kubernetes metrics or vmalert rules.
-    networks:
-      - mcp-network
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.mcp-vm-h24.entrypoints=mcp"
-      - "traefik.http.routers.mcp-vm-h24.rule=PathPrefix(`/vm-h24`)"
-      - "traefik.http.middlewares.strip-vm-h24.stripprefix.prefixes=/vm-h24"
-      - "traefik.http.routers.mcp-vm-h24.middlewares=strip-vm-h24"
-      - "traefik.http.services.mcp-vm-h24.loadbalancer.server.port=8080"
-      - "traefik.http.services.mcp-vm-h24.loadbalancer.responseforwarding.flushinterval=-1ms"
+      - "traefik.http.routers.mcp-vm.entrypoints=mcp"
+      - "traefik.http.routers.mcp-vm.rule=Path(`/vm`) || PathPrefix(`/vm/`)"
+      - "traefik.http.middlewares.strip-vm.stripprefix.prefixes=/vm"
+      - "traefik.http.routers.mcp-vm.middlewares=strip-vm"
+      - "traefik.http.services.mcp-vm.loadbalancer.server.port=8080"
+      - "traefik.http.services.mcp-vm.loadbalancer.responseforwarding.flushinterval=-1ms"
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/health/readiness || exit 1"]
       interval: 30s
@@ -824,10 +780,10 @@ services:
       start_period: 10s
 
   # ============================================================================
-  # 23. VICTORIALOGS MCP (K8s FULL) — Read-Only vlogs (30d, excluded from telegram-ro / LXC 102)
+  # 22. VICTORIALOGS MCP (H24) — Read-Only vlogs (30d, excluded from telegram-ro / LXC 102)
   # ============================================================================
-  victorialogs-k8s:
-    container_name: mcp-victorialogs-k8s
+  victorialogs:
+    container_name: mcp-victorialogs
     image: ghcr.io/victoriametrics/mcp-victorialogs:v1.12.0@sha256:ff1850217a3ce09f27a07497f1aea54306959f151c6020139368ec340d448fd8
     restart: unless-stopped
     user: "1000:1000"
@@ -850,12 +806,12 @@ services:
       - mcp-network
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.mcp-vl-k8s.entrypoints=mcp"
-      - "traefik.http.routers.mcp-vl-k8s.rule=PathPrefix(`/vl-k8s`)"
-      - "traefik.http.middlewares.strip-vl-k8s.stripprefix.prefixes=/vl-k8s"
-      - "traefik.http.routers.mcp-vl-k8s.middlewares=strip-vl-k8s"
-      - "traefik.http.services.mcp-vl-k8s.loadbalancer.server.port=8080"
-      - "traefik.http.services.mcp-vl-k8s.loadbalancer.responseforwarding.flushinterval=-1ms"
+      - "traefik.http.routers.mcp-vl.entrypoints=mcp"
+      - "traefik.http.routers.mcp-vl.rule=Path(`/vl`) || PathPrefix(`/vl/`)"
+      - "traefik.http.middlewares.strip-vl.stripprefix.prefixes=/vl"
+      - "traefik.http.routers.mcp-vl.middlewares=strip-vl"
+      - "traefik.http.services.mcp-vl.loadbalancer.server.port=8080"
+      - "traefik.http.services.mcp-vl.loadbalancer.responseforwarding.flushinterval=-1ms"
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/health/readiness || exit 1"]
       interval: 30s

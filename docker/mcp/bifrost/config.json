@@ -262,11 +262,22 @@
         "disabled": false
       },
       {
-        "client_id": "victorialogs_k8s",
-        "name": "victorialogs_k8s",
+        "client_id": "victoriametrics",
+        "name": "victoriametrics",
+        "description": "VictoriaMetrics unified H24 metrics and vmalert rules/alerts (read-only PromQL/MetricsQL; available H24 in FULL, ECO, and OFF lab modes)",
+        "connection_type": "http",
+        "connection_string": "http://mcp-traefik:8100/vm/mcp",
+        "auth_type": "none",
+        "tools_to_execute": ["*"],
+        "allow_by_default": true,
+        "disabled": false
+      },
+      {
+        "client_id": "victorialogs",
+        "name": "victorialogs",
         "description": "VictoriaLogs centralized H24 logs (read-only LogSQL; available H24 in FULL, ECO, and OFF lab modes)",
         "connection_type": "http",
-        "connection_string": "http://mcp-traefik:8100/vl-k8s/mcp",
+        "connection_string": "http://mcp-traefik:8100/vl/mcp",
         "auth_type": "none",
         "tools_to_execute": ["*"],
         "allow_by_default": true,

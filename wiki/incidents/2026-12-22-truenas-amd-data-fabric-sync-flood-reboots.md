@@ -137,6 +137,16 @@ In osservazione tramite `/mnt/oliraid/bin/check-sync-flood.py` (`POSTINIT` `id=5
 - Verificato live post-boot (`dmidecode -t 17`, `free -h`, `midclt`/sysfs): `MemTotal = 46 GiB` (`49773944832` bytes), `MemAvailable = 34 GiB`, `ecc_memory: true`, `zfs_arc_max` lasciato invariato a **`14 GiB`** (`15032385536` bytes).
 - **Nuova data di riferimento (Giorno 0):** **`2026-12-29 09:37 CET`** (boot `0865d956-3e84-4fee-969e-4aa5823cc266`, avviato alle `09:06:14 CET` dopo shutdown pulito alle `02:40:29 CET`). Da prendere come baseline nelle valutazioni di stabilità della configurazione `4/4 DIMM` misti (storico precedente conservato: ultimo sync flood reale `0x08000800` il `2026-12-26 18:17 CET`; evento del `2026-12-27 17:09 CET` chiarito in `field-notes.jsonl` come taglio alimentazione accidentale).
 
+### Checkpoint Stabilità & Decisione Feature Flags ZFS (`2027-01-01 06:21 CET`)
+- **Esito live (`2027-01-01 06:18 CET`):**
+  - **0 sync flood** dall'ultimo evento reale `0x08000800` del `2026-12-26 18:17:20 CET` (**~5,5 giorni**).
+  - Dalla baseline `4/4 DIMM` (`2026-12-29 09:37 CET`): **~2 giorni e 21 ore** stabili (10/10 boot consecutivi `sync_flood=False`; dal `2026-12-30 18:17` tutti con `[0x00200800]: ACPI power state transition occurred`).
+  - Boot corrente `ad74f9e7` (`05:50:54 CET`), `edac mc0/ce_count = 0`, `ue_count = 0`, pool `oliraid` e `stripe` entrambi `ONLINE` (`all pools are healthy`).
+- **Decisione utente (ZFS feature flags TrueNAS `27.0.1` / OpenZFS `2.4.4-1`):**
+  - **Attendere** prima di eseguire `zpool upgrade` su **entrambi** i pool dati (`oliraid` e `stripe`) per `block_cloning_endian` e `physical_rewrite` (nessun beneficio immediato e modifica irreversibile *one-way*).
+  - **Non toccare** `boot-pool` e non abilitare `dynamic_gang_header(*)` (richiederebbe `zpool set` manuale).
+  - Rivalutazione prevista a chiusura della finestra di 7 giorni sulla config `4/4 DIMM` (**`~2027-01-05`**).
+
 ---
 
 ## Ipotesi di Root Cause (da isolare)

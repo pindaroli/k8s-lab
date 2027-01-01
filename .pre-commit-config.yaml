@@ -39,3 +39,9 @@ repos:
         entry: python3 scripts/mcp/validate_mcp_tools.py
         pass_filenames: false
         files: ^(scripts/mcp_tools\.yaml|schemas/mcp-tools\.schema\.json)$
+      - id: validate-gemini-mcp-refs
+        name: Validate MCP server references in GEMINI.md
+        language: system
+        entry: python3 scripts/mcp/validate_gemini_mcp_refs.py
+        pass_filenames: false
+        files: ^(GEMINI\.md|docker/mcp/bifrost/config\.json|scripts/mcp/validate_gemini_mcp_refs\.py)$

@@ -15,7 +15,7 @@ tools:
   # INFRASTRUCTURE & LAB MODES
   # ============================================================================
   - name: "get_lab_mode_status"
-    description: "Diagnostica dello stato operativo attuale del homelab (FULL, ECO, OFF o INCONGRUENTE): verifica pve-fw, OPNsense, Switch Extreme, TrueNAS, PVE, K8s, OrbStack e DNS Unbound"
+    description: "Diagnostica dello stato operativo attuale del homelab (FULL, ECO, OFF o INCONGRUENTE): verifica pve-fw, OPNsense, TrueNAS, PVE, K8s, OrbStack e DNS Unbound"
     type: "bash"
     path: "scripts/infrastructure/lab_mode_status.sh"
     profiles: ["mac_local"]
@@ -53,7 +53,7 @@ tools:
       required: []
 
   - name: "set_lab_mode_full"
-    description: "Porta l'homelab a pieno regime (FULL): verifica pve-fw/OPNsense, avvia TrueNAS con failback da OrbStack, accende Switch Extreme via presa smart locale (tuya-mcp), avvia Proxmox VE e cluster Kubernetes Talos"
+    description: "Porta l'homelab a pieno regime (FULL): verifica pve-fw/OPNsense, avvia TrueNAS con failback da OrbStack, avvia Proxmox VE e cluster Kubernetes Talos"
     type: "bash"
     path: "scripts/infrastructure/lab_mode_full.sh"
     profiles: ["mac_local"]
@@ -72,7 +72,7 @@ tools:
       required: []
 
   - name: "set_lab_mode_eco"
-    description: "Porta l'homelab in risparmio energetico (ECO): verifica pve-fw/OPNsense, mantiene TrueNAS attivo con failback da OrbStack, spegne Proxmox/K8s e Switch Extreme (salvando config EXOS e verificando failover bond0 su pve-fw)"
+    description: "Porta l'homelab in risparmio energetico (ECO): verifica pve-fw/OPNsense, mantiene TrueNAS attivo con failback da OrbStack e spegne Proxmox/K8s"
     type: "bash"
     path: "scripts/infrastructure/lab_mode_eco.sh"
     profiles: ["mac_local"]
@@ -91,7 +91,7 @@ tools:
       required: []
 
   - name: "set_lab_mode_off"
-    description: "Esegue lo spegnimento totale del rack homelab (OFF): mantiene pve-fw/OPNsense H24, spegne K8s/PVE/TrueNAS, attiva il failover su Mac OrbStack e spegne Switch Extreme (salvando config EXOS)"
+    description: "Esegue lo spegnimento totale del rack homelab (OFF): mantiene pve-fw/OPNsense H24, spegne K8s/PVE/TrueNAS e attiva il failover su Mac OrbStack"
     type: "bash"
     path: "scripts/infrastructure/lab_mode_off.sh"
     profiles: ["mac_local"]
@@ -529,10 +529,10 @@ tools:
           type: "boolean_flag"
 
   # ============================================================================
-  # MONITORING H24 (CT 103 pve-fw — vmauth RO)
+  # MONITORING H24 (talos-fw monitoring-h24 — vmauth-h24 RO → vmsingle-vm)
   # ============================================================================
   - name: "collect_h24_metrics"
-    description: "Raccolta stateless RO delle metriche H24 (Docker TrueNAS/mcp-host via cAdvisor e Proxmox VE via pve-exporter) da vmauth su CT 103 (10.10.20.12:8427) con query fisse pre-validate"
+    description: "Raccolta stateless RO delle metriche H24 (Docker TrueNAS/mcp-host via cAdvisor e Proxmox VE via pve-exporter) da vmauth-h24 su talos-fw (10.10.20.12:8427 → vmsingle-vm) con query fisse pre-validate"
     type: "python"
     path: "scripts/monitoring/collect_h24_metrics.py"
     profiles: ["ro", "mac_local"]

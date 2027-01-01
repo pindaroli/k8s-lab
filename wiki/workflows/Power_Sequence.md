@@ -1,6 +1,6 @@
 ---
 title: "Workflow: Safe Shutdown & Startup Sequence"
-last_updated: "2026-12-31"
+last_updated: "2027-01-01"
 confidence: "High"
 tags:
   - "#workflow"
@@ -82,8 +82,8 @@ Arresta l'intero rack in sicurezza per portare l'assorbimento a standby / zero w
    - *(Riaccensione WoL di TrueNAS via relay raw L2 `0x0842` su `pve-fw vmbr0` implementato in `wake_node.py`.)*
 
 ### 1.4 Bifrost & Hermes H24 + Sincronizzazione MCP Mode-Aware (`sync_bifrost_mcp_mode.py`)
-`bifrost` (`:4000`), `hermes-main` (`:9119`, backup orario locale + Rsync PULL orario da TrueNAS) e i 14 server MCP girano **H24** su `pve-fw` → `VM 101 mcp-host` (`10.10.20.10`) e non vengono mai spenti nelle transizioni `FULL` / `ECO` / `OFF`. Gli embedding `bge-m3` girano su Mac Studio Metal (`:8081`, solo per RAGFlow in `FULL`).
-- Al termine di ogni `lab_mode_{full,eco,off}.sh`, lo script idempotente [`sync_bifrost_mcp_mode.py`](../../scripts/infrastructure/sync_bifrost_mcp_mode.py) (`--mode full|eco|off`) legge le credenziali UI da `secrets-sops/bifrost-secrets.enc.yaml` e aggiorna via API (`PUT /api/mcp/client/{id}`) solo i client MCP il cui stato `disabled` differisce dalla matrice della modalità target (dal `2026-12-30`: `kubernetes`, `talos`, `victorialogs_k8s` e `ragflow` sono in gruppo **`h24`** sempre attivi; solo `truenas` e `arrstack` vengono spenti in `OFF`).
+`bifrost` (`:4000`), `hermes-main` (`:9119`, backup orario locale + Rsync PULL orario da TrueNAS) e i 13 server MCP girano **H24** su `pve-fw` → `VM 101 mcp-host` (`10.10.20.10`) e non vengono mai spenti nelle transizioni `FULL` / `ECO` / `OFF`. Gli embedding `bge-m3` girano su Mac Studio Metal (`:8081`, solo per RAGFlow in `FULL`).
+- Al termine di ogni `lab_mode_{full,eco,off}.sh`, lo script idempotente [`sync_bifrost_mcp_mode.py`](../../scripts/infrastructure/sync_bifrost_mcp_mode.py) (`--mode full|eco|off`) legge le credenziali UI da `secrets-sops/bifrost-secrets.enc.yaml` e aggiorna via API (`PUT /api/mcp/client/{id}`) solo i client MCP il cui stato `disabled` differisce dalla matrice della modalità target (dal `2027-01-01`: `kubernetes`, `talos`, `victorialogs`, `victoriametrics`, `ragflow` e `arrstack` sono in gruppo **`h24`** sempre attivi; solo `truenas` viene spento in `OFF`).
 - Riferimento architetturale: [[Bifrost]] e [[bifrost-h24-mcp-gateway-mode-aware]].
 
 ---

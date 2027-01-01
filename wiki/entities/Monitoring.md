@@ -1,6 +1,6 @@
 ---
 title: "Monitoring Stack (VictoriaMetrics)"
-last_updated: "2026-12-31"
+last_updated: "2027-01-01"
 confidence: "High"
 tags:
   - "#observability"
@@ -40,10 +40,9 @@ Dal `2026-12-31` l'intero stack di metriche, dashboard e alerting gira H24 su `t
   - Segreti gestiti in SOPS tramite `secrets-sops/monitoring-h24-secrets.enc.yaml` (`auth.yml`, `pve.yml`, `pve-root-ca.pem`).
   - Container `vmsingle-h24` e `vmagent-h24` rimossi (metriche unificate in `vmsingle-vm`).
 - **Dashboard & Alert TrueNAS (`monitoring/vm-stack-values.yaml`)**: `vm-node-exporter-full` vede `job="node-exporter-truenas"`; dashboard dedicata **`TrueNAS Host & ZFS (H24)`** (ConfigMap `vm-dashboard-truenas-host`, `uid: truenas-host-h24`, 15 pannelli) e `VMRule` **`truenas-host-alerts`** (4 regole: `TrueNASNodeExporterDown`, `TrueNASMemoryAvailableLow`, `TrueNASFilesystemSpaceHigh`, `TrueNASTemperatureHigh` con esclusione del sensore floating `nct6798` `temp3`).
-- **Server MCP Read-Only (`mcp-host` `:8100`)**: due istanze ufficiali `ghcr.io/victoriametrics/mcp-victoriametrics:v1.23.0` pinnate per digest (`mem_limit: 128m`) + **`victorialogs-k8s`** (`ghcr.io/victoriametrics/mcp-victorialogs:v1.12.0` pinnata per digest, `mem_limit: 128m`, esclusa da `telegram-ro` e `LXC 102` `:8101`) su [[MCP_Platform]]:
-  - `victoriametrics-k8s` (`http://mcp.pindaroli.org:8100/vm-k8s/mcp`, 16 tool inclusi `alerts`/`rules`, registrato anche in Bifrost `:4000` gruppo **`h24`** dal `2026-12-31`): interroga `vmsingle-vm` + `vmalert` via route `GET`-only su `vmsingle-internal.pindaroli.org` ristretta a `ClientIP(10.10.20.10/32)` (**H24**, retention `30d`).
-  - `victoriametrics-h24` (`http://mcp.pindaroli.org:8100/vm-h24/mcp`, 14 tool, `alerts`/`rules` disabilitati, registrato anche in Bifrost `:4000` gruppo **`h24`** dal `2026-12-31`): interroga `vmauth-h24` su `talos-fw` (`10.10.20.12:8427`, proxato su `vmsingle-vm`, **H24** `FULL`/`ECO`/`OFF`).
-  - `victorialogs-k8s` (`http://mcp.pindaroli.org:8100/vl-k8s/mcp`, 13 tool LogSQL RO, registrato anche in Bifrost `:4000` gruppo **`h24`** dal `2026-12-30`): interroga `vlogs` su `https://vlogs-internal.pindaroli.org` (**H24 `FULL`/`ECO`/`OFF`**, retention `30d` su `local-sata-bulk`).
+- **Server MCP Read-Only (`mcp-host` `:8100`)**: istanza unificata **`victoriametrics`** (`ghcr.io/victoriametrics/mcp-victoriametrics:v1.23.0` pinnata per digest, `mem_limit: 128m`) + **`victorialogs`** (`ghcr.io/victoriametrics/mcp-victorialogs:v1.12.0` pinnata per digest, `mem_limit: 128m`, esclusa da `telegram-ro` e `LXC 102` `:8101`) su [[MCP_Platform]]:
+  - `victoriametrics` (`http://mcp.pindaroli.org:8100/vm/mcp`, 16 tool inclusi `alerts`/`rules`, registrato anche in Bifrost `:4000` gruppo **`h24`**): interroga `vmsingle-vm` + `vmalert` via route `GET`-only su `vmsingle-internal.pindaroli.org` ristretta a `ClientIP(10.10.20.10/32)` (**H24 `FULL`/`ECO`/`OFF`**, retention `30d` su `local-sata-bulk`; include metriche K8s/Talos/Traefik/CNPG/Servarr, Docker H24, TrueNAS host e Proxmox VE). *(Nota: `vmauth-h24` su `10.10.20.12:8427` resta attivo esclusivamente per `scripts/monitoring/collect_h24_metrics.py`.)*
+  - `victorialogs` (`http://mcp.pindaroli.org:8100/vl/mcp`, 13 tool LogSQL RO, registrato anche in Bifrost `:4000` gruppo **`h24`**): interroga `vlogs` su `https://vlogs-internal.pindaroli.org` (**H24 `FULL`/`ECO`/`OFF`**, retention `30d` su `local-sata-bulk`).
 
 ## 2b. Governance Alerting Mode-Aware (`OFF` / `ECO` / `FULL`)
 - **Script SSoT**: `scripts/monitoring/sync_alertmanager_silences.py --mode {off,eco,full} [--dry-run]` gestisce silence dinamici (`createdBy: "lab-mode-automation"`, durata `365d`) via ephemeral `kubectl proxy` su Pod Proxy Alertmanager v2 (`/api/v1/namespaces/monitoring/pods/http:vmalertmanager-vm-0:9093/proxy/api/v2/`).
@@ -61,7 +60,7 @@ Dal `2026-12-31` l'intero stack di metriche, dashboard e alerting gira H24 su `t
 - **Hub & Spoke H24 (`monitoring-h24` su `talos-fw` VIP `10.10.20.12` / `10.10.10.32`)**: container `vector-hub` (`v0.64.0`, pipeline VRL identica a ex-`CT 103`), riceve:
   - Docker H24 via Vector v2 HTTP/gRPC plaintext `:6000/tcp` da **TrueNAS** (`truenas-vector`, buffer `memory` 50k eventi, zero scritture su `stripe/truenas-docker`) e **`VM 101 mcp-host`** (`mcp-vector`, via `socket-proxy:2375` con `LOGS=1`, UID `1000`, `read_only: true`, `mem_limit: 96m`, disk buffer `256 MiB` minimo Vector).
   - Syslog UDP `:5514` da **OPNsense** (`10.10.20.1`, RFC5424 + filtro VRL `filterlog` a 3 livelli: 100% keep LAN/inter-VLAN/VPN/`out`/DNS/WG, drop rumore L2/multicast/link-local, throttle 60/min/src_ip su block inbound `vtnet1`), **TrueNAS host** (`system.advanced.syslogservers`) e **`pve-fw`/`pve1`/`pve2`** (`rsyslog` UDP non bloccante verso `10.10.10.32:5514`).
-- **Grafana**: plugin ufficiale `victoriametrics-logs-datasource` (`v0.36.1`), datasource `victorialogs-k8s`, 4 dashboard (`logs-k8s`, `logs-docker-h24`, `logs-opnsense`, `logs-host-syslog`).
+- **Grafana**: plugin ufficiale `victoriametrics-logs-datasource` (`v0.36.1`), datasource `victorialogs`, 4 dashboard (`logs-k8s`, `logs-docker-h24`, `logs-opnsense`, `logs-host-syslog`).
 
 ## 4. Maintenance (Helm)
 Per aggiornare la stack:

@@ -13,7 +13,7 @@ Non fare assunzioni su IP, nodi, VM, storage o stato del cluster: consulta sempr
   - *Governance*: `[[purpose]]`, `[[SCHEMA]]`
   - *Core Entities*: `[[OPNsense]]`, `[[Talos_Cluster]]`, `[[TrueNAS]]`, `[[Traefik]]`, `[[OAuth2_Proxy]]`, `[[NUT_UPS]]`, `[[MCP_Platform]]`, `[[Homepage]]`, `[[Monitoring]]`, `[[Servarr]]`
   - *Registry & Procedure*: `[[Network_Registry]]`, `[[Storage_Registry]]`, `[[Secret_Registry]]`, `[[Power_Sequence]]`, `[[Certificate_Renewal]]`, `[[truenas-backup-restore]]`
-- **Stato Live**: usa sempre i tool MCP dedicati (`opnsense`, `truenas-master-mcp`, `talos`, `kubernetes`, `exos`, `tuya`, `meross`).
+- **Stato Live**: usa sempre i tool MCP dedicati (`opnsense`, `truenas-master-mcp`, `talos`, `kubernetes`, `tuya`, `meross`).
 
 ---
 

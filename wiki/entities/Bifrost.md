@@ -2,7 +2,7 @@
 title: "Bifrost (AI Inference & MCP Gateway H24)"
 status: active
 certified_for_ai: true
-last_updated: "2026-12-27"
+last_updated: "2027-01-01"
 confidence: "High"
 tags:
   - "#bifrost"
@@ -57,7 +57,7 @@ Regole di routing CEL (`governance.routing_rules`):
 ## 3. MCP Gateway Mode-Aware (`FULL` / `ECO` / `OFF`)
 
 `scripts/infrastructure/sync_bifrost_mcp_mode.py --mode {full|eco|off}` è invocato automaticamente da `lab_mode_full.sh`, `lab_mode_eco.sh` e `lab_mode_off.sh`:
-- **`full`**: H24 (`opnsense`, `kef`, `github`, `meross`, `tuya`, `gemini_deepsearch`, `google_contacts`, `executor_ro`) + TrueNAS (`truenas`, `arrstack`) + K8s (`kubernetes`, `talos`, `ragflow`).
+- **`full`**: H24 (`opnsense`, `kef`, `github`, `meross`, `tuya`, `gemini_deepsearch`, `google_contacts`, `executor_ro`, `kubernetes`, `talos`, `victorialogs`, `victoriametrics`, `ragflow`, `arrstack`) + TrueNAS (`truenas`).
 - **`eco`**: H24 + TrueNAS ON; K8s OFF.
 - **`off`**: solo H24 ON; TrueNAS + K8s OFF.
 
@@ -73,9 +73,9 @@ Per evitare di saturare il context window dei client MCP, Bifrost espone:
 
 | Profilo Cline | Client inclusi | Tool in `FULL` |
 | :--- | :--- | :--- |
-| `bifrost-infra` | `opnsense`, `kubernetes`, `talos`, `truenas`, `ragflow` | **78** |
+| `bifrost-infra` | `opnsense`, `kubernetes`, `talos`, `truenas`, `ragflow`, `victoriametrics`, `victorialogs` | **107** |
 | `bifrost-dev` | `github`, `ragflow`, `gemini_deepsearch` | **13** |
 | `bifrost-home` | `arrstack`, `kef`, `meross`, `tuya`, `google_contacts` | **46** |
-| `bifrost-all` | tutti i client attivi nella modalità corrente (nessun filtro header) | **121** |
+| `bifrost-all` | tutti i client attivi nella modalità corrente (nessun filtro header) | **150** |
 
 `cline-sync` deduplica automaticamente via path URL i 11 server remoti in `~/.gemini/config/mcp_config.json` già coperti da Bifrost (mantenendo in Cline solo i 13 server non-Bifrost: `uml-mcp` + 12 `stdio` locali) e preserva lo stato `disabled` / `autoApprove` / `timeout` per ogni profilo.

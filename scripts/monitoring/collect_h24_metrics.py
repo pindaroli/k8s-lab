@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sensore stateless RO per metriche H24 su CT 103 (vmauth 10.10.20.12:8427).
+"""Sensore stateless RO per metriche H24 su talos-fw (vmauth-h24 10.10.20.12:8427 → vmsingle-vm).
 
 Allineato a wiki/patterns/hermes-external-monitor-pattern.md:
 - Solo raccolta dati (nessuna valutazione, nessuna notifica, nessuno stato).
