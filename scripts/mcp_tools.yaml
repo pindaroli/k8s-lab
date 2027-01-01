@@ -720,6 +720,36 @@ go_menus:
         description: "Solo parola di stato"
         args: ["--raw"]
 
+  "scripts/infrastructure/lab_mode_full.sh":
+    title: "Homelab Mode — FULL"
+    items:
+      - label: "Avvia FULL"
+        description: "Core H24, TrueNAS, PVE e worker K8s tutti attivi"
+        args: []
+      - label: "Avvia FULL e spegni Mac alla fine"
+        description: "Aggiunge --shutdown-mac al termine della procedura"
+        args: ["--shutdown-mac"]
+
+  "scripts/infrastructure/lab_mode_eco.sh":
+    title: "Homelab Mode — ECO"
+    items:
+      - label: "Passa a ECO"
+        description: "TrueNAS + Core H24 attivi, worker PVE e K8s spenti"
+        args: []
+      - label: "Passa a ECO e spegni Mac alla fine"
+        description: "Aggiunge --shutdown-mac al termine della procedura"
+        args: ["--shutdown-mac"]
+
+  "scripts/infrastructure/lab_mode_off.sh":
+    title: "Homelab Mode — OFF"
+    items:
+      - label: "Spegni rack (OFF)"
+        description: "Worker K8s, PVE e TrueNAS spenti (Core H24 attivo)"
+        args: []
+      - label: "Spegni rack (OFF) e spegni Mac alla fine"
+        description: "Aggiunge --shutdown-mac al termine della procedura"
+        args: ["--shutdown-mac"]
+
   "scripts/strata-mac/strata-mac-pause-for-gui.sh":
     title: "Strata Mac — Sospendi launchd"
     items:

@@ -246,29 +246,62 @@ def main():
             sys.exit(1)
         pending_idx = None
 
-    # Prepara le righe per il selettore principale navigabile
-    max_name_len = max((len(s['name']) for s in scripts), default=20)
-    options = []
+    # Raggruppa gli script per cartella mantenendo l'indice globale (1..N) invariato
+    folders = {}
     for idx, s in enumerate(scripts, start=1):
-        badge = "[▸]" if s['repo_rel'] in go_menus else "   "
-        options.append(f"[{idx:2d}] {badge} {s['name']:<{max_name_len}} — {s['desc']}")
+        parts = s['name'].split(os.sep)
+        folder = os.sep.join(parts[:-1]) if len(parts) > 1 else "root"
+        folders.setdefault(folder, []).append((idx, s))
 
-    # Loop interattivo principale (Esc risale sempre di 1 livello; da root esce)
+    sorted_folders = sorted(folders.keys())
+    folder_options = [f"* Tutti gli script (ricerca globale) ({len(scripts)})"]
+    for folder in sorted_folders:
+        count = len(folders[folder])
+        folder_options.append(f"📁 {folder}/ ({count})")
+
+    def _build_script_options(entries, show_dir=False):
+        label_key = (lambda s: s['name']) if show_dir else (lambda s: os.path.basename(s['name']))
+        max_len = max((len(label_key(s)) for _, s in entries), default=20)
+        opts = []
+        for idx, s in entries:
+            badge = "[▸]" if s['repo_rel'] in go_menus else "   "
+            opts.append(f"[{idx:2d}] {badge} {label_key(s):<{max_len}} — {s['desc']}")
+        return opts
+
+    # Loop interattivo a 2 livelli (Esc risale sempre di 1 livello; da root esce)
+    active_folder = None
     while True:
         if pending_idx is not None:
             choice_idx = pending_idx
             pending_idx = None
         else:
+            if active_folder is None:
+                try:
+                    f_pos = choose(
+                        "HOMELAB SCRIPT LAUNCHER — Cartelle (↑/↓ muovi, digita per filtrare, Enter apre, Esc esci)",
+                        folder_options,
+                        searchable=True,
+                    )
+                except (BackToMenu, KeyboardInterrupt):
+                    print("Uscita.")
+                    sys.exit(0)
+                active_folder = "__ALL__" if f_pos == 0 else sorted_folders[f_pos - 1]
+
+            if active_folder == "__ALL__":
+                entries = list(enumerate(scripts, start=1))
+                title = "HOMELAB SCRIPT LAUNCHER — Tutti gli script (Esc=cartelle)"
+                script_options = _build_script_options(entries, show_dir=True)
+            else:
+                entries = folders[active_folder]
+                title = f"HOMELAB SCRIPT LAUNCHER — {active_folder}/ (Esc=cartelle)"
+                script_options = _build_script_options(entries, show_dir=False)
+
             try:
-                sel_pos = choose(
-                    "HOMELAB SCRIPT LAUNCHER (↑/↓ muovi, digita per filtrare, Enter apre, Esc esci)",
-                    options,
-                    searchable=True,
-                )
+                sel_pos = choose(title, script_options, searchable=True)
             except (BackToMenu, KeyboardInterrupt):
-                print("Uscita.")
-                sys.exit(0)
-            choice_idx = sel_pos + 1
+                active_folder = None
+                continue
+            choice_idx = entries[sel_pos][0]
 
         selected = scripts[choice_idx - 1]
         menu_def = go_menus.get(selected['repo_rel'])

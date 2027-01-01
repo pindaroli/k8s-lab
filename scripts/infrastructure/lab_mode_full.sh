@@ -9,6 +9,22 @@ cd "$ROOT_DIR" || exit 1
 source "$SCRIPT_DIR/procedure_scope.sh"
 source "$SCRIPT_DIR/utils.sh"
 
+SHUTDOWN_MAC=0
+for arg in "$@"; do
+    case "$arg" in
+        --shutdown-mac) SHUTDOWN_MAC=1 ;;
+        -h|--help)
+            echo "Uso: $(basename "$0") [--shutdown-mac]"
+            echo "  --shutdown-mac   Spegne il Mac al termine della procedura (solo se root)."
+            exit 0
+            ;;
+        *)
+            echo "❌ Opzione sconosciuta: $arg (usa --help)" >&2
+            exit 1
+            ;;
+    esac
+done
+
 PROCEDURE_NAME="lab_mode_full"
 init_procedure_scope "$PROCEDURE_NAME"
 
@@ -85,6 +101,9 @@ if is_root_procedure; then
     stop_html="$(build_html_email_template "🎉" "Completato: ${PROCEDURE_NAME}" "Homelab Mode Orchestration" "SUCCESSO" "#10b981" "$stop_table")"
     send_summary_email "$DEFAULT_EMAIL_RECIPIENT" "✅ [SUCCESS] ${PROCEDURE_NAME}" "$stop_html" "${PROCEDURE_NAME} completato con successo"
     complete_procedure_scope
+    if [ "$SHUTDOWN_MAC" -eq 1 ]; then
+        shutdown_mac_now
+    fi
 else
     echo "ℹ️ [NESTED] Procedura ${PROCEDURE_NAME} completata. Segnalazione finale delegata a ${HOMELAB_PARENT_PROCEDURE}."
 fi

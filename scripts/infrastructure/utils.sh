@@ -225,5 +225,22 @@ EOF
     fi
 }
 
+# Spegne il Mac in modo forzato al termine della procedura (solo macOS)
+# Usa 'sudo -n /sbin/shutdown -h now' (richiede NOPASSWD su /sbin/shutdown);
+# se non autorizzato, effettua fallback su System Events per non bloccarsi sul prompt password.
+shutdown_mac_now() {
+    if [ "$(uname -s)" != "Darwin" ]; then
+        echo "ℹ️ [shutdown-mac] Sistema non macOS ($(uname -s)): spegnimento locale ignorato."
+        return 0
+    fi
+    echo "⏻ [shutdown-mac] Spegnimento forzato del Mac tra 5 secondi..."
+    sleep 5
+    if sudo -n /sbin/shutdown -h now; then
+        return 0
+    fi
+    echo "⚠️ [shutdown-mac] 'sudo -n /sbin/shutdown -h now' non autorizzato (manca NOPASSWD in sudoers); fallback su osascript."
+    osascript -e 'tell app "System Events" to shut down'
+}
+
 # Auto-caricamento al sourcing
 _load_notification_secrets

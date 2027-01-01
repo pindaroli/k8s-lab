@@ -235,9 +235,6 @@ def main() -> int:
             if queued_only and "--hashes" not in cli_args:
                 cli_args.append("--queued-only")
 
-            if menu_confirm("Aggiungere fermi (stopped) su qb-fw?", default=False):
-                cli_args.append("--stopped")
-
             print("\n=== Anteprima (dry-run) ===")
             ssh_handoff(cli_args + ["--dry-run"])
             print("")
