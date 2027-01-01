@@ -4,8 +4,8 @@ Synchronize Bifrost MCP client enabled/disabled state according to homelab power
 
 Modes:
   - full: all MCP servers enabled
-  - eco:  H24 + TrueNAS/arrstack enabled; K8s/Talos/RAGFlow disabled
-  - off:  only H24 MCP servers enabled; TrueNAS/arrstack/K8s/Talos/RAGFlow disabled
+  - eco:  H24 (incl. arrstack) + TrueNAS enabled
+  - off:  H24 MCP servers (incl. arrstack for Prowlarr) enabled; TrueNAS disabled
 """
 
 from __future__ import annotations
@@ -43,10 +43,10 @@ MCP_MODE_MATRIX: dict[str, list[str]] = {
         "victoriametrics_k8s",
         "victoriametrics_h24",
         "ragflow",
+        "arrstack",
     ],
     "truenas": [
         "truenas",
-        "arrstack",
     ],
     "k8s": [],
 }

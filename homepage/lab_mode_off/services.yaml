@@ -58,6 +58,11 @@
         href: https://qbt-fw-internal.pindaroli.org
         description: "BitTorrent client H24 (VM 101 mcp-host)"
         siteMonitor: http://10.10.20.10:8085/
+    - Prowlarr:
+        icon: prowlarr.png
+        href: https://prowlarr-internal.pindaroli.org
+        description: "Indexer Management (H24 talos-fw)"
+        siteMonitor: http://servarr-prowlarr.arr.svc.cluster.local:9696/ping
 
 - "Network Infrastructure":
     - Switch Letto:

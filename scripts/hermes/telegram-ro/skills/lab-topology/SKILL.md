@@ -8,15 +8,15 @@ description: Topologia e dipendenze critiche dell'homelab pindaroli (TrueNAS, OP
 Riferimento sintetico delle dipendenze tra sistemi per correlazione diagnostica cross-sistema.
 
 ## Nodi e Ruoli Principali
-- **`pve-fw`** (`10.10.10.2` / host Proxmox firewall, 16 GB RAM in upgrade a 32 GB):
+- **`pve-fw`** (`10.10.10.31`, OOB `192.168.100.2`, 32 GB RAM):
   - Ospita **VM 100 (`OPNsense`)**: router, firewall, DHCP, DNS Unbound (`home-internal.pindaroli.org` determina `declared_mode`: `10.10.20.56`=`FULL`, `10.10.20.50`=`ECO`, `10.10.20.100`=`OFF`).
-  - Ospita **VM 101 (`mcp-host`, `10.10.20.10`)**: flotta Docker MCP, `homelab-executor` (`:8100/executor`), `bifrost` (`:4000`), `hermes-main` (`telegram-ro`).
-  - Storage locale `local-sata-dump` (SSD SATA `scsi1`): backup L1 orario Hermes e `vzdump` settimanale VM 101.
+  - Ospita **VM 101 (`mcp-host`, `10.10.20.10`)**: flotta Docker MCP, `homelab-executor` (`:8100/executor`), `bifrost` (`:4000`), `hermes-main` (`telegram-ro`), `qb-fw` (`:8085` + drain timer `5m`).
+  - Ospita **VM 104 (`talos-fw`, `10.10.20.140`, 14 GiB RAM, `tier=h24`)**: Control Plane / `etcd` leader H24, zero NFS, `postgres-main-10` (incl. DB `prowlarr`/`prowlarr_log`), `traefik`, `cert-manager`, `oauth2-proxy`, `homepage`, `monitoring-h24`, `VictoriaLogs`, `servarr-prowlarr` e `servarr-flaresolverr`.
 - **`TrueNAS`** (`10.10.20.50`, OOB `192.168.100.50`):
   - Pool ZFS: `oliraid` (dati/backup/media/PBS), `stripe` (volumi NVMe K8s/Docker/S3/hermesAgent).
-  - Servizi esposti: NFS per Kubernetes Talos (`stripe/k8s-arr`, `stripe/k8s-n8n`), `truenas_s3.service`, `nut-server.service` (UPS per tutto il rack), Docker (`/mnt/stripe/truenas-docker`: traefik, jellyfin, prowlarr, qbittorrent, bitmagnet, homepage, scrutiny, dozzle, oauth2-proxy, webhook-normalizer).
+  - Servizi esposti: NFS per Kubernetes Talos (`stripe/k8s-arr`, `stripe/k8s-n8n`), `truenas_s3.service`, `nut-server.service` (UPS per tutto il rack), Docker residuo (`scrutiny`, `dozzle`, ecc.), e VM **`talos-truenas`** (`10.10.20.144`, `tier=eco`: `postgres-bitmagnet`, `bitmagnet`, `servarr-qbittorrent`, `servarr-minimserver`, `webhook-normalizer`).
   - Backup L2 Hermes: `rsync` orario pull da `mcp-host` → `stripe/hermesAgent` (replicato su `oliraid`).
-- **Cluster Kubernetes Talos** (VLAN 10 Server: `10.10.10.x`): dipende da TrueNAS (NFS), OPNsense (DNS/routing) e `pve-fw`.
+- **Cluster Kubernetes Talos**: `talos-fw` (`tier=h24`, zero NFS), `talos-truenas` (`tier=eco`), `talos-pve1`/`talos-pve2` (`tier=full`).
 
 ## Dipendenze Chiave (Impatto)
 - **TrueNAS down / reboot**: interrompe NFS K8s, Docker TrueNAS, S3, server NUT e PBS; `mcp-host` e `OPNsense` **restano operativi** (osservatore indipendente dall'osservato).
