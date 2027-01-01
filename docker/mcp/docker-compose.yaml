@@ -484,7 +484,7 @@ services:
   # ============================================================================
   homelab-executor:
     container_name: homelab-executor
-    image: ghcr.io/pindaroli/homelab-executor@sha256:d74ba8f7c2fa2302502c46ab3f69c24da651e20fb7465fc9608bdabd7aafc20e
+    image: ghcr.io/pindaroli/homelab-executor@sha256:91754c8d2ec7e04471f3fd76eb1cf694c93d2863b2dd67f2620189810b585236
     restart: unless-stopped
     read_only: true
     stop_grace_period: 120s
