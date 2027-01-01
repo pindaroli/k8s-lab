@@ -1,0 +1,157 @@
+name: Build and Publish qBittorrent Config Bundle
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'docker/qbt-config-bundle/**'
+      - '.github/workflows/docker-qbt-config-bundle.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'docker/qbt-config-bundle/**'
+      - '.github/workflows/docker-qbt-config-bundle.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Unit Tests & Anti-Secrets/PII Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run Unit Tests
+        run: python3 -m unittest discover -s docker/qbt-config-bundle/tests -v
+
+      - name: Blocking Anti-Secrets and Anti-PII Audit
+        run: |
+          python3 - <<'EOF'
+          import json
+          import re
+          from pathlib import Path
+
+          root = Path("docker/qbt-config-bundle")
+          engines = root / "engines"
+          files = sorted(p for p in engines.rglob("*") if p.is_file())
+          py_files = [p for p in files if p.suffix == ".py"]
+          non_py = sorted(p.name for p in files if p.suffix != ".py")
+          bad_files = [
+              str(p.relative_to(root))
+              for p in root.rglob("*")
+              if p.name in {"prowlarr.json", "__init__.py", "__pycache__"}
+              or p.name.endswith((".env", ".enc.yaml", ".log", ".broken", ".disabled"))
+          ]
+          assert len(py_files) == 79, f"Expected 79 .py engines, got {len(py_files)}"
+          assert non_py == ["rutor.ico", "rutor.json"], f"Unexpected non-py engine files: {non_py}"
+          assert not bad_files, f"Forbidden files found in bundle: {bad_files}"
+
+          # Strict zero-PII / zero-secret checks on JSON manifests
+          email_re = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+          json_targets = [
+              root / "common.json",
+              root / "web_clientdata.json",
+              *sorted((root / "profiles").glob("*.json")),
+          ]
+          for jt in json_targets:
+              txt = jt.read_text(encoding="utf-8")
+              json.loads(txt)
+              assert not email_re.search(txt), f"Email/PII found in {jt}"
+              assert "Password_PBKDF2" not in txt, f"Password_PBKDF2 found in {jt}"
+              assert "@ByteArray(" not in txt, f"@ByteArray found in {jt}"
+              assert "api_key" not in txt.lower(), f"api_key found in {jt}"
+              assert "password" not in txt.lower(), f"password found in {jt}"
+
+          # Scan all non-test non-binary bundle files for secrets/PII
+          for p in sorted(root.rglob("*")):
+              if not p.is_file() or p.suffix == ".ico" or "tests" in p.parts:
+                  continue
+              txt = p.read_text(encoding="utf-8", errors="ignore")
+              assert "pindaro@" not in txt.lower(), f"Personal email found in {p}"
+              if p.name != "qbt_init.py":
+                  assert "Password_PBKDF2" not in txt, f"Password_PBKDF2 found in {p}"
+                  assert "@ByteArray(" not in txt, f"@ByteArray found in {p}"
+              for m in re.finditer(r"['\"]api_key['\"]\s*[:=]\s*['\"]([^'\"]+)['\"]", txt):
+                  val = m.group(1)
+                  assert val == "YOUR_API_KEY_HERE", f"Non-placeholder api_key found in {p}"
+
+          print(f"AUDIT PASS: engines={len(py_files)}py + {non_py}, zero secrets/PII")
+          EOF
+
+  build-and-push:
+    name: Build & Push qbt-config-bundle to GHCR
+    needs: validate
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Read Version
+        id: version
+        run: |
+          VERSION=$(cat ./docker/qbt-config-bundle/VERSION | tr -d ' \t\n\r')
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Building qbt-config-bundle version: ${VERSION}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker Metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/qbt-config-bundle
+          tags: |
+            type=raw,value=${{ steps.version.outputs.version }}
+            type=raw,value=latest
+            type=sha,prefix=sha-,format=short
+
+      - name: Build and Push Image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./docker/qbt-config-bundle
+          file: ./docker/qbt-config-bundle/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Notify Telegram (Optional, Non-Blocking)
+        if: success()
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          BUNDLE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ -z "${TELEGRAM_BOT_TOKEN}" ] || [ -z "${TELEGRAM_CHAT_ID}" ]; then
+            echo "::notice::TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not configured; skipping notification."
+            exit 0
+          fi
+          MSG="qbt-config-bundle:${BUNDLE_VERSION} pubblicato su GHCR. Esegui ./go -> rollout_qbt_bundle per il rollout."
+          curl -fsS -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=${MSG}" > /dev/null

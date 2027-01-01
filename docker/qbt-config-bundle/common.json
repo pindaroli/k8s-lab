@@ -1,0 +1,177 @@
+{
+  "preferences": {
+    "Application": {
+      "FileLogger\\Age": "1",
+      "FileLogger\\AgeType": "1",
+      "FileLogger\\Backup": "true",
+      "FileLogger\\DeleteOld": "true",
+      "FileLogger\\Enabled": "true",
+      "FileLogger\\MaxSizeBytes": "66560",
+      "FileLogger\\Path": "/config/qBittorrent/logs"
+    },
+    "BitTorrent": {
+      "MergeTrackersEnabled": "true",
+      "Session\\AddExtensionToIncompleteFiles": "true",
+      "Session\\AddTorrentStopped": "false",
+      "Session\\AnonymousModeEnabled": "false",
+      "Session\\BTProtocol": "Both",
+      "Session\\DefaultSavePath": "/media/downloads",
+      "Session\\DisableAutoTMMByDefault": "false",
+      "Session\\DisableAutoTMMTriggers\\CategorySavePathChanged": "false",
+      "Session\\DisableAutoTMMTriggers\\DefaultSavePathChanged": "false",
+      "Session\\DiskIOReadMode": "DisableOSCache",
+      "Session\\DiskIOType": "Posix",
+      "Session\\DiskIOWriteMode": "DisableOSCache",
+      "Session\\ExcludedFileNames": "",
+      "Session\\GlobalDLSpeedLimit": "15360",
+      "Session\\GlobalUPSpeedLimit": "300",
+      "Session\\IgnoreSlowTorrentsForQueueing": "true",
+      "Session\\MaxActiveCheckingTorrents": "1",
+      "Session\\MaxActiveDownloads": "8",
+      "Session\\MaxActiveTorrents": "23",
+      "Session\\MaxActiveUploads": "15",
+      "Session\\MaxUploadsPerTorrent": "8",
+      "Session\\PerformanceWarning": "true",
+      "Session\\QueueingSystemEnabled": "true",
+      "Session\\ShareLimitAction": "Stop",
+      "Session\\SubcategoriesEnabled": "true",
+      "Session\\TempPath": "/data/incomplete",
+      "Session\\TempPathEnabled": "true",
+      "Session\\TorrentContentLayout": "Subfolder",
+      "Session\\UseAlternativeGlobalSpeedLimit": "false",
+      "Session\\UseCategoryPathsInManualMode": "false"
+    },
+    "Core": {
+      "AutoDeleteAddedTorrentFile": "Never"
+    },
+    "LegalNotice": {
+      "Accepted": "true"
+    },
+    "Network": {
+      "Proxy\\HostnameLookupEnabled": "false",
+      "Proxy\\Profiles\\BitTorrent": "true",
+      "Proxy\\Profiles\\Misc": "true",
+      "Proxy\\Profiles\\RSS": "true"
+    },
+    "Preferences": {
+      "Connection\\ResolvePeerCountries": "true",
+      "General\\Locale": "en",
+      "General\\StatusbarExternalIPDisplayed": "true",
+      "MailNotification\\enabled": "true",
+      "MailNotification\\req_auth": "true"
+    },
+    "SearchEngines": {
+      "disabledEngines": "academictorrents"
+    },
+    "WebUI": {
+      "Address": "*",
+      "CSRFProtection": "false",
+      "HostHeaderValidation": "false",
+      "ServerDomains": "*",
+      "UseUPnP": "false"
+    }
+  },
+  "purge_key_prefixes": {
+    "Preferences": [
+      "WebUI\\"
+    ]
+  },
+  "deprecated_tag_prefixes": [
+    "e2e-"
+  ],
+  "categories": {
+    "autobrr-classical": {
+      "download_path": null,
+      "inactive_seeding_time_limit": -2,
+      "ratio_limit": -2,
+      "save_path": "/media/downloads/autobrr-classical",
+      "seeding_time_limit": -2,
+      "share_limit_action": "Default",
+      "share_limits_mode": "Default"
+    },
+    "books": {
+      "download_path": null,
+      "inactive_seeding_time_limit": -2,
+      "ratio_limit": -2,
+      "save_path": "/media/downloads/books",
+      "seeding_time_limit": -2,
+      "share_limit_action": "Default",
+      "share_limits_mode": "Default"
+    },
+    "lidarr": {
+      "download_path": null,
+      "inactive_seeding_time_limit": -2,
+      "ratio_limit": -2,
+      "save_path": "/media/downloads/lidarr",
+      "seeding_time_limit": -2,
+      "share_limit_action": "Default",
+      "share_limits_mode": "Default"
+    },
+    "lidarr-classical": {
+      "download_path": null,
+      "inactive_seeding_time_limit": -2,
+      "ratio_limit": -2,
+      "save_path": "/media/downloads/lidarr-classical",
+      "seeding_time_limit": -2,
+      "share_limit_action": "Default",
+      "share_limits_mode": "Default"
+    },
+    "pirn": {
+      "download_path": null,
+      "inactive_seeding_time_limit": -2,
+      "ratio_limit": -2,
+      "save_path": "/media/downloads/pirn",
+      "seeding_time_limit": -2,
+      "share_limit_action": "Default",
+      "share_limits_mode": "Default"
+    },
+    "radarr": {
+      "download_path": null,
+      "inactive_seeding_time_limit": -2,
+      "ratio_limit": -2,
+      "save_path": "/media/downloads/radarr",
+      "seeding_time_limit": -2,
+      "share_limit_action": "Default",
+      "share_limits_mode": "Default"
+    },
+    "readarr": {
+      "download_path": null,
+      "inactive_seeding_time_limit": -2,
+      "ratio_limit": -2,
+      "save_path": "/media/downloads/readarr",
+      "seeding_time_limit": -2,
+      "share_limit_action": "Default",
+      "share_limits_mode": "Default"
+    },
+    "software": {
+      "download_path": null,
+      "inactive_seeding_time_limit": -2,
+      "ratio_limit": -2,
+      "save_path": "/media/downloads/software",
+      "seeding_time_limit": -2,
+      "share_limit_action": "Default",
+      "share_limits_mode": "Default"
+    },
+    "training": {
+      "download_path": null,
+      "inactive_seeding_time_limit": -2,
+      "ratio_limit": -2,
+      "save_path": "/media/downloads/training",
+      "seeding_time_limit": -2,
+      "share_limit_action": "Default",
+      "share_limits_mode": "Default"
+    },
+    "video-filebot": {
+      "download_path": null,
+      "inactive_seeding_time_limit": -2,
+      "ratio_limit": -2,
+      "save_path": "/media/downloads/video-filebot",
+      "seeding_time_limit": -2,
+      "share_limit_action": "Default",
+      "share_limits_mode": "Default"
+    }
+  },
+  "prowlarr": {
+    "tracker_first": false
+  }
+}

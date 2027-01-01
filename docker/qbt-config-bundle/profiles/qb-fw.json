@@ -1,0 +1,28 @@
+{
+  "profile": "qb-fw",
+  "preferences": {
+    "Application": {
+      "MemoryWorkingSetLimit": "384"
+    },
+    "AutoRun": {
+      "enabled": "false",
+      "program": ""
+    },
+    "BitTorrent": {
+      "Session\\Port": "30662"
+    },
+    "Network": {
+      "PortForwardingEnabled": "false"
+    },
+    "WebUI": {
+      "AuthSubnetWhitelistEnabled": "false",
+      "CSRFProtection": "false",
+      "HostHeaderValidation": "false",
+      "Port": "8085",
+      "UseUPnP": "false"
+    }
+  },
+  "prowlarr": {
+    "url": "https://prowlarr-internal.pindaroli.org"
+  }
+}

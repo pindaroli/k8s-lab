@@ -1,0 +1,26 @@
+{
+  "profile": "qb",
+  "preferences": {
+    "Application": {
+      "MemoryWorkingSetLimit": "8192"
+    },
+    "AutoRun": {
+      "OnTorrentAdded\\Enabled": "true",
+      "enabled": "true",
+      "program": "/scripts/trigger-job.sh \\\"%F\\\" \\\"%L\\\""
+    },
+    "BitTorrent": {
+      "Session\\Port": "30661"
+    },
+    "WebUI": {
+      "AuthSubnetWhitelist": "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 127.0.0.0/8",
+      "AuthSubnetWhitelistEnabled": "true",
+      "CSRFProtection": "false",
+      "HostHeaderValidation": "false",
+      "UseUPnP": "false"
+    }
+  },
+  "prowlarr": {
+    "url": "http://servarr-prowlarr.arr.svc.cluster.local:9696"
+  }
+}
