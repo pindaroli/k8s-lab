@@ -1,6 +1,6 @@
 ---
 title: "Servarr Stack & qBittorrent"
-last_updated: "2026-12-31"
+last_updated: "2027-01-01"
 confidence: "High"
 tags:
   - "#app"
@@ -12,7 +12,7 @@ provenance:
 
 > [!NOTE]
 > **Aggiornamento `2026-12-31` (`[[prowlarr-flaresolverr-h24-talos-fw]]` & `[[k8s-elastic-h24-part2-truenas-eco]]`)**:
-> - **Tier `H24` (`talos-fw`, `tier=h24:NoSchedule`, zero NFS)**: **`servarr-prowlarr`** (`ghcr.io/hotio/prowlarr:release-3.2.1.5871`, DB PostgreSQL CNPG **`prowlarr`** + **`prowlarr_log`** su `postgres-main-10`, PVC locale `1Gi` `servarr-prowlarr-h24` su `local-sata-bulk`, `persistence.mountMedia: false`; vecchio PVC NFS `servarr-prowlarr` preservato `Bound` con `helm.sh/resource-policy: keep` fino a Fase 5) e **`servarr-flaresolverr`** (`ghcr.io/flaresolverr/flaresolverr:v3.5.2`, stateless, `/dev/shm` `emptyDir` `256Mi`).
+> - **Tier `H24` (`talos-fw`, `tier=h24:NoSchedule`, zero NFS)**: **`servarr-prowlarr`** (`ghcr.io/hotio/prowlarr:release-3.2.1.5871`, DB PostgreSQL CNPG **`prowlarr`** + **`prowlarr_log`** su `postgres-main-10`, PVC locale `1Gi` `servarr-prowlarr-h24` su `local-sata-bulk`, `persistence.mountMedia: false`; vecchio PVC/PV NFS `servarr-prowlarr`/`pv-servarr-prowlarr-eco` dismesso in Fase 5 il `2027-01-01`) e **`servarr-flaresolverr`** (`ghcr.io/flaresolverr/flaresolverr:v3.5.2`, stateless, `/dev/shm` `emptyDir` `256Mi`).
 > - **Tier `ECO` (`talos-truenas`, `tier=eco:NoSchedule`)**: **`qbittorrent`** (`qbt-p2p-pool` `10.10.20.60:30661`), **`minimserver`** (`hostNetwork` SSDP/DLNA), **`bitmagnet`** (`hostNetwork` `3334/udp`, DB dedicato `postgres-bitmagnet` CNPG `PG 17.12` su `stripe/k8s-bitmagnet-pg`) e **`webhook-normalizer`** (`custom-normalizer:1.7.1`, licenze e `JELLYFIN_TOKEN` in SOPS) con PV statici NFS su `10.10.20.50` (`helm-charts/eco-storage`). I container Docker corrispondenti su TrueNAS e `stripe/bitmagnet-postgres` sono stati dismessi.
 > - **`arrstack-mcp`**: gira H24 su `VM 101` (`10.10.20.10`) e punta a `https://{prowlarr,qbittorrent,bitmagnet}-internal.pindaroli.org`.
 
@@ -85,7 +85,7 @@ Dal `2026-12-31` (`[[prowlarr-flaresolverr-h24-talos-fw]]`), `servarr-prowlarr` 
 - **Prowlarr (`servarr-prowlarr`)**: immagine pinnata `ghcr.io/hotio/prowlarr:release-3.2.1.5871`, `initContainer: wait-for-db`, database PostgreSQL CNPG su `postgres-main-10` con due DB separati **`prowlarr`** (`MAINDB`, 15 indexer migrati da SQLite) e **`prowlarr_log`** (`LOGDB`, owner `prowlarr`), password via `valueFrom.secretKeyRef` (`servarr-db-secrets`), `persistence.mountMedia: false` (zero mount NFS), config statica (`config.xml`, `asp/`, `Definitions/`) su PVC locale `1Gi` **`servarr-prowlarr-h24`** (`local-sata-bulk`).
 - **FlareSolverr (`servarr-flaresolverr`)**: immagine `ghcr.io/flaresolverr/flaresolverr:v3.5.2`, stateless, volume `emptyDir` (`medium: Memory`, `sizeLimit: 256Mi`) su `/dev/shm` per stabilità Chromium; raggiunto internamente via `http://servarr-flaresolverr.arr.svc.cluster.local:8191` (`indexerproxy` tag `1`: `FileMood` ID 4, `RuTracker.org` ID 13, `Il Corsaro Blu` ID 14).
 - **Helm Chart**: `pindaroli-common` `1.1.0` introduce `persistence.mountMedia` (default `true`) e `persistence.claimName`; `servarr` `1.12.0`.
-- **Rollback temporaneo**: vecchio PVC NFS `servarr-prowlarr` (`pv-servarr-prowlarr-eco`, SQLite `2.4 MB`) mantenuto `Bound` con `helm.sh/resource-policy: keep` in attesa del cleanup Fase 5 (24–48h). Backup DR off-node cifrato `age` salvato il `2026-12-31` in `backups/prowlarr-h24-dr-2026-12-31/config-and-asp.tar.gz.age` (gitignored, SHA-256 `414cf9b854a40013a461817635b0d88cb02ab60671af3d58511a496bd16f3ad1`, `config.xml` + `asp/key-*.xml` verificati).
+- **Cleanup & Backup DR (`2027-01-01`)**: vecchio PVC/PV NFS `servarr-prowlarr` / `pv-servarr-prowlarr-eco` eliminato in Fase 5 dopo ciclo fisico reale `FULL → ECO → OFF → FULL`. Backup DR off-node cifrato `age` salvato il `2026-12-31` in `backups/prowlarr-h24-dr-2026-12-31/config-and-asp.tar.gz.age` (gitignored, SHA-256 `414cf9b854a40013a461817635b0d88cb02ab60671af3d58511a496bd16f3ad1`, `config.xml` + `asp/key-*.xml` verificati).
 
 ## 7. Bitmagnet DHT Crawler & Torznab Indexer (`talos-truenas`, `tier=eco`)
 Per superare la dipendenza dai tracker pubblici soggetti a blocchi DNS, sequestri di dominio, rate limiting e protezioni Cloudflare, lo stack multimediale integra un crawler DHT autonomo e indicizzatore Torznab locale:

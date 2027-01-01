@@ -7,7 +7,6 @@
 # 🗺️ Piani Aperti
 <!-- Sezione gestita automaticamente da scripts/wiki/sync_todo.py (SSoT: wiki/plans/) -->
 <!-- BEGIN:AUTO-PLANS -->
-- 🟢 **[ACTIVE]** Migrazione Prowlarr (Hotio + PostgreSQL CNPG) & FlareSolverr su talos-fw (tier=h24) [[prowlarr-flaresolverr-h24-talos-fw]] *(2026-12-31)*
 - 🟢 **[ACTIVE]** VictoriaLogs Full-Stack Observability (K8s + Hub & Spoke Vector H24 + MCP) [[victorialogs-full-stack]] *(2026-12-30)*
 - 🟢 **[ACTIVE]** arrstack-mcp v0.3.0 — Filtri nativi e metadati qBittorrent [[arrstack-mcp-qbt-filter-enrichment]] *(2026-12-27)*
 - 📝 **[DRAFT]** Refactoring Alerting Telegram su Supergruppo con Topic Dedicati [[telegram-topic-supergroup-alerting-refactoring]] *(2026-10-26)* — `[0/5]`

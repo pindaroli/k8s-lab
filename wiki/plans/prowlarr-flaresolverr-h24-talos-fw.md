@@ -1,10 +1,11 @@
 ---
 title: "Piano: Migrazione Prowlarr (Hotio + PostgreSQL CNPG) & FlareSolverr su talos-fw (tier=h24)"
 type: plan
-status: active
-certified_for_ai: true
+status: archived
+certified_for_ai: false
 created_at: 2026-12-31
-last_updated: 2026-12-31
+last_updated: 2027-01-01
+completed_at: 2027-01-01
 tags:
   - "#plan"
   - "#servarr"
@@ -165,9 +166,14 @@ Poiché il vecchio PVC NFS `servarr-prowlarr` (`pv-servarr-prowlarr-eco`, SQLite
 
 ---
 
-## 💾 Stato di Ripristino (AI Save-State — `2026-12-31 21:50 CET`)
+## 💾 Stato di Ripristino (AI Save-State — `2027-01-01`, **PIANO COMPLETATO E ARCHIVIATO**)
 
-- **Stato complessivo**: **Fasi 0–4 completate e verificate** (`k8s-lab` `1896fe4`, `pindaroli-arr-helm` `1d6fd1e`, release Helm `servarr` rev. `187` chart `1.12.0` / `pindaroli-common` `1.1.0`). **In attesa solo di Fase 5** (cleanup PVC legacy dopo 24–48h + 1 ciclo reale `OFF`/`ECO`/`FULL` e conferma esplicita utente).
+- **Stato complessivo**: **Fasi 0–5 COMPLETATE** (`k8s-lab` `1896fe4`, `6f54968`, `5862681`; `pindaroli-arr-helm` `1d6fd1e`, release Helm `servarr` rev. `187` chart `1.12.0` / `pindaroli-common` `1.1.0`). Piano archiviato il `2027-01-01` dopo ciclo fisico reale **`FULL → ECO → OFF → FULL`** verificato al 100%.
+- **Fase 5 completata (`2027-01-01 05:58 CET`)**:
+  - Eliminati PVC `servarr-prowlarr` (`arr`) e PV `pv-servarr-prowlarr-eco` (verificato preventivamente zero pod mounting).
+  - Unico PVC attivo: `servarr-prowlarr-h24` (`1Gi`, `local-sata-bulk`, `Bound`, `Retain`).
+  - Ciclo fisico `FULL → ECO → OFF → FULL` completato con zero errori e zero restart su `servarr-prowlarr` (`10h` uptime continuo).
+  - Allineamenti post-verifica (`5862681`): card `Prowlarr` aggiunta a `homepage/lab_mode_off/services.yaml`, descrizione corretta in `eco`, `arrstack` spostato in `h24` in `sync_bifrost_mcp_mode.py`, e `lab-topology/SKILL.md` aggiornata.
 - **Verifiche live consolidate (Gate 0–4)**:
   - **Host `pve-fw` & `VM 104`**: `VM 104` (`talos-fw`) ridimensionata a `14336 MiB` (`14 GiB`, `balloon: 0`). Host `Mem: 31Gi total, 24Gi used, 7.0Gi available`; `Swap: 8.0Gi total, 1.0Gi used` (residuo cold pages pre-resize, `kvm` ~610/130/82 MiB + demoni Proxmox, benigno). `zfs-sata`: `487G` usati / `1.16T` liberi (include `zfs-sata/vm-101-disk-1` da `457G`).
   - **Pod & Storage (`-n arr`)**: `servarr-prowlarr-6b9765567b-wk5k8` (`1/1 Running` su `talos-fw`, `ghcr.io/hotio/prowlarr:release-3.2.1.5871`, zero NFS, PVC `servarr-prowlarr-h24` `1Gi` `Bound` su `local-sata-bulk`, password via `secretKeyRef: servarr-db-secrets`, nessun `prowlarr.db` residuo) e `servarr-flaresolverr-55487dc46c-t65vz` (`1/1 Running` su `talos-fw`, `/dev/shm` `Memory` `256Mi`).
@@ -176,4 +182,3 @@ Poiché il vecchio PVC NFS `servarr-prowlarr` (`pv-servarr-prowlarr-eco`, SQLite
   - **E2E & non-regressione**: `prowlarr-internal` `/ping` e `/login` `HTTP 200` (`/` → `302`); `prowlarr.pindaroli.org` → `302` (OAuth2); `prowlarr_test_indexer(15)` `PASS`; `prowlarr_search("debian", "15")` `25` risultati; `bitmagnet_simple_search("debian")` `5` risultati; `qbt_list_torrents(limit=5)` `1146` torrent; `qb-fw` `10.10.20.10:8085` `HTTP 200`; `autobrr` (`talos-pve1`) polling Torznab attivo.
   - **Warning indexer upstream (non infrastrutturali)**: `RuTracker.org` (ID 13, Cloudflare timeout `60.0s` su FlareSolverr `v3.5.2`), `FileMood` (ID 4, `HTTP 429 TooManyRequests`), `Il Corsaro Blu` (ID 14, Cloudflare `522` + timeout `30s`), `E-Hentai` (ID 3, redirect `301` `page=1→page=0`), `Mac Torrents Download` (ID 8, offline > 6h). `/config/indexers_dump.json` vuoto (`[]`, 2 B).
 - **Backup DR off-node cifrato (`age`)**: `k8s-lab/backups/prowlarr-h24-dr-2026-12-31/config-and-asp.tar.gz.age` (`1.4K`, `chmod 600`, gitignored, cifrato in streaming con chiave pubblica `.sops.yaml`). SHA-256: `414cf9b854a40013a461817635b0d88cb02ab60671af3d58511a496bd16f3ad1`. Decifratura + `tar -tzvf` verificati (`config.xml`, `asp/key-*.xml`).
-- **Rollback pronto (Fase 5 in attesa)**: vecchio PVC NFS `servarr-prowlarr` (`800Mi`, `pv-servarr-prowlarr-eco`, `Retain`) ancora `Bound` con `helm.sh/resource-policy: keep`. Prossimo passo: dopo 24–48h di stabilità e almeno 1 ciclo `OFF`/`ECO`/`FULL`, eliminare PVC/PV legacy previa conferma esplicita utente e archiviare il piano (`status: archived`, `certified_for_ai: false`).
