@@ -49,6 +49,14 @@ Host hypervisor **Proxmox VE 9.3.1** (Debian 13 Trixie, kernel `7.0.14-30-pve`) 
   - **Egress Allow-List (`OUT`)**: `192.168.2.254:53` (UDP/TCP), `10.10.20.10:8101/tcp` (MCP Bifrost filtrato), `10.10.20.55:6443/tcp` (K8s API VIP), `10.10.20.141-143:50000/tcp` (Talos API); `OUT DROP` RFC1918 (`10.0.0.0/8`, `192.168.0.0/16`, `172.16.0.0/12`); poi `OUT ACCEPT` Internet pubblico `443/tcp` e `22/tcp`.
 - **Hardening Locale `CT 102` & Isolamento Control Plane (Opzione B)**: OpenSSH `/etc/ssh/sshd_config.d/00-hardening.conf` su `ssh.service` (`ssh.socket` disabilitato, `AllowUsers olindo`, solo `publickey`), `known_hosts` pulito per `10.10.10.31`, rimozione `sudo NOPASSWD`, rimozione `~/.config/sops/age/keys.txt` (copia verificata su Mac Studio), revoca chiave `olindo@antigravity` per blob esatto su `mcp-host` (`10.10.20.10`), `pbs` (`10.10.10.100`) e cluster Proxmox (`/etc/pve/priv/authorized_keys`, symlink confermato da `/root/.ssh/authorized_keys`). Nessuna chiave `root` Proxmox su `CT 102`; gestione remota riservata a WireGuard OPNsense (`10.10.90.0/24`).
 
+## 5. Drill Restore L4 VM `101` (`GB4-L4`) — completato `2027-01-01`
+- **Procedura**: `qmrestore` dell'archivio PBS/SATA `vzdump-qemu-101-2026_12_30-16_53_51.vma.zst` (11 GB) su VMID sandbox `9991` (`mcp-host-drill`) su `local-zfs-nvme`, hardening pre-boot (`onboot=0`, `startup` rimosso, `net0 …,link_down=1`), avvio e verifica in-guest via `qm guest exec`.
+- **Tempi**: restore ~90 s (~500 MB/s); guest agent pronto dopo ~3–4 min da cold boot (pollare `qm agent 9991 ping`).
+- **Esito integrità**: ✅ **backup VM 101 verificato** — 22/22 container Docker healthy (eccezioni da sandbox: `mcp-google-contacts` in restart per DNS assente con NIC `link_down`; `hermes-main` `Exited 255` per bind porta su `10.10.20.10` inesistente in sandbox); 9/9 DB SQLite `PRAGMA quick_check → ok`; SHA-256 `/opt/hermes/dist/telegram-ro` identico alla prod; dir `cron/` Hermes byte-identica tranne i ticker runtime.
+- **Caveat**: `scsi1`/`scsi2` hanno `backup=0` → il backup e quindi il drill coprono **solo** il disco OS `scsi0` 50 GB; il restore riporta `memory: 5120` (config prod ora `6144`).
+- **Backlog noto**: `hermes-main` fa bind su IP host statico `10.10.20.10` → non avviabile in restore di rete-isolated senza rimappare la NIC/IP.
+- **Teardown**: `qm destroy 9991 --purge` su conferma esplicita utente (`2027-01-01`), `qm list` pulito, zero volumi residui.
+
 ## Relazioni Architetturali
 - Ospita: [[OPNsense]], [[MCP_Platform]] (`VM 101` `mcp-host`)
 - Integrato con: [[Network_Registry]], [[TrueNAS]], [[Homepage]].
