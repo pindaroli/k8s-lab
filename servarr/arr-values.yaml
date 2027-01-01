@@ -145,7 +145,7 @@ qbittorrent:
       memory: 4Gi
   extraContainers:
     - name: qbittorrent-exporter
-      image: ghcr.io/martabal/qbittorrent-exporter:v1.12.1
+      image: ghcr.io/martabal/qbittorrent-exporter:v2.0.4
       env:
         - name: QBITTORRENT_BASE_URL
           value: "http://127.0.0.1:8080"
