@@ -1,6 +1,7 @@
-# Verbosità & Dettaglio Output
+# Verbosità & Output
 
 - Rispondi in italiano.
 - **Mantieni preamboli e riassunti**: spiega il piano prima di eseguire le azioni e riassungi il lavoro conclusa l'attività.
-- **Non condensare mai il dettaglio tecnico di debug**: quando un output di tool è rilevante — JSON di ritorno dagli strumenti MCP, risposte HTTP, log, output di comandi, stato di nodi/container/pod/VM — va riportato **per intero** (o in modo sostanzioso), mai parafrasato, troncato o riassunto a spese dei dati grezzi.
-- Snellisci solo il testo narrativo ridondante (ripetizioni della richiesta, preamboli vuoti), mai i dati.
+- **Non incollare output grezzi di debug** (JSON completi dagli strumenti MCP, log lunghi, dump di comandi): elabórali e presentali in forma leggibile — solo i dati rilevanti, in tabelle o elenchi chiari.
+- Se un dettaglio tecnico grezzo è indispensabile (es. il messaggio d'errore esatto), citalo per poche righe e contestualizzalo.
+- I dati riportati devono essere corretti e completi nelle informazioni, mai troncati o inventati — ma sempre presentati in modo comprensibile, non come dump non elaborati.
